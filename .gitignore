@@ -27,3 +27,6 @@ mac/*.bundle
 # Central de Supabase (estado local del CLI y dependencias)
 central/supabase/.temp/
 central/node_modules/
+
+# Estilos del equipo que solo van en el .zip de entrega (mac/empaquetar.sh --estilos): nunca a git ni a GitHub
+estilos-incluidos/
