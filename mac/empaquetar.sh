@@ -2,8 +2,8 @@
 # Maestria Clips · empaquetar para un cliente (lo usa el equipo, no el cliente).
 #   mac/empaquetar.sh <carpeta>            deja en <carpeta> el .zip de la app (instalación nueva) y el .bundle (actualización)
 #   mac/empaquetar.sh --simular <carpeta>  solo enseña lo que haría
-#   mac/empaquetar.sh --estilos <estilos> <carpeta>  mete en el .zip (nunca en git ni en el .bundle) los estilos del
-#     equipo: <estilos> es la carpeta de mac/exportar-estilos.sh, con una subcarpeta por estilo y su estilo.json dentro
+#   mac/empaquetar.sh --estilos <estilos> <carpeta>  comprueba que los estilos exportados están guardados en git
+#     (estilos-incluidos/), de donde salen el .zip y el .bundle. <estilos> es la carpeta de mac/exportar-estilos.sh, con una subcarpeta por estilo y su estilo.json dentro
 # Solo empaqueta lo que está guardado en git (nunca datos/, claves ni cambios sin guardar) y sin lo interno de
 # mac/entrega-excluir.txt (docs/ del equipo). Sale de la rama «entrega», que lleva su propia historia sin lo interno.
 # CONSERVA la rama «entrega» (súbela o haz copia): si se pierde, la entrega siguiente empieza una historia nueva y deja de
@@ -64,7 +64,7 @@ for ruta in $QUITAR; do
 done
 echo "  · no va al cliente: ${(j:, :)QUITAR} (salvo las excepciones de mac/${EXCLUIR:t})"
 
-# Estilos del equipo: solo en el .zip (la .gitignore los ignora: ni git, ni GitHub, ni el .bundle, ni la rama entrega).
+# Estilos del equipo: salen de git, con sus fotos; --estilos comprueba que no falta guardar ninguno.
 if [ -n "$ESTILOS" ]; then
   ESTILOS="${ESTILOS:A}"
   [ -d "$ESTILOS" ] || { echo "No existe la carpeta de estilos $ESTILOS. No se ha creado nada."; exit 1; }
@@ -124,14 +124,12 @@ git -C "$COPIA" remote remove origin
 git -C "$COPIA" branch -m entrega main || { echo "No se pudo preparar la copia limpia."; exit 1; }
 # El reflog del clon apunta la carpeta del equipo («clone: from /Users/…»): fuera.
 git -C "$COPIA" reflog expire --expire=now --all
-# Los estilos van después del clon y antes del .zip: el .bundle sale de git y no los ve. Tienen que quedar ignorados en
-# la copia (la .gitignore guardada en $RAMA), o el cliente los vería como cambios suyos y actualizar.sh se pararía.
+# Los exportados se copian sobre los de git: si algo cambia es que falta guardarlo, y el cliente lo vería como cambios
+# suyos y actualizar.sh se pararía.
 if [ -n "$ESTILOS" ]; then
   /usr/bin/ditto "$ESTILOS" "$COPIA/estilos-incluidos" || { echo "No se pudieron copiar los estilos. No se ha creado el .zip ni el .bundle."; exit 1; }
-  git -C "$COPIA" check-ignore -q estilos-incluidos/ \
-    || { echo "La .gitignore guardada en $RAMA no ignora estilos-incluidos/: añádela y haz commit. No se ha creado el .zip ni el .bundle."; exit 1; }
   [ -z "$(git -C "$COPIA" status --porcelain)" ] \
-    || { echo "Con los estilos dentro, la copia limpia tiene cambios en git. No se ha creado el .zip ni el .bundle."; exit 1; }
+    || { echo "En $ESTILOS hay estilos que no están guardados en git ($RAMA): cópialos a estilos-incluidos/ y haz commit. No se ha creado el .zip ni el .bundle."; exit 1; }
 fi
 (cd "$TEMPORAL" && /usr/bin/ditto -c -k --keepParent "Maestria Clips" "$ZIP") || { echo "No se pudo crear el .zip."; exit 1; }
 git -C "$COPIA" bundle create -q "$BUNDLE" main || { echo "No se pudo crear el .bundle."; exit 1; }

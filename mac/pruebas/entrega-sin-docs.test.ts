@@ -227,16 +227,27 @@ describe('mac/empaquetar.sh · la lista de lo que no va falla cerrada (A8)', () 
   });
 });
 
-// 22-dic: los estilos del equipo van solo en el .zip (--estilos): nunca en git, ni en el .bundle, ni en la rama entrega.
-describe('mac/empaquetar.sh · --estilos solo en el .zip', () => {
+// 23-dic (dueño): los estilos del equipo van en git con sus fotos, y de ahí al .zip y al .bundle.
+describe('mac/empaquetar.sh · --estilos: los estilos salen de git', () => {
+  const FOTO = 'referencia/fotogramas/f_00_0.00s.jpg';
   function carpetaDeEstilos(n = 2) {
     const dir = path.join(base, 'estilos');
-    for (let i = 1; i <= n; i++) escribir(dir, `estilo-${i}/estilo.json`, `{"nombre":"e${i}"}\n`);
+    for (let i = 1; i <= n; i++) {
+      escribir(dir, `estilo-${i}/estilo.json`, `{"nombre":"e${i}"}\n`);
+      escribir(dir, `estilo-${i}/${FOTO}`, 'foto');
+    }
     return dir;
   }
+  function guardarEnGit(n: number) {
+    for (let i = 1; i <= n; i++) escribir(raiz, `estilos-incluidos/estilo-${i}/estilo.json`, `{"nombre":"e${i}"}\n`);
+    for (let i = 1; i <= n; i++) escribir(raiz, `estilos-incluidos/estilo-${i}/${FOTO}`, 'foto');
+    git(raiz, 'add', '-A');
+    git(raiz, 'commit', '-qm', 'estilos');
+  }
 
-  it('el .zip trae estilos-incluidos, la copia queda limpia en git y ni el .bundle ni la rama entrega los llevan', () => {
+  it('el .zip, el .bundle y la rama entrega traen los estilos con foto, y la copia queda limpia en git', () => {
     repoDelEquipo();
+    guardarEnGit(2);
     const salida = path.join(base, 'entrega');
     const r = correr(EMPAQUETAR, ['--estilos', carpetaDeEstilos(), salida]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
@@ -247,11 +258,13 @@ describe('mac/empaquetar.sh · --estilos solo en el .zip', () => {
     expect(spawnSync('/usr/bin/ditto', ['-x', '-k', path.join(salida, archivos.find((f) => f.endsWith('.zip'))!), fuera]).status).toBe(0);
     const cliente = path.join(fuera, 'Maestria Clips');
     expect(existsSync(path.join(cliente, 'estilos-incluidos/estilo-2/estilo.json'))).toBe(true);
+    expect(existsSync(path.join(cliente, 'estilos-incluidos/estilo-2', FOTO))).toBe(true);
     expect(git(cliente, 'status', '--porcelain')).toBe('');
-    expect(git(raiz, 'ls-tree', '-r', '--name-only', 'entrega')).not.toContain('estilos-incluidos');
+    expect(git(raiz, 'ls-tree', '-r', '--name-only', 'entrega')).toContain(`estilos-incluidos/estilo-2/${FOTO}`);
     const delBundle = path.join(base, 'del-bundle');
     git(base, 'clone', '-q', path.join(salida, archivos.find((f) => f.endsWith('.bundle'))!), delBundle);
-    expect(existsSync(path.join(delBundle, 'estilos-incluidos'))).toBe(false);
+    expect(existsSync(path.join(delBundle, 'estilos-incluidos/estilo-2/estilo.json'))).toBe(true);
+    expect(existsSync(path.join(delBundle, 'estilos-incluidos/estilo-2', FOTO))).toBe(true);
   });
 
   it('una carpeta sin ningún estilo.json para sin crear nada', () => {
@@ -266,14 +279,13 @@ describe('mac/empaquetar.sh · --estilos solo en el .zip', () => {
     expect(gitSinFallar(raiz, 'rev-parse', '-q', '--verify', 'refs/heads/entrega').status).not.toBe(0);
   });
 
-  it('si la .gitignore de la rama no ignora estilos-incluidos/, no saca ni .zip ni .bundle', () => {
+  it('si hay un estilo que no está guardado en git, no saca ni .zip ni .bundle', () => {
     repoDelEquipo();
-    writeFileSync(path.join(raiz, '.gitignore'), readFileSync(path.join(raiz, '.gitignore'), 'utf8').replace('estilos-incluidos/\n', ''));
-    git(raiz, 'commit', '-qam', 'sin la regla');
+    guardarEnGit(1);
     const salida = path.join(base, 'salida');
-    const r = correr(EMPAQUETAR, ['--estilos', carpetaDeEstilos(1), salida]);
+    const r = correr(EMPAQUETAR, ['--estilos', carpetaDeEstilos(2), salida]);
     expect(r.status).toBe(1);
-    expect(r.stdout).toMatch(/no ignora estilos-incluidos/);
+    expect(r.stdout).toMatch(/no están guardados en git/);
     expect(readdirSync(salida)).toEqual([]);
   });
 });

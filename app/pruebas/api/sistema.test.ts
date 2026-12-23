@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { prepararApp, peticion, cookieDe, params } from "../ayuda";
+import { prepararApp, sinEstilosIncluidos, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as sistema from "@/app/api/sistema/route";
 import * as disco from "@/app/api/sistema/disco/route";
@@ -26,6 +26,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
+  sinEstilosIncluidos();
   cookie = cookieDe(await sesion.POST(peticion("POST", "/api/sesion", { cuerpo: { email: "ana@ejemplo.com", contrasena: "contrasena-larga" } })));
 });
 afterEach(() => fijarEspacioLibre(null));

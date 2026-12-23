@@ -1,5 +1,4 @@
-// 22-dic (dueño): el zip de entrega lleva los estilos del equipo en <raíz>/estilos-incluidos/ (fuera de git: GitHub no
-// los tiene). La app los carga una vez por marca al abrir Estilos, validados; uno que el cliente borra no vuelve.
+// Los estilos del equipo van en <raíz>/estilos-incluidos/ (en git desde el 23-dic). La app los carga una vez por marca al abrir Estilos, validados; uno que el cliente borra no vuelve.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -41,7 +40,7 @@ beforeEach(async () => {
 });
 
 describe("estilos incluidos en la entrega", () => {
-  it("sin la carpeta estilos-incluidos no se crea nada (GitHub y el 4317)", async () => {
+  it("sin la carpeta estilos-incluidos no se crea nada", async () => {
     expect((await (await estilos.GET(peticion("GET", "/api/estilos", { cookie }))).json()).estilos).toEqual([]);
   });
 

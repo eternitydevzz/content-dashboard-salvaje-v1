@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { prepararApp, peticion, cookieDe } from "../ayuda";
+import { prepararApp, sinEstilosIncluidos, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as estilos from "@/app/api/estilos/route";
 import { colaDeLaApp } from "@/lib/trabajos";
@@ -56,6 +56,7 @@ sys.exit(motor.ejecutar("transcribir", trabajo))
 
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
+  sinEstilosIncluidos();
   cookie = cookieDe(await sesion.POST(peticion("POST", "/api/sesion", { cuerpo: { email: "ana@ejemplo.com", contrasena: "contrasena-larga" } })));
 });
 afterEach(() => delete process.env.MCLIPS_RAIZ);

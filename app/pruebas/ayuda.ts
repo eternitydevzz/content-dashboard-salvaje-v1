@@ -3,6 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
+import { onTestFinished, vi } from "vitest";
 import type Database from "better-sqlite3";
 import { abrirBase, fijarBase } from "@/lib/base";
 import { aplicarMigraciones } from "@/lib/migraciones";
@@ -31,6 +32,15 @@ export function prepararApp(): { db: Database.Database; datos: string } {
   reiniciarCola();
   reiniciarIntentos();
   return { db, datos };
+}
+
+/** Como si la app no trajera estilos-incluidos/ (los estilos del equipo van en git): para las pruebas que cuentan estilos. */
+export function sinEstilosIncluidos(): void {
+  if (vi.isMockFunction(fs.existsSync)) return;
+  const existe = fs.existsSync;
+  const espia = vi.spyOn(fs, "existsSync").mockImplementation((r) => !String(r).endsWith(`${path.sep}estilos-incluidos`) && existe(r));
+  // Los archivos de prueba pueden compartir hilo: sin esto, el siguiente tampoco vería los estilos.
+  onTestFinished(() => espia.mockRestore());
 }
 
 export function peticion(

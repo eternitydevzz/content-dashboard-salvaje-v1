@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { prepararApp, peticion, cookieDe, params, sembrarEstilosDeSerie } from "../ayuda";
+import { prepararApp, sinEstilosIncluidos, peticion, cookieDe, params, sembrarEstilosDeSerie } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as estilos from "@/app/api/estilos/route";
 import * as estilo from "@/app/api/estilos/[id]/route";
@@ -18,6 +18,7 @@ let cookie: string;
 
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
+  sinEstilosIncluidos();
   cookie = cookieDe(await sesion.POST(peticion("POST", "/api/sesion", { cuerpo: { email: "ana@ejemplo.com", contrasena: "contrasena-larga" } })));
   await sembrarEstilosDeSerie(db); // la app ya no los crea sola (dueño, 22-dic): aquí se prueba asegurarEstiloDeSerie
 });

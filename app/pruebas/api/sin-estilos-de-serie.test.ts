@@ -1,7 +1,7 @@
 // Decisión del dueño (22-dic): una instalación nueva no trae estilos; el cliente copia los suyos (enlace o vídeo propio).
 // Los 6 de motores/reelkit/estilos siguen en el repo: el de serie es la base de cada copia (estilo-enlace.ts).
 import { describe, it, expect, beforeEach } from "vitest";
-import { prepararApp, peticion, cookieDe } from "../ayuda";
+import { prepararApp, sinEstilosIncluidos, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as estilos from "@/app/api/estilos/route";
 import * as carpetas from "@/app/api/estilos/carpetas/route";
@@ -14,6 +14,7 @@ let cookie: string;
 
 beforeEach(async () => {
   ({ db } = prepararApp());
+  sinEstilosIncluidos();
   cookie = cookieDe(await sesion.POST(peticion("POST", "/api/sesion", { cuerpo: { email: "ana@ejemplo.com", contrasena: "contrasena-larga" } })));
 });
 
