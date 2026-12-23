@@ -1,5 +1,5 @@
-import { Onboarding } from "@/componentes/Onboarding";
+import { Bienvenida } from "@/componentes/OnboardingApp";
 
 export default function PaginaBienvenida() {
-  return <Onboarding />;
+  return <Bienvenida />;
 }

@@ -475,7 +475,7 @@ export function ListaRequisitos({ nivel = "h3" }: { nivel?: "h2" | "h3" }) {
   );
 }
 
-function PasoConexiones({ alTerminar }: { alTerminar: () => void }) {
+export function PasoConexiones({ alTerminar }: { alTerminar: () => void }) {
   const { t } = useIdioma();
   const [lista, setLista] = useState<ConexionPublica[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -525,7 +525,7 @@ function PasoConexiones({ alTerminar }: { alTerminar: () => void }) {
 
 const SIN_CAMPOS: CamposUbicacion = { ciudad: "", estado: "", pais: "", codigo: "", latitud: "", longitud: "" };
 
-function PasoUbicacion({ alTerminar }: { alTerminar: () => void }) {
+export function PasoUbicacion({ alTerminar }: { alTerminar: () => void }) {
   const { t } = useIdioma();
   const [campos, setCampos] = useState<CamposUbicacion>(SIN_CAMPOS);
   const [enviando, setEnviando] = useState(false);

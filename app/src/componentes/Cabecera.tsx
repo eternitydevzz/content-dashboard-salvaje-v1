@@ -445,7 +445,8 @@ export function CabeceraVista({
     devolverFoco.current = true;
     setAbierto(false);
   }
-  const conMarco = estado ? estado.sesion : ruta !== "/bienvenida";
+  // La bienvenida va a pantalla completa, también cuando la sesión se abre a mitad del onboarding.
+  const conMarco = ruta !== "/bienvenida" && (estado?.sesion ?? true);
   const nombre = estado?.nombre ?? t("app.nombre");
   // v2: con rol (modo central) el menú es el del rol; si no, el de la v1.
   const menuRol: ItemMenu[] | null = estado?.rol ? menuDe(estado.rol) : null;
@@ -579,7 +580,7 @@ export function CabeceraVista({
           </header>
         ) : (
           <header className="barra-entrada">
-            <Link href="/bienvenida" className="flex min-w-0 items-center gap-3">
+            <Link href={sesion ? "/" : "/bienvenida"} className="flex min-w-0 items-center gap-3">
               <LogoMarca ruta={ruta} />
               <b className="min-w-0 break-words text-[15px]">{nombre}</b>
             </Link>

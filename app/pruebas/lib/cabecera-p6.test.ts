@@ -71,8 +71,15 @@ describe("CabeceraVista", () => {
     expect(html).toContain("CONTENIDO");
   });
 
+  it("la bienvenida va a pantalla completa también con sesión: sin barra lateral y con el logo como salida a Inicio", () => {
+    const html = pintar({ sesion: true, nombre: "Estudio Vallarta" }, "/bienvenida");
+    expect(html).not.toContain("<aside");
+    expect(html).toContain('href="/"');
+    expect(html).toContain("CONTENIDO");
+  });
+
   it("con sesión: el nombre de la marca, la barra lateral con los menús, «Salir» y el contenido", () => {
-    const html = pintar({ sesion: true, nombre: "Estudio Vallarta" });
+    const html = pintar({ sesion: true, nombre: "Estudio Vallarta" }, "/");
     expect(html).toContain("Estudio Vallarta");
     expect(html).toContain("<aside");
     expect(html).toContain("<nav");
