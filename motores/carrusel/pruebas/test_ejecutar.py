@@ -480,6 +480,28 @@ exit 0
 """
 
 
+def path_con_codex_falso(bin_: Path, casa: Path) -> str:
+    """El codex falso primero y ya puestas las carpetas que añade carrusel.sh: así nunca se llega al Codex de verdad."""
+    return f"{bin_}:{casa}/.local/bin:/opt/homebrew/bin:/usr/local/bin:{os.environ['PATH']}"
+
+
+def test_el_kit_respeta_el_codex_que_va_primero_en_el_path(tmp_path):
+    """F0-3: el script anteponía Homebrew al PATH y la prueba de abajo gastaba imágenes con el Codex de verdad."""
+    hace_falta("zsh")
+    falso = tmp_path / "bin" / "codex"
+    falso.parent.mkdir()
+    falso.write_text("#!/bin/sh\n", encoding="utf-8")
+    falso.chmod(0o755)
+    kit = (MOTORES / "carrusel" / "kit" / "mac" / "motor" / "carrusel.sh").read_text(encoding="utf-8")
+    lineas = "\n".join(li for li in kit.splitlines() if "/opt/homebrew/bin" in li)
+    def ver(path):
+        return subprocess.run(["/bin/zsh", "-fc", f"{lineas}\ncommand -v codex; echo $PATH"], capture_output=True, text=True,
+                              env={"PATH": path, "HOME": str(tmp_path)}, check=True).stdout.splitlines()
+    assert ver(path_con_codex_falso(falso.parent, tmp_path))[0] == str(falso)
+    # Con el PATH corto (la app abierta desde el Finder) se siguen añadiendo delante, como siempre.
+    assert ver("/usr/bin:/bin")[-1] == f"{tmp_path}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+
+
 def test_codex_sin_generador_de_imagenes_es_codex_sin_imagenes_y_va_sin_conectores(car, tmp_path):
     con_herramientas()
     car.ok("guion", guion=GUION, titulo="Tres pasos")
@@ -489,7 +511,7 @@ def test_codex_sin_generador_de_imagenes_es_codex_sin_imagenes_y_va_sin_conector
     falso.write_text(CODEX_SIN_GENERADOR, encoding="utf-8")
     falso.chmod(0o755)
     args = tmp_path / "args.txt"
-    res = car.error("generar", entorno={"MCLIPS_SIMULAR": "0", "PATH": f"{bin_}:{os.environ['PATH']}",
+    res = car.error("generar", entorno={"MCLIPS_SIMULAR": "0", "PATH": path_con_codex_falso(bin_, Path.home()),
                                         "CODEX_ARGS": str(args)})
     assert res["error"]["codigo"] == "codex_sin_imagenes"
     assert "codex login" in res["error"]["mensaje"]

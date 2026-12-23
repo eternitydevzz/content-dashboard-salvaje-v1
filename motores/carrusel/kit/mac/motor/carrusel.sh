@@ -25,7 +25,8 @@ set -u
 AQUI="${0:A:h}"            # mac/motor: lo exclusivo de Mac (este motor, adaptar.sh)
 RAIZ="${AQUI:h:h}"          # carpeta del proyecto
 COMUN="$RAIZ/motor"         # lo común a Mac y Windows: ficha.py, bajar.py, prompts, reglas
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Solo las que falten: si ya están, manda el orden de quien llama (una prueba con un codex falso gastaba el de verdad).
+for d in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin"; do [[ ":$PATH:" == *":$d:"* ]] || PATH="$d:$PATH"; done; export PATH
 DATOS="${DATOS:-$RAIZ/datos}"; export DATOS
 # Cliente (perfil): la variable PERFIL o el activo en ajustes.json. Cada cliente tiene su carpeta en perfiles/
 # con su marca, fichas, originales y carruseles. Lo compartido (cupo de Codex, clave, ajustes) queda en DATOS.
