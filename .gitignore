@@ -30,3 +30,6 @@ central/node_modules/
 
 # Estilos del equipo que solo van en el .zip de entrega (mac/empaquetar.sh --estilos): nunca a git ni a GitHub
 estilos-incluidos/
+
+# Copia de los estilos del equipo: tampoco va a git
+estilos lifestyle/
