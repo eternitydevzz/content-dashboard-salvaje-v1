@@ -11,7 +11,7 @@ import { carpetaDatos } from "./base";
 import { nuevoId } from "./ulid";
 import { ahoraIso } from "./fechas";
 import { lanzamientoMotor, raizProyecto } from "./motores";
-import { DURACION_MAX_PISTA_S, DURACION_MIN_PISTA_S, MAXIMO_PISTA_BYTES, pistaRecomendada, type Energia, type PistaPublica } from "./musica-ui";
+import { DURACION_MAX_PISTA_S, DURACION_MIN_PISTA_S, MAXIMO_PISTA_BYTES, type Energia, type PistaPublica } from "./musica-ui";
 import { ENERGIAS } from "./replica";
 
 export { MAXIMO_PISTA_BYTES, type PistaPublica };
@@ -130,17 +130,19 @@ function ritmoGuardado(absoluta: string): RitmoPista | null {
   return null;
 }
 
-/**
- * Réplica idéntica P5 (22-dic): la pista de la marca para un estilo «texto y música», que no puede salir sin música. La de
- * ritmo más parecido a audio.musica (pistaRecomendada, solo con lo ya medido: aquí no se mide nada) o, sin medidas, la
- * más reciente. null si la marca no tiene pistas.
- */
-export function pistaParaTextoYMusica(db: Database.Database, marca_id: string, musica: unknown): string | null {
-  const filas = db.prepare("SELECT id, ruta FROM pista_musica WHERE marca_id = ? AND eliminado_en IS NULL ORDER BY creado_en DESC, id DESC").all(marca_id) as { id: string; ruta: string }[];
-  const m = musica && typeof musica === "object" ? (musica as { bpm?: unknown; energia?: unknown }) : {};
-  const pistas = filas.map((f) => ({ id: f.id, ...(ritmoGuardado(path.join(carpetaDatos(), f.ruta)) ?? { bpm: null, energia: null }) }));
-  const bpm = typeof m.bpm === "number" ? m.bpm : null;
-  return pistaRecomendada(bpm, pistas, energiaOk(m.energia))?.id ?? filas[0]?.id ?? null;
+/** F2-15 (dueño, 23-dic): en un estilo «texto y música», poner una canción quita la voz del clip (salvo audio.voz «mantener»). */
+export function musicaQuitaVoz(spec: unknown): boolean {
+  const s = (spec ?? {}) as { formato?: unknown; audio?: { voz?: unknown } | null };
+  return s.formato === "texto_musica" && s.audio?.voz !== "mantener";
+}
+
+/** Lo mismo con el spec.json de la carpeta de un estilo; sin spec que leer, false. */
+export function musicaQuitaVozEn(carpeta: string | null): boolean {
+  try {
+    return !!carpeta && musicaQuitaVoz(JSON.parse(fs.readFileSync(path.join(carpeta, "spec.json"), "utf8")));
+  } catch {
+    return false;
+  }
 }
 
 /** Las pistas vivas de la marca con su bpm y energía (GET /api/marca/musica). Mide, de una en una, las que no lo tienen. */
@@ -223,13 +225,15 @@ const llano = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleL
 
 /**
  * Mejoras 19-dic (música): una pista recién subida queda elegida en los estilos sin pista cuya canción del original
- * («Canción — Artista» o solo «Canción») se llama igual, sin mirar mayúsculas ni acentos.
+ * («Canción — Artista» o solo «Canción») se llama igual, sin mirar mayúsculas ni acentos. No en los que quedarían sin voz
+ * (F2-15): ahí la canción la elige siempre la persona.
  */
 function asignarPorCancion(db: Database.Database, marca_id: string, pista_id: string, nombre: string): void {
   const buscado = llano(nombre);
-  const filas = db.prepare("SELECT id, cancion_original FROM estilo WHERE marca_id = ? AND eliminado_en IS NULL AND pista_id IS NULL AND cancion_original IS NOT NULL").all(marca_id) as { id: string; cancion_original: string }[];
+  const filas = db.prepare("SELECT id, carpeta, cancion_original FROM estilo WHERE marca_id = ? AND eliminado_en IS NULL AND pista_id IS NULL AND cancion_original IS NOT NULL").all(marca_id) as { id: string; carpeta: string; cancion_original: string }[];
   const poner = db.prepare("UPDATE estilo SET pista_id = ?, actualizado_en = ? WHERE id = ?");
   for (const f of filas) {
+    if (musicaQuitaVozEn(path.join(carpetaDatos(), f.carpeta))) continue;
     if (llano(f.cancion_original) === buscado || llano(f.cancion_original.split(" — ")[0]) === buscado) poner.run(pista_id, ahoraIso(), f.id);
   }
 }

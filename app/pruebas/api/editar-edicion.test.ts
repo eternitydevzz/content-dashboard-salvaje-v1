@@ -247,9 +247,9 @@ describe("mejoras 19-dic: varias ediciones de un clip, una por estilo", () => {
     await colaDeLaApp(db).esperarVacia();
   });
 
-  // Réplica idéntica P5 (22-dic): un estilo «texto y música» no sale sin música: sin pista elegida, la de la marca con el
-  // ritmo (bpm y energía de audio.musica) más parecido; la elegida en la ficha sigue mandando.
-  it("P5: con formato texto_musica y sin pista elegida, la pista de la marca de ritmo más parecido", async () => {
+  // F2-15 (dueño, 23-dic; cambia P5 del 22-dic): poner música en un estilo «texto y música» quita la voz, así que sin
+  // canción elegida en la ficha no se pone ninguna y la voz se queda; la elegida sigue mandando.
+  it("F2-15: con formato texto_musica y sin pista elegida, no se pone música aunque la marca tenga pistas", async () => {
     const clip = clipConBruto(), sin = estilo("Texto y música"), con = estilo("Texto y música con pista");
     for (const [id, nombre] of [["P3", "Lenta"], ["P4", "Rápida"]]) {
       ponerArchivo(`marca/musica/${id}.mp3`, muestra);
@@ -269,8 +269,8 @@ describe("mejoras 19-dic: varias ediciones de un clip, una por estilo", () => {
       return { musica: entrada.entradas.musica, spec: JSON.parse(fs.readFileSync(entrada.entradas.spec, "utf8")) };
     };
     const a = await leer(sin);
-    expect(a.musica).toBe(path.join(datos, "marca/musica/P4.mp3"));
-    expect(a.spec.music).toEqual({ pista: "P4", src: "assets/music.m4a", bed: 0.2, intro: 0.2, media_start: 0 });
+    expect(a.musica).toBeUndefined();
+    expect(a.spec.music).toBeUndefined();
     expect((await leer(con)).spec.music.pista).toBe("P3");
   });
 

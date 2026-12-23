@@ -36,7 +36,7 @@ import { aplicarCambios, type Corte, type EstadoEdicion as EstadoCambios, type E
 import { duracionReel, palabrasEnReloj, relojClipAReelPegado, relojReelAClip, type PalabraReel, type Segmentos } from "./reloj-edicion";
 import { validarSpecEdicion } from "./spec-edicion";
 import { aplicarBranding, brandingDeLaMarca } from "./branding";
-import { listarPistas, obtenerPista } from "./musica";
+import { listarPistas, obtenerPista, musicaQuitaVoz } from "./musica";
 import { finDelGanchoEnClip } from "./graficos";
 import { nuevoId } from "./ulid";
 import { rutaLogoDeLaMarca } from "./marca";
@@ -366,6 +366,7 @@ export function vistaDeEdicion(e: EdicionCargada): Record<string, unknown> {
     estado: e.estado,
     editable: editableDe(specConEnfasis(e.spec, e.enfasisMotor), e.velocidad),
     pistas: e.pistas,
+    musica_quita_voz: musicaQuitaVoz(e.spec),
     cortes: cortesVistos(e),
     recorte: { ...e.recorte, ...limitesRecorte(e) },
     duracion_reel_s: e.segmentos ? r3(duracionReel(e.segmentos)) : null,

@@ -133,4 +133,12 @@ describe("subir una pista con el nombre de la canción del original", () => {
     expect(fila(otra).pista_id).toBeNull();
     expect(fila(yaElegida).pista_id).toBe(previa);
   });
+  it("F2-15: no se asigna sola a un estilo en el que la música quita la voz; si la voz se mantiene, sí", async () => {
+    const calla = estilo("Himno Uno", { formato: "texto_musica" }), mantiene = estilo("Himno Uno", { formato: "texto_musica", audio: { voz: "mantener" } });
+    const { id } = await (await subir("Himno uno.mp3")).json();
+    expect(fila(calla).pista_id).toBeNull();
+    expect(fila(mantiene).pista_id).toBe(id);
+    const lista = (await (await estilos.GET(peticion("GET", "/api/estilos", { cookie }))).json()).estilos as { id: string; musica_quita_voz: boolean }[];
+    expect([calla, mantiene].map((e) => lista.find((x) => x.id === e)?.musica_quita_voz)).toEqual([true, false]);
+  });
 });

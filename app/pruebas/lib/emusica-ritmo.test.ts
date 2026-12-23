@@ -34,8 +34,12 @@ describe("EMusicaEstilo · ritmo del original", () => {
     expect(sin).not.toContain("recomendada");
     expect(pintar({ bpmOriginal: 120, pistas: [{ id: "c", nombre: "Sin medir" }] })).not.toContain("data-pista-recomendada");
   });
+  it("F2-15: avisa de que la canción quita la voz solo en los estilos en que pasa", () => {
+    expect(pintar({ quitaVoz: true, pistas: PISTAS })).toContain("tu voz no se oye");
+    expect(pintar({ pistas: PISTAS })).not.toContain("tu voz no se oye");
+  });
   it("textos en español e inglés", () => {
-    for (const k of ["e.mus_ritmo", "e.mus_recomendada", "e.mus_opcion_recomendada"] as const) {
+    for (const k of ["e.mus_ritmo", "e.mus_recomendada", "e.mus_opcion_recomendada", "e.mus_quita_voz"] as const) {
       expect((TEXTOS.es as Record<string, string>)[k]).toBeTruthy();
       expect((TEXTOS.en as Record<string, string>)[k]).toBeTruthy();
     }

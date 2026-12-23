@@ -13,6 +13,7 @@ import { aparienciaDeEstilo } from "@/lib/apariencia";
 import { rutaEnDatos } from "@/lib/brutos";
 import { archivoQueExiste } from "@/lib/servir-video";
 import { ENERGIAS } from "@/lib/replica";
+import { musicaQuitaVozEn } from "@/lib/musica";
 import { origenDeEstilo } from "@/lib/estilo-enlace";
 import { CARPETA_NO_VALE, normalizarCarpeta } from "@/lib/estilos-carpetas";
 
@@ -31,7 +32,7 @@ export const GET = conSesion("estilo.listar", async (_req, ctx) => {
   const filas = ctx.db
     .prepare("SELECT e.id, e.nombre, e.motor, e.estado, e.validado_en, e.creado_en, e.carpeta, e.cancion_original, p.id AS pista_id FROM estilo e LEFT JOIN pista_musica p ON p.id = e.pista_id AND p.eliminado_en IS NULL WHERE e.marca_id = ? AND e.eliminado_en IS NULL ORDER BY e.id")
     .all(ctx.marca_id) as { carpeta: string | null; pista_id: string | null }[];
-  return ok({ estilos: filas.map(({ carpeta, ...e }) => ({ ...e, pista_id: e.pista_id ?? pistaDelSpec(rutaEnDatos(carpeta)), bpm_original: bpmDelSpec(rutaEnDatos(carpeta)), energia_original: energiaDelSpec(rutaEnDatos(carpeta)), tiene_poster: tienePoster(rutaEnDatos(carpeta)), tiene_video: tieneVideo(rutaEnDatos(carpeta)), huecos: huecosDeEstilo(rutaEnDatos(carpeta)), apariencia: aparienciaDeEstilo(rutaEnDatos(carpeta)), tiene_muestra: tieneMuestra(carpeta), origen: origenDeEstilo(rutaEnDatos(carpeta)) })) });
+  return ok({ estilos: filas.map(({ carpeta, ...e }) => ({ ...e, pista_id: e.pista_id ?? pistaDelSpec(rutaEnDatos(carpeta)), musica_quita_voz: musicaQuitaVozEn(rutaEnDatos(carpeta)), bpm_original: bpmDelSpec(rutaEnDatos(carpeta)), energia_original: energiaDelSpec(rutaEnDatos(carpeta)), tiene_poster: tienePoster(rutaEnDatos(carpeta)), tiene_video: tieneVideo(rutaEnDatos(carpeta)), huecos: huecosDeEstilo(rutaEnDatos(carpeta)), apariencia: aparienciaDeEstilo(rutaEnDatos(carpeta)), tiene_muestra: tieneMuestra(carpeta), origen: origenDeEstilo(rutaEnDatos(carpeta)) })) });
 });
 
 function pistaDelSpec(carpeta: string | null): string | null {

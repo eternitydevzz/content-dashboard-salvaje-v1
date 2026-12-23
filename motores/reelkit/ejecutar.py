@@ -891,8 +891,8 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.aviso(f"La voz dura {fin_voz:.1f} s: se ajustaron los tiempos de la receta del reel (x{factor:.2f}).")
     spec = preparar_musica(ctx, spec, proyecto, sum(b - a for a, b in tramos) / velocidad)
     if spec.get("formato") == "texto_musica" and "music" not in spec:  # P5 (22-dic): build deja la voz si no hay pista
-        ctx.aviso("Este estilo es de texto y música, pero no hay pista de música: el reel sale con la voz. "
-                  "Sube una pista en Mi marca o elígela en la ficha del estilo.")
+        ctx.aviso("Este estilo es de texto y música y no tiene canción elegida: el reel sale con tu voz y subtítulos. "
+                  "Si lo quieres solo con música, elige la canción en la ficha del estilo.")
     spec = preparar_logo(ctx, spec, proyecto)
     spec = cara_del_cierre(spec, video, fin_voz)
     (proyecto / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")

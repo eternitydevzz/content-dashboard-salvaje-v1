@@ -23,6 +23,8 @@ export interface EstiloLista {
   /** Mejoras 19-dic (música): «Canción — Artista» del reel copiado y la pista de la marca que usa al editar. */
   cancion_original?: string | null;
   pista_id?: string | null;
+  /** F2-15: con una canción puesta, este estilo quita la voz del clip. */
+  musica_quita_voz?: boolean;
   /** Fase 7 · R3: ritmo del reel original (bpm medido en el análisis), si lo hay. */
   bpm_original?: number | null;
   /** Front fácil · S2: energía de la música del reel original (`audio.musica.energia` del spec), si la hay. */

@@ -417,6 +417,8 @@ export interface DetalleEdicion {
   calidad: Calidad | null;
   /** Pistas de música de la marca (para enseñar el nombre de la que puso el chat). */
   pistas: PistaNombre[];
+  /** F2-15: en esta edición, poner una canción quita la voz. */
+  musica_quita_voz?: boolean;
 }
 export interface PistaNombre {
   id: string;

@@ -78,6 +78,7 @@ export function VChat({
   palabra,
   a40,
   musica,
+  musicaQuitaVoz = false,
   enfocar,
   error,
   aviso,
@@ -105,6 +106,8 @@ export function VChat({
   a40: Cambio | null;
   /** Mejoras 19-dic: la pista puesta (editable["musica.pista"]); undefined mientras no se sabe lo editable. */
   musica?: string | null;
+  /** F2-15: en esta edición, poner una canción (aquí o por el chat) quita la voz. */
+  musicaQuitaVoz?: boolean;
   enfocar: number;
   error: { mensaje: string; motivos: string[] } | null;
   aviso: string | null;
@@ -279,6 +282,7 @@ export function VChat({
           </select>
           <span className="v2-gratis">{t("v2.est.gratis")}</span>
         </div>
+        {musicaQuitaVoz && <p className="nota" data-quita-voz><strong>{t("e.mus_quita_voz")}</strong></p>}
         <p className="nota">{t("v2.est.gratis_nota")}</p>
 
         {pidePalabra && (

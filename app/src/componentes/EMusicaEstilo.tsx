@@ -11,7 +11,7 @@ import { pistaRecomendada, type Energia } from "@/lib/musica-ui";
 
 // Fase 7 · R3: con el ritmo del original (bpm del análisis), «Ritmo del original: N bpm» y la pista de ritmo más parecido
 // marcada como recomendada. Solo es una propuesta: la persona sigue eligiendo y nunca se usa el audio del reel original.
-export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal = null, energiaOriginal = null }: {
+export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal = null, energiaOriginal = null, quitaVoz = false }: {
   estiloId: string;
   pistaId: string | null;
   cancion: string | null;
@@ -19,6 +19,8 @@ export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal 
   bpmOriginal?: number | null;
   /** Fase 7 · R7: energía de la música del original (audio.musica.energia) para desempatar entre pistas de ritmo parecido. */
   energiaOriginal?: Energia | null;
+  /** F2-15: con una canción puesta, este estilo quita la voz del clip. */
+  quitaVoz?: boolean;
 }) {
   const { t, idioma } = useIdioma();
   const id = useId();
@@ -58,6 +60,7 @@ export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal 
         ))}
       </select>
       <p id={`${id}-ayuda`} className="sub !text-[12px]">
+        {quitaVoz && <strong className="block" data-quita-voz>{t("e.mus_quita_voz")}</strong>}
         {recomendada && <span className="block" data-pista-recomendada>{t("e.mus_recomendada", { nombre: recomendada.nombre, bpm: String(Math.round(recomendada.bpm!)) })}</span>}
         {t("e.mus_ayuda")} <Link className="font-semibold underline underline-offset-2" href="/marca#marca-musica">{t("e.mus_ir")}</Link>
       </p>
