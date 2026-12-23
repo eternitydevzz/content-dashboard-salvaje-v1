@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import functools
 import json
 import os
 import shutil
@@ -285,6 +286,34 @@ def correr(args: list[str], codigo: str, mensaje: str, **kwargs) -> subprocess.C
         raise fallo_externo(codigo, mensaje, f"{Path(args[0]).name} salió con {proc.returncode}: {err.strip()[-2000:]}",
                             err)
     return proc
+
+
+HDR = {"arib-std-b67", "smpte2084"}  # HLG (iPhone) y PQ
+
+
+def es_hdr(video: Path) -> bool:
+    """True si la primera pista de vídeo es HDR (HLG o PQ). Si no se puede leer, False: todo sigue igual."""
+    proc = subprocess.run([exigir_programa("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries",
+                           "stream=color_transfer", "-of", "csv=p=0", str(video)], capture_output=True, text=True)
+    return proc.stdout.strip().split(",")[0] in HDR
+
+
+@functools.cache
+def tiene_zscale() -> bool:
+    proc = subprocess.run([exigir_programa("ffmpeg"), "-hide_banner", "-filters"], capture_output=True, text=True)
+    return " zscale " in proc.stdout
+
+
+def filtro_sdr(video: Path) -> str:
+    """Filtro de ffmpeg que pasa un vídeo HDR a color normal (bt709); «» si ya lo es. Un solo trozo en HDR hace que
+    HyperFrames exporte el reel entero en HEVC HDR, mucho más lento. Sin zscale solo se cambia la etiqueta: el color
+    queda algo lavado, pero el reel sale en su tiempo."""
+    if not es_hdr(video):
+        return ""
+    if not tiene_zscale():
+        return "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+    return ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,"
+            "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 
 
 def duracion_s(video: Path) -> float:

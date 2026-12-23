@@ -229,8 +229,8 @@ def video_con_transferencia(carpeta: Path, nombre: str, trc: str) -> Path:
 @pytest.mark.parametrize("trc, hdr", [("arib-std-b67", True), ("smpte2084", True), ("bt709", False)])
 def test_es_hdr_lee_la_transferencia_del_bruto(tmp_path, trc, hdr):
     hace_falta("ffmpeg", "ffprobe")
-    from recortar import ejecutar as rec  # noqa: PLC0415
-    assert rec.es_hdr(video_con_transferencia(tmp_path, f"{trc}.mp4", trc)) is hdr
+    from comun import motor  # noqa: PLC0415
+    assert motor.es_hdr(video_con_transferencia(tmp_path, f"{trc}.mp4", trc)) is hdr
 
 
 def test_un_bruto_hdr_avisa_y_se_corta_igual(tmp_path):

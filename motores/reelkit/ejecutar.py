@@ -522,7 +522,8 @@ def preparar_video(rk, crudo: Path, proyecto: Path, velocidad: float, ctx: motor
         fc.append(f"[0:v]trim={a}:{b},setpts=PTS-STARTPTS[v{i}];[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS[a{i}]")
         partes.append(f"[v{i}][a{i}]")
     fc.append(f"{''.join(partes)}concat=n={len(segs)}:v=1:a=1[v][a]")
-    fc.append(f"[v]setpts=PTS/{velocidad},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30[vo];"
+    sdr = motor.filtro_sdr(crudo)
+    fc.append(f"[v]setpts=PTS/{velocidad},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30{sdr and ',' + sdr}[vo];"
               f"[a]atempo={velocidad}{LIMPIAR if limpiar else ''}[ao]")
     motor.correr(["ffmpeg", "-v", "error", "-y", "-i", str(crudo), "-filter_complex", ";".join(fc), "-map", "[vo]",
                   "-map", "[ao]", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
@@ -547,7 +548,13 @@ def copiar_broll(entradas: dict, proyecto: Path) -> None:
     for clave, origen in entradas.items():
         ext = Path(origen).suffix.lower()
         if BROLL.match(clave) and ext in EXT_BROLL:
-            shutil.copyfile(origen, destino / f"{clave}{ext}")
+            sdr = motor.filtro_sdr(origen) if ext in (".mp4", ".mov") else ""
+            if sdr:
+                motor.correr(["ffmpeg", "-v", "error", "-y", "-i", str(origen), "-an", "-vf", sdr, "-g", "30", "-c:v", "libx264",
+                              "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(destino / f"{clave}{ext}")],
+                             "preparacion_fallida", "No se pudo preparar uno de los vídeos de apoyo del reel.")
+            else:
+                shutil.copyfile(origen, destino / f"{clave}{ext}")
 
 
 OBJ3D = re.compile(r"^obj3d_\d{1,2}$")

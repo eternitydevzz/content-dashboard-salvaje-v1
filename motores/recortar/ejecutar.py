@@ -37,8 +37,6 @@ from recortar import puntuacion as p  # noqa: E402
 FILTRO = "crop='min(iw,ih*9/16)':ih,scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
 # D2 (20-dic): nitidez suave (Contrast Adaptive Sharpen) cuando el recorte mide menos de 1080 de ancho y se amplía.
 NITIDEZ = ",cas=0.4"
-# Transferencias HDR: HLG (iPhone) y PQ. Este ffmpeg no trae zscale para pasarlas bien a SDR, así que solo se avisa.
-HDR = {"arib-std-b67", "smpte2084"}
 RAIZ_REPO = Path(__file__).resolve().parents[2]
 MARGEN_FINAL_S = 0.25  # una palabra puede acabar un poco después de la última imagen (Whisper redondea)
 
@@ -88,15 +86,8 @@ def con_nitidez(filtro: str, ancho: int, alto: int) -> str:
     return filtro + NITIDEZ if min(ancho, alto * 9 / 16) < 1080 else filtro
 
 
-def es_hdr(video: Path) -> bool:
-    """True si la primera pista de vídeo es HDR (HLG o PQ). Si no se puede leer, False: el corte sigue igual."""
-    proc = motor.correr(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
-                         "-of", "csv=p=0", str(video)], "video_ilegible", "No se pudo leer el vídeo.", text=True)
-    return proc.stdout.strip().split(",")[0] in HDR
-
-
 def avisar_si_hdr(ctx: motor.Contexto, video: Path) -> None:
-    if es_hdr(video):
+    if motor.es_hdr(video):
         ctx.aviso("Este vídeo es HDR (iPhone): los colores de los clips pueden verse lavados. "
                   "Para que salgan bien, grábalo o expórtalo en SDR (en el iPhone: Ajustes → Cámara → "
                   "Grabar vídeo → Vídeo HDR desactivado).")
