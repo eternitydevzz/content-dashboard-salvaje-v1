@@ -301,7 +301,8 @@ def escena(x, cid, ctx, E):
                       f'{estilo.path_mano("mf", cuerpo, "#fff", 7)}{estilo.path_mano("mp", punta, "#fff", 7)}</svg>')
             css += (f"\n  #it {{ font-family:{estilo.LETRA_MANO}; font-weight:700; font-size:62px; }}"
                     "\n  #ic svg {{ filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)); }}".replace("{{", "{").replace("}}", "}"))
-        body = f'<div id="ic"><div id="e">{x["emoji"] or "✨"}</div>{texto}{flecha}</div>'
+        # data-layout-ignore: el emoji trae sus colores; el comprobador mide el negro heredado y ese error para el render.
+        body = f'<div id="ic"><div id="e" data-layout-ignore>{x["emoji"] or "✨"}</div>{texto}{flecha}</div>'
         js = ('tl.fromTo("#e",{scale:.4},{scale:1,duration:.45,ease:"back.out(1.7)"},.05);'
               'tl.fromTo("#ic",{opacity:0},{opacity:1,duration:.2,ease:"power2.out"},.05);'
               + ('tl.fromTo("#it",{scale:.6,opacity:0},{scale:1,opacity:1,duration:.35,ease:"back.out(1.7)"},.25);' if texto else "")

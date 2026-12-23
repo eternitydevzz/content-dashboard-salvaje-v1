@@ -224,3 +224,11 @@ def test_sin_gancho_la_primera_palabra_resaltada_sigue_sonando(tmp_path):
                          palabras=palabras, con_sfx=True)
     audios = re.findall(r'<audio [^>]*data-start="([\d.]+)"[^>]*src="assets/sfx/([a-z_0-9]+\.wav)"', index)
     assert [src for st, src in audios if float(st) < 0.5] == ["pop.wav"]
+
+
+def test_el_emoji_del_icono_no_cuenta_para_el_contraste():
+    """F2-14: un emoji trae sus colores, pero `hyperframes check` medía el negro heredado sobre el vídeo oscuro (1:1) y
+    ese error paraba el render del reel entero. Su texto (#it) sí se sigue midiendo."""
+    cuerpo = graficos.escena({"tipo": "icono", "st": 3.0, "dur": 2.0, "emoji": "💰", "texto": "18.875 en 7 días"}, "g0", Ctx(), dict(graficos.estilo.VACIO))
+    assert '<div id="e" data-layout-ignore>💰</div>' in cuerpo
+    assert '<div id="it">18.875 en 7 días</div>' in cuerpo
