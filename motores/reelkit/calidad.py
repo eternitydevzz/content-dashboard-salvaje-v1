@@ -13,6 +13,7 @@ import math
 import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 from reelkit.kit.engine import estilo
 
@@ -83,6 +84,11 @@ def estado_cierre(palabra: str | None, inicio: float | None, en_pantalla: float 
         return ROJO
     bien = len(p) <= 12 and " " not in p and inicio >= 0.7 * dur_s and en_pantalla >= 2.0
     return VERDE if bien else AMBAR
+
+
+def estado_encuadre(fraccion: float) -> str:
+    # shortcut: umbrales de dos reels del estilo 14 (0 % y 100 %); recalibrar cuando haya más estilos con marco.
+    return _por_tramos(fraccion <= 0.1, fraccion > 0.33)
 
 
 def estado_volumen(lufs: float, pico: float) -> str:
@@ -190,6 +196,8 @@ TEXTOS = {
                       "Añade más zooms o escenas para que nada quede quieto más de 3,5 s."),
     "cierre": ("Cierre: «{v}».", "Call to action: “{v}”.",
                "Pon una palabra de cierre de verdad (una sola, ≤ 12 letras) y deja el cierre ≥ 2 s al final."),
+    "encuadre": ("El marco corta la cara en el {v} del vídeo.", "The frame cuts the face in {v} of the video.",
+                 "Quita el zoom; si la cara sigue cortada, usa un estilo sin marco."),
     "volumen": ("Volumen: {v} LUFS.", "Loudness: {v} LUFS.", "Normaliza el volumen a −14 LUFS."),
 }
 
@@ -223,7 +231,7 @@ def _medida(id_: str, valor, estado: str) -> dict:
     else:
         if valor is None:
             v = "—"
-        elif id_ == "cobertura":
+        elif id_ in ("cobertura", "encuadre"):
             v = f"{round(valor * 100)} %"
         elif isinstance(valor, float):
             v = f"{valor:.2f}".rstrip("0").rstrip(".")
@@ -565,6 +573,24 @@ def calcular(reel: Path, proyecto: Path) -> dict:
         sin_cierre = False
     if not sin_cierre:
         medir("cierre", f_cierre)
+
+    def marco():
+        spec = datos()[0]
+        return estilo.banda(estilo.leer(spec), SimpleNamespace(solo=not spec.get("scenes")))
+
+    def f_encuadre():
+        from recortar import reencuadre  # noqa: PLC0415
+        from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
+        f = reencuadre.cara_cortada(reel, buscar_yunet(), *marco())
+        if f is None:
+            raise ValueError("sin detector o sin caras")
+        return round(f, 3), estado_encuadre(f)
+    try:
+        con_marco = marco() is not None
+    except Exception:  # noqa: BLE001 - sin spec no se sabe si hay marco
+        con_marco = False
+    if con_marco:
+        medir("encuadre", f_encuadre)
 
     def volumen():
         if "vol" not in cache:

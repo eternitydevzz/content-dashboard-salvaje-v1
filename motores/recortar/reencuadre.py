@@ -91,14 +91,19 @@ class FaceFinder:
         self.detector = cv2.FaceDetectorYN.create(str(modelo), "", (320, 320), 0.6, 0.3, 50)
         self.size: tuple[int, int] | None = None
 
-    def detect(self, frame: np.ndarray) -> list[tuple[float, float, float, float, float]]:
+    def puntos(self, frame: np.ndarray) -> list:
+        """Lo que da YuNet, en px del cuadro: x, y, ancho, alto, ojo, ojo, nariz, boca, boca (x, y cada uno) y confianza."""
         h, w = frame.shape[:2]
         if self.size != (w, h):
             self.detector.setInputSize((w, h))
             self.size = (w, h)
         _, faces = self.detector.detect(frame)
+        return [] if faces is None else list(faces)
+
+    def detect(self, frame: np.ndarray) -> list[tuple[float, float, float, float, float]]:
+        h, w = frame.shape[:2]
         out = []
-        for f in faces if faces is not None else []:
+        for f in self.puntos(frame):
             x, y, fw, fh = (float(v) for v in f[:4])
             if fw * fh / (w * h) >= 0.0012:
                 out.append((max(0.0, x / w), max(0.0, y / h), fw / w, fh / h, float(f[-1])))
@@ -135,6 +140,35 @@ def cara_en_video(video: Path, modelo: Path | None, confianza: float = 0.8, mues
         return None
     fuera = len(caras) // 10
     return sorted(f[1] for f in caras)[fuera], sorted(f[1] + f[3] for f in caras)[-1 - fuera]
+
+
+def fuera_del_marco(alto: float, ojos: float, boca: float, arriba: float, abajo: float) -> bool:
+    """¿El borde del marco pisa la boca o los ojos? `ojos` y `boca` son sus centros: medio labio o medio ojo es ~5 % de la cara."""
+    margen = 0.05 * alto
+    return boca + margen > abajo or ojos - margen < arriba
+
+
+def cara_cortada(video: Path, modelo: Path | None, arriba: int, abajo: int, muestras: int = 16) -> float | None:
+    """Parte (0–1) de los fotogramas con cara en que el marco (`arriba`–`abajo`, px de 1920) le corta la boca o los ojos.
+    YuNet sitúa la boca aunque el marco la tape. None sin modelo o si sale una cara en menos de la cuarta parte."""
+    import cv2  # noqa: PLC0415
+
+    if modelo is None:
+        return None
+    detector, cap, cortes = FaceFinder(modelo), cv2.VideoCapture(str(video)), []
+    try:
+        total = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        for k in range(muestras):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (k + 0.5) / muestras))
+            ok, cuadro = cap.read()
+            caras = [f for f in detector.puntos(achicar(cuadro)) if f[-1] >= 0.8] if ok else []
+            if caras:
+                f = max(caras, key=lambda c: c[2] * c[3])
+                px = 1920 / achicar(cuadro).shape[0]
+                cortes.append(fuera_del_marco(f[3] * px, min(f[5], f[7]) * px, max(f[11], f[13]) * px, arriba, abajo))
+    finally:
+        cap.release()
+    return sum(cortes) / len(cortes) if len(cortes) >= muestras / 4 else None
 
 
 def crop_size(width: int, height: int) -> tuple[int, int]:
