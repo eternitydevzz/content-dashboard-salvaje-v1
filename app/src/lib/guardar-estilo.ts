@@ -16,9 +16,9 @@ import { ahoraIso } from "./fechas";
 const SUFIJO = " (copia de edición)";
 const objeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Lo que el render planificó para ESE clip (gráficos, B-roll, vídeo del objeto 3D) fuera: el estilo nuevo lo planifica en cada clip. */
+/** Lo que el render planificó para ESE clip (gráficos, B-roll, frase del rótulo, sitio de la cara, vídeo del objeto 3D) fuera: el estilo nuevo lo planifica en cada clip. */
 export function specParaEstilo(spec: Record<string, unknown>): Record<string, unknown> {
-  const { graficos_clip: _g, broll_clip: _b, ...resto } = spec;
+  const { graficos_clip: _g, broll_clip: _b, rotulo_frase: _r, cara: _c, ...resto } = spec;
   if (objeto(resto.hook)) {
     const { archivo: _a, origen: _o, ...hook } = resto.hook;
     resto.hook = hook;

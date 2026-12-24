@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { validarSpecEdicion } from "@/lib/spec-edicion";
+import { validarSpecCopiado } from "@/lib/spec-reelkit";
 import { aplicarCambios, teaserHtml } from "@/lib/edicion-cambios";
 
 const leer = (rel: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../motores/reelkit", rel), "utf8"));
@@ -55,6 +56,12 @@ describe("validarSpecEdicion: estilo de serie (sin escenas)", () => {
     c.cta.desde_el_final = 20;
     expect(errores(c).join(" ")).toMatch(/desde_el_final/);
   });
+  it("admite la frase del rótulo y la cara de este clip, que no son del estilo (F2-3)", () => {
+    expect(errores({ ...serie(), rotulo_frase: "Hice 18.875 dólares en siete días", cara: [312, 1257] })).toEqual([]);
+    const r = validarSpecCopiado({ ...serie(), rotulo_frase: "x y", cara: [312, 1257] });
+    expect(r.ok && ("rotulo_frase" in r.spec || "cara" in r.spec)).toBe(false);
+  });
+
   it("un estilo sin escenas no puede salir con escenas", () => {
     const s = serie();
     s.scenes = [{ id: "x", start: 0, end: 2, layers: [] }];

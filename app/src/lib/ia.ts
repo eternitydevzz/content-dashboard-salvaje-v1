@@ -169,6 +169,7 @@ const RESPUESTAS_SIMULADAS: Record<string, (prompt: string) => Record<string, un
     if (b && tipos.has("nota") && b.t < fin - 5) graficos.push({ tipo: "nota", t: b.t, dur: 3, titulo: "La clave (simulado)", texto: palabras.filter((p) => p.t >= b.t).slice(0, 6).map((p) => p.texto).join(" ").slice(0, 90) });
     return { graficos };
   },
+  "estilos.rotulo": () => ({ frase: "Rótulo de ejemplo del clip" }),
   // Diseño 2026-12-14 broll: un plano de stock sobre una palabra real de la transcripción del prompt.
   "estilos.broll": (prompt) => {
     const palabras = [...prompt.matchAll(/\[(\d+(?:\.\d+)?)\] (\S+)/g)].map((m) => Number(m[1]));

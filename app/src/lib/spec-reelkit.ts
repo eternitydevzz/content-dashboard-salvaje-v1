@@ -14,7 +14,7 @@ export type ResultadoSpec = { ok: true; spec: Record<string, unknown> } | { ok: 
 export const ARCHIVOS_DE_PREP = { footage: "assets/talk_tight.mp4", segments: "segments.json", transcript: "transcript.json" } as const;
 
 // look, transitions y hook: vocabulario de réplica (diseño 2026-12-14 estilo-replica, lib/replica.ts).
-const ARRIBA = new Set(["_nota", "brand", "captions", "teaser", "presenter", "scenes", "cta", "audio", "look", "transitions", "hook", "graficos", "graficos_clip", "broll", "broll_clip", "loop", "modo", "ritmo", "limpiar_audio", "montaje", "trazo", "rotulo", "marco", "formato", ...Object.keys(ARCHIVOS_DE_PREP)]);
+const ARRIBA = new Set(["_nota", "brand", "captions", "teaser", "presenter", "scenes", "cta", "audio", "look", "transitions", "hook", "graficos", "graficos_clip", "broll", "broll_clip", "loop", "modo", "ritmo", "limpiar_audio", "montaje", "trazo", "rotulo", "rotulo_frase", "cara", "marco", "formato", ...Object.keys(ARCHIVOS_DE_PREP)]);
 const LISTAS_CAPTIONS = ["highlight", "green", "join_next", "no_break_after", "break_before"];
 const CAPTIONS = new Set(["max_words", "fix", "replace", "fix_after", "upper_clave", ...LISTAS_CAPTIONS]); // upper_clave: P7, lo mira validarReplica
 const TIEMPOS_CTA = ["t", "box_at", "type_at", "punch_at", "dm_at"];
@@ -124,6 +124,8 @@ export function validarSpecCopiado(spec: unknown): ResultadoSpec {
   delete limpio.teaser;
   delete limpio.graficos_clip; // los gráficos de un clip los elige Claude al editar ese clip, nunca el estilo
   delete limpio.broll_clip; // igual con los planos de B-roll
+  delete limpio.rotulo_frase; // la frase del rótulo y el sitio de la cara son de un clip, no del estilo
+  delete limpio.cara;
   // reelkit lee cta.t, box_at, type_at y dm_at sin valor por defecto: los que falten salen del cierre de serie (relativos a
   // t = 0; ejecutar.py los lleva al final con desde_el_final). Sin esto, un estilo copiado sin «t» rompía el render.
   limpio.cta = { ...(spec.cta as Record<string, unknown>) };

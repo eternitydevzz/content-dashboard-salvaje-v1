@@ -1,5 +1,6 @@
 // Trabajos: la cola de la app con los motores ya registrados, y lectura de trabajos para la API.
 import { planificarGraficos } from "./graficos";
+import { planificarRotulo } from "./rotulo";
 import { prepararObjetoGancho } from "./gancho-3d";
 import { planificarBroll } from "./broll";
 import type Database from "better-sqlite3";
@@ -130,6 +131,9 @@ export function colaDeLaApp(db: Database.Database): Cola {
               const gr = await planificarGraficos(db, quien, entradas.spec, entradas.transcripcion, ctx.trabajo_id);
               avisoGraficos = gr.aviso;
               entradas = { ...entradas, ...gr.entradas };
+              // 23-dic: la frase del rótulo la escribe Claude, solo al editar un clip (validar un estilo no gasta por esto).
+              const rot = e.dominio?.clip_id ? await planificarRotulo(db, quien, entradas.spec, entradas.transcripcion) : null;
+              if (rot) avisoGraficos = avisoGraficos ? `${avisoGraficos} ${rot}` : rot;
               // Diseño 2026-12-14 broll: después, el B-roll (stock, tramos de otros brutos de la persona o capturas de páginas oficiales del clip).
               const clip = e.dominio?.clip_id ? (db.prepare("SELECT bruto_id FROM clip WHERE id = ?").get(e.dominio.clip_id) as { bruto_id: string | null } | undefined) : undefined;
               const b = await planificarBroll(db, quien, entradas.spec, entradas.transcripcion, clip?.bruto_id ?? null, (e.dominio?.clip_id as string | undefined) ?? null);
