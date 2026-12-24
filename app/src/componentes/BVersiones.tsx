@@ -24,7 +24,7 @@ import { useIdioma } from "./Idioma";
 import { AvisoGanchosVersiones } from "./AjGanchos";
 import { useCarga } from "./useCarga";
 import { ArrowLeft, ChevronRight, Copy, Download, Film, Link2, Palette, Send, Sparkles } from "lucide-react";
-import { estilosParaEditar, estilosPorDefecto, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
+import { estilosParaEditar, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
 import { VGaleria } from "./VGaleria";
 import { VClipCabecera, VMigas, VVersiones, type DistintasDeVerdad } from "./VClip";
 import { VEstudio } from "./VEstudio";
@@ -173,15 +173,14 @@ export function BVersiones() {
   }, [claveEstilos]);
   const menuListo = menu !== null && menu.clave === claveEstilos;
   const validados = estilos.carga.cargando || estilos.carga.fallo || !menuListo ? [] : estilosParaEditar(estilos.carga.datos.estilos, menu.ids);
-  // Mejoras 19-dic: varios estilos a la vez (una edición por estilo). null = los de por defecto (los 5 más recientes, o todos).
-  const [marcados, setMarcados] = useState<string[] | null>(null);
+  // Mejoras 19-dic: varios estilos a la vez (una edición por estilo). 24-dic: ninguno marcado de serie, para no lanzar 5 sin querer.
+  const [marcados, setMarcados] = useState<string[]>([]);
   // Regla 48: la palabra del cierre («Comenta: PALABRA…»); vacía, el estilo usa la suya.
   const [palabra, setPalabra] = useState("");
   const [enviandoEd, setEnviandoEd] = useState(false);
   const [falloEd, setFalloEd] = useState<string | null>(null);
   const [trabajoEd, setTrabajoEd] = useState<string | null>(null);
   const [finEd, setFinEd] = useState<TrabajoVisto | null>(null);
-  const porDefecto = estilosPorDefecto(validados);
   // «Usarlo en un vídeo» de Estilos llega con ?estilo=<id>: ese estilo sale elegido (si es de los que se pueden usar).
   const estiloPedido = useRef<string | null | undefined>(undefined);
   const idsValidados = validados.map((e) => e.id).join(",");
@@ -199,8 +198,7 @@ export function BVersiones() {
     const clip = q.get("clip");
     if (clip && q.get("estilo")) setOtroEstiloDe({ clip, vez: 1 });
   }, []);
-  // En el orden de la lista (el de la cola de ediciones); solo cambia cuáles salen marcados.
-  const elegidos = marcados === null ? validados.filter((e) => porDefecto.includes(e.id)).map((e) => e.id) : marcados.filter((id) => validados.some((e) => e.id === id));
+  const elegidos = marcados.filter((id) => validados.some((e) => e.id === id));
   const estilosElegidos = validados.filter((e) => elegidos.includes(e.id));
   /** Mejoras 19-dic: el lote de ediciones (una por estilo) que se sigue, y las que ya terminaron. */
   const [lote, setLote] = useState<{ trabajo_id: string; estilo: string }[]>([]);
@@ -790,7 +788,7 @@ export function BVersiones() {
                                     ? t("e.edi_boton_n", { n: elegidos.length })
                                     : estilosElegidos[0]
                                       ? t("edi3.editar_con", { estilo: estilosElegidos[0].nombre })
-                                      : t("e.edi_boton")}
+                                      : t("e.edi_elegir")}
                               </button>
                             </div>
                             {confirmando && <ConfirmarMontaje paginas={contradicciones(paginasClip)} alMontar={() => { setFocoTras("trabajo"); void enviarEdicion(); }} alCancelar={() => { setFocoTras("boton"); setConfirmando(false); }} />}

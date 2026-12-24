@@ -56,6 +56,8 @@ async function montar(idioma: "es" | "en") {
   document.body.appendChild(caja);
   raiz = createRoot(caja);
   raiz.render(createElement(ProveedorIdioma, null, createElement(BVersiones)));
+  await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+  caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click();
   await esperar(() => boton(traducir(idioma, "edi3.editar_con", { estilo: "Mi estilo" })) && !boton(traducir(idioma, "edi3.editar_con", { estilo: "Mi estilo" }))!.disabled, "el botón de editar");
 }
 

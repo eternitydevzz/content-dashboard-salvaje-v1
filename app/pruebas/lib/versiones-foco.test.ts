@@ -57,6 +57,8 @@ async function pintarYConfirmar(editar: () => Response) {
   raiz = createRoot(caja);
   await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(BVersiones))));
   // El clip elegido, el estilo y su página que contradice lo dicho.
+  await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+  await act(async () => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click());
   await esperar(() => boton(EDITAR) && !boton(EDITAR)!.disabled && caja.textContent?.includes("Ejemplo Pro"), "la pantalla con su página");
   boton(EDITAR)!.focus();
   await act(async () => boton(EDITAR)!.click());

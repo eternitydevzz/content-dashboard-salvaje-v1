@@ -66,6 +66,8 @@ describe("Versiones · al terminar la edición con un estilo", () => {
     raiz = createRoot(caja);
     raiz.render(createElement(ProveedorIdioma, null, createElement(BVersiones)));
     const EDITAR = traducir("es", "edi3.editar_con", { estilo: "Estilo" });
+    await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+    caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click();
     await esperar(() => boton(EDITAR) && !boton(EDITAR)!.disabled, "el botón de editar");
     boton(EDITAR)!.click();
     await new Promise((r) => setTimeout(r, 1500));

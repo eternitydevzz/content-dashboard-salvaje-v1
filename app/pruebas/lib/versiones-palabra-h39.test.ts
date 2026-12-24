@@ -54,6 +54,8 @@ async function montar(palabra: string | null) {
   document.body.appendChild(caja);
   raiz = createRoot(caja);
   raiz.render(createElement(ProveedorIdioma, null, createElement(BVersiones)));
+  await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+  caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click();
   await esperar(() => boton(EDITAR) && caja.querySelector("input#edi-palabra"), "el formulario de editar");
   await new Promise((r) => setTimeout(r, 30));
 }

@@ -72,6 +72,8 @@ afterEach(() => {
 describe("Versiones · editar solo con estilos del menú", () => {
   it("un estilo validado con la carpeta rota no se ofrece; se edita con el bueno", async () => {
     await montar("menu");
+    await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+    caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click();
     await esperar(() => boton(EDITAR) && !boton(EDITAR)!.disabled, "el botón activo con el único estilo bueno");
     expect(caja.textContent).not.toContain("Roto por dentro");
     expect(caja.querySelector("input[type=checkbox][value='S2']")).toBeNull();
@@ -84,7 +86,14 @@ describe("Versiones · editar solo con estilos del menú", () => {
     await montar("404");
     await esperar(() => caja.querySelector("input[type=checkbox][value='S2']"), "los dos estilos validados");
     expect(caja.querySelector("input[type=checkbox][value='S1']")).not.toBeNull();
-    // Mejoras 19-dic: los dos salen marcados (5 por defecto) y el botón crea una edición con cada uno.
+    // 24-dic (Cristian): ninguno sale marcado; sin elegir, el botón lo pide y no se puede pulsar.
+    const casillas = [...caja.querySelectorAll<HTMLInputElement>("input[type=checkbox][value]")];
+    expect(casillas.map((c) => [c.value, c.checked])).toEqual([["S1", false], ["S2", false]]);
+    expect(boton(traducir("es", "e.edi_elegir"))!.disabled).toBe(true);
+    for (const v of ["S1", "S2"]) {
+      caja.querySelector<HTMLInputElement>(`input[type=checkbox][value='${v}']`)!.click();
+      await esperar(() => caja.querySelector<HTMLInputElement>(`input[type=checkbox][value='${v}']`)!.checked, `${v} marcado`);
+    }
     await esperar(() => boton(traducir("es", "e.edi_boton_n", { n: 2 })), "«Crear 2 ediciones»");
     boton(traducir("es", "e.edi_boton_n", { n: 2 }))!.click();
     await esperar(() => cuerpos.length === 1, "la petición de editar");

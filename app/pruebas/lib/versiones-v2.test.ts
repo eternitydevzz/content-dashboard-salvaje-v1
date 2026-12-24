@@ -312,6 +312,8 @@ describe("M6: cambiar de clip durante una edición", () => {
     await esperar(() => boton(ES("v2.editar_otro")), "Editar con otro estilo");
     await act(async () => boton(ES("v2.editar_otro"))!.click());
     const EDITAR = ES("edi3.editar_con", { estilo: "Estilo" });
+    await esperar(() => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']"), "el estilo por marcar");
+    await act(async () => caja.querySelector<HTMLInputElement>("input[type=checkbox][value='S1']")!.click());
     await esperar(() => boton(EDITAR) && !boton(EDITAR)!.disabled, "el botón de editar");
     await act(async () => boton(EDITAR)!.click());
     await esperar(() => caja.textContent?.includes(ES("e.edi_trabajo")), "el seguimiento");
