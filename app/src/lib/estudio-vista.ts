@@ -492,7 +492,7 @@ function valorReplica(clave: string, v: ValorPoner, idioma: IdiomaInterfaz): str
   if (typeof v === "number") {
     if (clave === "hook.dur") return `${numeroCorto(v, idioma)} s`;
     if (clave === "presenter.auto.zoom") return `${numeroCorto(v, idioma)}×`;
-    if (["look.caption.size", "look.caption.y", "presenter.face_y"].includes(clave)) return `${numeroCorto(v, idioma)} px`;
+    if (["look.caption.size", "look.caption.y", "rotulo.y", "presenter.face_y"].includes(clave)) return `${numeroCorto(v, idioma)} px`;
     return numeroCorto(v, idioma);
   }
   return uno(v);

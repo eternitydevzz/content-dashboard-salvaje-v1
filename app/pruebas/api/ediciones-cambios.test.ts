@@ -189,6 +189,7 @@ describe("GET /api/ediciones/:id", () => {
       "look.caption.size": null,
       "look.caption.y": null,
       "look.caption.anim": null,
+      "rotulo.y": null,
       "presenter.face_y": 560,
       "presenter.auto.zoom": null,
       "presenter.auto.every": null,

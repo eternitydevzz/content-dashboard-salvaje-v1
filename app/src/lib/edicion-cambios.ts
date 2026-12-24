@@ -46,7 +46,7 @@ export const CLAVES_PONER = [
   // F11: claves de réplica del motor.
   "hook", "hook.words", "hook.dur", "hook.style", "hook.objeto",
   "transitions", "transitions.intro", "transitions.kinds", "transitions.every",
-  "look.caption.size", "look.caption.y", "look.caption.anim",
+  "look.caption.size", "look.caption.y", "look.caption.anim", "rotulo.y",
   "presenter.face_y", "presenter.auto.zoom", "presenter.auto.every",
   "audio.sfx", "audio.whoosh", "audio.pop", "audio.impact", "audio.riser",
   // Música de la marca (diseño 2026-12-14 f11-chat-y-musica, parte B).
@@ -255,6 +255,7 @@ const REGLAS_REPLICA: Record<string, ReglaReplica> = {
   "look.caption.size": { trozo: (v) => ({ look: { caption: { size: v } } }), es: "un entero de 24 a 140 (px)", en: "a whole number from 24 to 140 (px)" },
   "look.caption.y": { trozo: (v) => ({ look: { caption: { y: v } } }), es: "un entero de 300 a 1650 (px desde arriba)", en: "a whole number from 300 to 1650 (px from the top)" },
   "look.caption.anim": { trozo: (v) => ({ look: { caption: { anim: v } } }), es: "uno de: pop, rise, type, none", en: "one of: pop, rise, type, none" },
+  "rotulo.y": { trozo: (v) => ({ rotulo: { y: v } }), es: "un entero de 120 a 1650 (px desde arriba)", en: "a whole number from 120 to 1650 (px from the top)" },
   "presenter.auto.zoom": { trozo: (v) => ({ presenter: { auto: { zoom: v } } }), es: "un número de 1 a 1,35", en: "a number from 1 to 1.35" },
   "presenter.auto.every": { trozo: (v) => ({ presenter: { auto: { every: v } } }), es: "un entero de 1 a 6 (un salto de plano cada tantos subtítulos)", en: "a whole number from 1 to 6 (one jump cut every so many captions)" },
 };
@@ -321,6 +322,10 @@ function ponerReplica(spec: Obj, clave: string, valor: unknown): Motivo | null {
   const regla = REGLAS_REPLICA[clave];
   if (!regla) return null;
   if (!valeReplica(clave, valor)) return mot(`«${clave}» tiene que ser ${regla.es}.`, `"${clave}" must be ${regla.en}.`);
+  if (clave === "rotulo.y") {
+    if (!objeto(spec.rotulo) && spec.formato !== "texto_musica") return mot("Este reel no lleva rótulo.", "This reel has no on-screen title.");
+    if (objeto(spec.marco)) return mot("En este estilo el rótulo va centrado en la franja de arriba y no se mueve.", "In this style the title sits centred in the top bar and does not move.");
+  }
   const [g, ...resto] = clave.split(".");
   if (g === "transitions" && resto[0] === "intro" && valor === null && !objeto(spec.transitions)) return null;
   // Grupos anidados (look.caption, presenter.auto).

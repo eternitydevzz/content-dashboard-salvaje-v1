@@ -303,6 +303,7 @@ export function editableDe(spec: Record<string, unknown> | null, velocidad: numb
     "look.caption.size": valor(capLook.size),
     "look.caption.y": valor(capLook.y),
     "look.caption.anim": valor(capLook.anim),
+    "rotulo.y": objeto(spec?.rotulo) ? valor(spec.rotulo.y) : null,
     "presenter.face_y": Array.isArray(pres.face) ? valor(pres.face[1]) : null,
     "presenter.auto.zoom": valor(auto.zoom),
     "presenter.auto.every": valor(auto.every),
@@ -733,6 +734,7 @@ export function archivoDeLaMusica(db: Database.Database, marca_id: string, spec:
 const PISTAS_DEL_PEDIDO: [RegExp, string[]][] = [
   [/^transitions/, ["transic", "transition", "dinamic", "dynamic", "ritmo", "pace"]],
   [/^(look\.caption|captions)/, ["subtitul", "letra", "texto", "palabra", "resalt", "destac", "lee", "caption", "subtitle", "word", "highlight", "arriba", "abajo"]],
+  [/^rotulo/, ["rotulo", "titulo", "texto", "arriba", "abajo", "title", "top", "bottom"]],
   [/^presenter/, ["plano", "encuadre", "zoom", "cara", "se me ve", "arriba", "abajo", "dinamic", "dynamic", "ritmo", "pace", "frame", "face"]],
   [/^cta/, ["cierre", "llamada", "final", "comenta", "palabra", "cta", "ending", "keyword"]],
   [/^teaser/, ["teaser", "texto", "cierre", "text"]],

@@ -516,6 +516,19 @@ describe("aplicarCambios: F11 · claves de réplica", () => {
     }
   });
 
+  it("rotulo.y (F2-3): mueve el rótulo; sin rótulo o con franjas dice por qué no", () => {
+    const con = (extra: object) => {
+      const b = conGrupos();
+      Object.assign(b.spec, { rotulo: { texto: "gancho", y: 900 }, ...extra });
+      return b;
+    };
+    const sube = [{ op: "poner" as const, clave: "rotulo.y", valor: 120 }];
+    expect(spec(sube, con({})).rotulo).toEqual({ texto: "gancho", y: 120 });
+    expect(mal([{ op: "poner", clave: "rotulo.y", valor: 90 }], con({}))[0].motivo).toContain("rotulo.y");
+    expect(mal(sube, conGrupos())[0].motivo).toContain("no lleva rótulo");
+    expect(mal(sube, con({ marco: { tipo: "franjas" } }))[0].motivo).toContain("franja");
+  });
+
   it("presenter.face_y: cambia la y de la cara y conserva la x (540 si no había cara)", () => {
     expect(spec([{ op: "poner", clave: "presenter.face_y", valor: 800 }], conGrupos()).presenter).toEqual({ face: [500, 800], auto: { every: 2, zoom: 1.1 } });
     const b = base();

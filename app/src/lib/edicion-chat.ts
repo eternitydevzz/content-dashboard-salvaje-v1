@@ -46,6 +46,7 @@ export const CAPACIDADES: readonly string[] = [
   "Gancho al principio: las primeras palabras de la persona en grande (hook.words, entero 2–8; hook.dur, 0,8–4 s; hook.style, caption (como el subtítulo de dos líneas) / box (en caja del color de la marca) / plain (blanco con sombra)). Quitarlo: hook null.",
   "Transiciones en los cortes de la persona (transitions.kinds, lista de 1 a 4 de zoom_blur, flash, whip, glitch, shake; transitions.every, entero 1–6: una cada tantos cortes, 1 si no hay; transitions.intro, una de esas en el primer fotograma o null). transitions.intro sin kinds pone kinds = [la misma]. Quitarlas: transitions null.",
   "Tamaño del subtítulo (look.caption.size, entero 24–140 px; el motor usa 86 si no hay), altura (look.caption.y, entero 300–1650 px desde arriba; 1012 si no hay) y animación (look.caption.anim, pop / rise / type / none).",
+  "Altura del rótulo, el título que se queda quieto en pantalla (rotulo.y, entero 120–1650 px desde arriba; 120 = arriba del todo; null en editable = este reel no lleva rótulo o va a su altura de serie). El motor nunca lo pone encima de la cara ni de los subtítulos: si ahí no cabe, usa el hueco más cercano.",
   "Encuadre: altura de la cara en pantalla (presenter.face_y, entero 300–1500; más bajo = la persona sube; editable trae la actual). No se puede alejar el vídeo: siempre llena la pantalla.",
   "Zoom automático con saltos de plano (presenter.auto.zoom, 1–1,35; presenter.auto.every, entero 1–6: un salto cada tantos subtítulos, 3 si no hay).",
   // Objeto 3D de Blender en el gancho (diseño 2026-12-14 gancho-3d).
@@ -85,6 +86,7 @@ export const RECETARIO: readonly Receta[] = [
   { pide: "«está lento» o «sobran pausas»", haz: "quitar_tramo en el hueco más largo entre palabras del bloque palabras", ejemplo: [{ op: "quitar_tramo", desde_s: 7, hasta_s: 7.6 }] },
   { pide: "«subtítulos más grandes» o «no se lee»", haz: "look.caption.size más alto; si aún cuesta leerlo, captions.max_words a 2", ejemplo: [poner("look.caption.size", 100), poner("captions.max_words", 2)] },
   { pide: "«subtítulos más arriba» o «más abajo»", haz: "look.caption.y (más bajo = más arriba)", ejemplo: [poner("look.caption.y", 900)] },
+  { pide: "«pon el rótulo arriba» o «el título más abajo»", haz: "rotulo.y (120 = arriba del todo; más alto = más abajo)", ejemplo: [poner("rotulo.y", 120)] },
   { pide: "«el principio no engancha»", haz: "recorte para empezar en la frase más fuerte del margen o del clip", ejemplo: [{ op: "recorte", inicio_s: 3, fin_s: 30 }] },
   { pide: "«que destaque la palabra X»", haz: "anadir X a captions.highlight", ejemplo: [{ op: "anadir", clave: "captions.highlight", valores: ["dinero"] }] },
   { pide: "«se me ve muy abajo» o «muy arriba»", haz: "presenter.face_y (más bajo = la persona sube)", ejemplo: [poner("presenter.face_y", 600)] },
