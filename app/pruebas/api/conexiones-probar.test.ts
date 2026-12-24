@@ -174,18 +174,26 @@ describe("regla 34 · Zernio y ElevenLabs", () => {
   });
 });
 
-describe("regla 34 · lo que sigue sin prueba real", () => {
-  it("ScrapeCreators y HeyGen siguen en 503 integracion_no_disponible sin llamar a nada", async () => {
+describe("F5-1 y F5-2 · ScrapeCreators y HeyGen", () => {
+  it.each([["scrapecreators", "/v1/account/credit-balance"], ["heygen", "/v3/users/me"]])("%s se prueba con su llamada gratuita y la clave se puede quitar", async (s, ruta) => {
     const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: {} }));
     fijarDependenciasPrueba({ fetch: f.fetch });
-    for (const s of ["scrapecreators", "heygen"]) {
-      await guardar(s);
-      const r = await probarServicio(s);
-      expect(r.status).toBe(503);
-      expect((await r.json()).error.codigo).toBe("integracion_no_disponible");
-      expect(estado(s)).toBe("configurada");
-    }
-    expect(f.llamadas).toHaveLength(0);
+    await guardar(s);
+    expect((await probarServicio(s)).status).toBe(200);
+    expect(estado(s)).toBe("probada");
+    expect(f.llamadas).toHaveLength(1);
+    expect(String(f.llamadas[0].url)).toContain(ruta);
+    expect(db.prepare("SELECT count(*) n FROM credito_gasto").get()).toEqual({ n: 0 });
+    const r = await conexion.DELETE(peticion("DELETE", `/api/conexiones/${s}`, { cookie }), params({ servicio: s }));
+    expect(await r.json()).toMatchObject({ estado: "sin_configurar", configurada: false, ultimos4: null });
+    expect(db.prepare("SELECT secreto_cifrado FROM conexion WHERE servicio = ?").get(s)).toEqual({ secreto_cifrado: null });
+  });
+
+  it("una clave mala da 409 y queda en «error»", async () => {
+    fijarDependenciasPrueba({ fetch: fetchFalso(() => ({ _origen: "prueba", status: 401, cuerpo: {} })).fetch });
+    await guardar("heygen");
+    expect((await probarServicio("heygen")).status).toBe(409);
+    expect(estado("heygen")).toBe("error");
   });
 
   it("en simulación todo sigue «probada» sin tocar el ejecutor", async () => {

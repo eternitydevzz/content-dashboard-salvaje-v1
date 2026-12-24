@@ -306,5 +306,10 @@ export function crearClienteScrapeCreators(o: OpcionesScrapeCreators = {}) {
     };
   }
 
-  return { reelsDeUsuario, post, transcribir, videosDeTikTok, videoDeTikTok };
+  /** ¿Vale la clave? «Checking your balance is free» (docs.scrapecreators.com/v1/account/credit-balance, 24-dic-2026). */
+  async function comprobar(): Promise<void> {
+    await peticion({ metodo: 'GET', ruta: '/v1/account/credit-balance' });
+  }
+
+  return { comprobar, reelsDeUsuario, post, transcribir, videosDeTikTok, videoDeTikTok };
 }

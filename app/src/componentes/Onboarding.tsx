@@ -319,6 +319,7 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
   const { t } = useIdioma();
   const [clave, setClave] = useState("");
   const [ocupado, setOcupado] = useState<"guardar" | "probar" | null>(null);
+  const [quitar, setQuitar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sinSesion, setSinSesion] = useState(false);
   const falloRed = useFalloRed();
@@ -362,6 +363,16 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
     alCambiar(r.datos);
   }
 
+  async function quitarla() {
+    setOcupado("guardar");
+    setError(null);
+    const r = await llamar<ConexionPublica>(`/api/conexiones/${c.servicio}`, { metodo: "DELETE" });
+    setOcupado(null);
+    setQuitar(false);
+    if (r.error) return setError(r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
+    alCambiar(r.datos);
+  }
+
   return (
     <li className="border-b border-[var(--borde)] py-3 last:border-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -398,7 +409,15 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
           <button type="button" className="btn btn-borde" disabled={!c.ultimos4 || ocupado !== null} onClick={probar}>
             {ocupado === "probar" ? t("onb.con_probando") : t("onb.con_probar")}
           </button>
+          {c.ultimos4 && !quitar && <button type="button" className="btn btn-borde" disabled={ocupado !== null} onClick={() => setQuitar(true)}>{t("onb.con_quitar")}</button>}
         </form>
+      )}
+      {quitar && (
+        <div role="alertdialog" aria-label={t("onb.con_quitar")} className="aviso-caja mt-2 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 basis-[200px]">{t("onb.con_quitar_seguro", { servicio: NOMBRES[c.servicio] })}</span>
+          <button type="button" className="btn btn-peligro btn-peq" disabled={ocupado !== null} onClick={() => void quitarla()}>{t("onb.con_quitar")}</button>
+          <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => setQuitar(false)}>{t("onb.con_quitar_no")}</button>
+        </div>
       )}
       {error && <Aviso texto={error} />}
       {error && sinSesion && <AyudaConectar servicio={c.servicio} />}

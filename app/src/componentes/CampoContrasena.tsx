@@ -10,7 +10,13 @@ export function CampoContrasena({ className, ...props }: Omit<InputHTMLAttribute
   const [visible, setVisible] = useState(false);
   return (
     <span className="relative block">
-      <input {...props} type={visible ? "text" : "password"} className={`${className ?? ""} pr-11`.trim()} />
+      <input
+        // F1-8: el aviso de «demasiado corta» lo pone el navegador en SU idioma; aquí, en el de la app.
+        onInvalid={(e) => e.currentTarget.setCustomValidity(e.currentTarget.validity.tooShort ? t("v2.contrasena.corta", { n: e.currentTarget.minLength }) : "")}
+        onInput={(e) => e.currentTarget.setCustomValidity("")}
+        {...props}
+        type={visible ? "text" : "password"} className={`${className ?? ""} pr-11`.trim()}
+      />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}

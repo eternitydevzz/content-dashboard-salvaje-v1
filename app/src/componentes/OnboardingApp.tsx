@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, AtSign, Check, Palette, Plug, Volume2, VolumeX }
 import type { ClaveTexto } from "@/i18n/textos";
 import { avisarAntesDeSalir } from "@/lib/conexiones-ui";
 import { confeti } from "@/lib/confeti";
+import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx } from "@/lib/sfx";
 import { EVENTO_LOGO, LogoMaestria } from "./Cabecera";
@@ -63,10 +64,9 @@ const COLORES: { v: string; t: ClaveTexto }[] = [
 const BRANDING_BASE = { good: "#16A34A", bad: "#E5322D", ink: "#111111" };
 type Branding = { accent: string; good: string; bad: string; ink: string };
 
-/** «@Mi.Cuenta » → «mi.cuenta»; null si no vale como usuario de Instagram. */
+/** «@Mi.Cuenta » o el enlace del perfil → «mi.cuenta»; null si no vale como usuario de Instagram. */
 export function usuarioInstagram(texto: string): string | null {
-  const u = texto.trim().replace(/^@/, "").toLowerCase();
-  return /^[a-z0-9._]{1,30}$/.test(u) ? u : null;
+  return usuarioValido(texto) ? normalizarUsuario(texto) : null;
 }
 
 export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; alClasica: () => void }) {

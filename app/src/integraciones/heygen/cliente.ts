@@ -89,5 +89,10 @@ export function crearClienteHeyGen(o: OpcionesHeyGen = {}) {
     };
   }
 
-  return { crearVideo, estadoVideo };
+  /** ¿Vale la clave? Gratis: la documentación la da para comprobarla (developers.heygen.com/docs/api-key, 24-dic-2026). */
+  async function comprobar(): Promise<void> {
+    await peticion({ metodo: 'GET', ruta: '/v3/users/me' });
+  }
+
+  return { crearVideo, estadoVideo, comprobar };
 }

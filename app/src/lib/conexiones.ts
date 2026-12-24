@@ -6,6 +6,8 @@ import { nuevoId } from "./ulid";
 import { ahoraIso } from "./fechas";
 import { ErrorApiLocal } from "./api";
 import { registrarError } from "./registro";
+import { crearClienteHeyGen } from "@/integraciones/heygen/cliente";
+import { crearClienteScrapeCreators } from "@/integraciones/scrapecreators/cliente";
 import { comprobarClaude } from "@/integraciones/claude/cliente";
 import { comprobarCodex } from "@/integraciones/codex/cliente";
 import { crearClienteZernio } from "@/integraciones/zernio/cliente";
@@ -88,6 +90,14 @@ export function guardarClave(db: Database.Database, ids: { marca_id: string; per
   return obtenerConexion(db, ids.marca_id, servicio);
 }
 
+/** F5-2: quita la clave guardada; el servicio queda sin configurar. */
+export function quitarClave(db: Database.Database, marca_id: string, servicio: Servicio): ConexionPublica {
+  db.prepare(
+    "UPDATE conexion SET secreto_cifrado = NULL, estado = 'sin_configurar', comprobada_en = NULL, actualizado_en = ? WHERE marca_id = ? AND servicio = ? AND eliminado_en IS NULL",
+  ).run(ahoraIso(), marca_id, servicio);
+  return obtenerConexion(db, marca_id, servicio);
+}
+
 export function anotarPrueba(
   db: Database.Database,
   ids: { marca_id: string; persona_id: string },
@@ -117,8 +127,8 @@ export function simulando(): boolean {
 
 // ── Probar una conexión de verdad (regla 34) ──
 // Solo comprobaciones que no gastan: `--version` y el estado de la sesión de Claude/Codex (nunca `claude -p`),
-// una lectura de GET /v1/posts en Zernio y la suscripción de ElevenLabs. ScrapeCreators y HeyGen no tienen una
-// llamada gratuita verificada: siguen sin prueba real.
+// una lectura de GET /v1/posts en Zernio la suscripción de ElevenLabs, el saldo de ScrapeCreators y el perfil de
+// HeyGen (F5-1: gratis según su documentación).
 
 let dependenciasPrueba: { ejecutor?: Ejecutor; fetch?: Fetch } = {};
 
@@ -127,7 +137,7 @@ export function fijarDependenciasPrueba(d: { ejecutor?: Ejecutor; fetch?: Fetch 
   dependenciasPrueba = d ?? {};
 }
 
-const NOMBRE_CON_CLAVE: Partial<Record<Servicio, string>> = { zernio: "Zernio", elevenlabs: "ElevenLabs", pexels: "Pexels", pixabay: "Pixabay" };
+const NOMBRE_CON_CLAVE: Partial<Record<Servicio, string>> = { zernio: "Zernio", elevenlabs: "ElevenLabs", pexels: "Pexels", pixabay: "Pixabay", scrapecreators: "ScrapeCreators", heygen: "HeyGen" };
 
 /**
  * Prueba la conexión y anota el resultado. Conectado → «probada». Si falla, lanza ErrorApiLocal (y lo deja en
@@ -170,6 +180,8 @@ export async function probarConexion(db: Database.Database, ids: { marca_id: str
   const clave = () => leerSecreto(db, ids.marca_id, servicio);
   try {
     if (servicio === "zernio") await crearClienteZernio({ clave, fetch: dependenciasPrueba.fetch, simular: false }).listarPublicaciones({ pagina: 1 });
+    else if (servicio === "scrapecreators") await crearClienteScrapeCreators({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
+    else if (servicio === "heygen") await crearClienteHeyGen({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
     else if (servicio === "pexels") await crearClientePexels({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
     else if (servicio === "pixabay") await crearClientePixabay({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
     else await crearClienteElevenLabs({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();

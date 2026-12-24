@@ -121,6 +121,15 @@ export function recuperarCuenta(
   return { persona: aPublica(f), clave_recuperacion: nueva };
 }
 
+/** F1-9: clave de recuperación nueva para quien sabe su contraseña; la anterior deja de valer. null si no es la suya. */
+export function renovarClaveRecuperacion(db: Database.Database, email: string, contrasena: string): string | null {
+  const persona = comprobarContrasena(db, email, contrasena);
+  if (!persona) return null;
+  const nueva = nuevaClaveRecuperacion();
+  db.prepare("UPDATE persona SET hash_recuperacion = ?, actualizado_en = ? WHERE id = ?").run(hashear(nueva), ahoraIso(), persona.id);
+  return nueva;
+}
+
 // Sesiones abiertas (regla 8, cambiada el 2026-12-12): en la tabla `sesion` (migración 0008), solo con la huella SHA-256
 // del token. Así reiniciar o actualizar la app no obliga a volver a entrar.
 const DURACION_MS = 30 * 24 * 60 * 60 * 1000;

@@ -18,6 +18,7 @@ import { AjustesGlobales } from "./AjustesGlobales";
 import { AjServidor } from "./AjServidor";
 import { AjPerfil } from "./AjPerfil";
 import { AjContrasena } from "./AjContrasena";
+import { AjClaveRecuperacion } from "./AjClaveRecuperacion";
 import { AjConexiones } from "./AjConexiones";
 import { AjGanchos } from "./AjGanchos";
 
@@ -155,6 +156,7 @@ export function GAjustes() {
           <AjPerfil />
           {/* «Contraseña», en modo central para todos (también el superadmin); si no, no pinta nada. */}
           <AjContrasena />
+          <AjClaveRecuperacion />
           <Preferencias />
           {/* Decisión 3.6: «Ganchos que aprenden» y el aspecto del gancho, ajustes de la marca. */}
           <AjGanchos />
