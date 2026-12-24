@@ -250,7 +250,7 @@ def cta_scene(ctx, C):
     texto = C.get("style") in ("texto", "sting")  # A4: el sting es el cierre en texto con la entrada de logo-sting
     sting = C.get("style") == "sting"
     # PARCHE Maestria Clips (19-dic): el bloque del cierre (logo + texto o caja) se mueve entero si tapa la cara.
-    cara = cara_en_pantalla(ctx.spec)
+    cara = cara_en_pantalla(ctx.spec, lambda z: estilo.encuadre_y(E, ctx, z))
     dy = desplazar((540, 972) if texto else (150, 520), cara) if cara else 0
     if texto:  # PARCHE Maestria Clips: cierre en texto, con el aspecto del estilo copiado
         body, js, css = estilo.cta_texto(E, ctx, C, box, typ, dm, top=700 + dy, sting=sting, placa=dy != 0)
@@ -446,11 +446,8 @@ def build(spec_path):
     # PARCHE Maestria Clips: el vídeo siempre cubre la pantalla; con la cara lejos del centro el encuadre se quedaba
     # corto y se veía el fondo (visto el 14-dic con un estilo copiado, cara en x 840).
     _dentro = lambda v, z, lado: min(0.0, max(lado - z * lado, v))
-    tf_full = lambda z: "{x:%.1f,y:%.1f,scale:%.4f" % (_dentro(540 - z * FACE[0], z, W), _dentro(560 - z * FACE[1], z, H), z)
+    tf_full = lambda z: "{x:%.1f,y:%.1f,scale:%.4f" % (_dentro(540 - z * FACE[0], z, W), estilo.encuadre_y(E, ctx, z), z)
     banda = estilo.banda(E, ctx)  # PARCHE Maestria Clips (P3, 22-dic): vídeo en una banda centrada entre franjas
-    if banda:  # la cara al centro de la banda y el vídeo siempre tapando la banda entera
-        tf_full = lambda z: "{x:%.1f,y:%.1f,scale:%.4f" % (_dentro(540 - z * FACE[0], z, W),
-                                                          min(banda[0], max(banda[1] - z * H, 960 - z * FACE[1])), z)
     if ctx.solo:
         tf_split = tf_full
     cuts = P.get("cuts")
@@ -540,7 +537,7 @@ def build(spec_path):
                     ctx.sfx("hlpop", w[1])
     # PARCHE Maestria Clips (23-dic): la cara con cada encuadre del reel; subtítulos, gancho, rótulo y gráficos la esquivan.
     E["cara"] = estilo.cara_del_reel(ctx, {1.0} | {z for _, z in cuts + zooms},  # sin los punches: duran 0,5 s
-                                     lambda z: float(tf_full(z).split("y:")[1].split(",")[0]), banda)
+                                     lambda z: estilo.encuadre_y(E, ctx, z), banda)
     estilo.apartar_subtitulos(E, ctx, E["cara"])
     ctx.subtitulo, ctx.cara = E["caption"], E["cara"]
     estilo.apartar_gancho(E, ctx, words)

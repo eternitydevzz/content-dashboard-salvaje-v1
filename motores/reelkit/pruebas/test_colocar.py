@@ -117,3 +117,18 @@ def test_el_emoji_no_cae_encima_del_rotulo_ni_de_la_cara(tmp_path):
     if 'tl.to("#rotulo-t",{opacity:0' not in index:
         assert arriba + alto <= top or arriba >= top + size * 1.15
     assert arriba + alto <= CARA[0] or arriba >= CARA[1]
+
+
+@pytest.mark.parametrize("cara", [[307, 1318], [312, 1257], [100, 700]])
+@pytest.mark.parametrize("alto", [0.48, 0.5625, 0.574])
+def test_con_franjas_la_cara_medida_queda_en_el_centro_del_marco(tmp_path, cara, alto):
+    # Edición real del 24-dic (estilo 14, cara en 307–1318): el marco centraba una cara supuesta en 560 y cortaba la boca.
+    index, _ = construir(tmp_path, {"cara": cara, "marco": {"tipo": "franjas", "alto": alto, "color": "#000000"},
+                                    "presenter": {"auto": {"every": 2, "zoom": 1.2}}}, palabras=PALABRAS)
+    encuadres = re.findall(r'"#pres-move",\{x:[-\d.]+,y:([-\d.]+),scale:([\d.]+)', index)
+    assert {float(z) for _, z in encuadres} >= {1.0, 1.2}
+    for y, z in ((float(y), float(z)) for y, z in encuadres):
+        # 960 = centro del marco; solo se aparta si el vídeo dejaría de tapar la banda.
+        borde = (1920 - round(alto * 1920)) // 2
+        centro = y + z * sum(cara) / 2
+        assert centro == pytest.approx(960, abs=1) or y == pytest.approx(borde, abs=.1), (y, z)

@@ -48,17 +48,16 @@ def luminancia(hexa):
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
 
 
-def cara_en_pantalla(spec):
+def cara_en_pantalla(spec, encuadre_y):
     """PARCHE Maestria Clips (19-dic, cierre sin tapar la cara): `cta.cara` ([x0, y0, x1, y1] en el vídeo 1080×1920) pasada
-    a la pantalla del cierre: la unión con el zoom 1,0 y el del punch (1,15) alrededor de `presenter.face`. Mala o sin
-    ella, None."""
+    a la pantalla del cierre: la unión con el zoom 1,0 y el del punch (1,15), con el `encuadre_y(z)` del reel. Mala o
+    sin ella, None."""
     c = (spec.get("cta") or {}).get("cara")
     if not (isinstance(c, list) and len(c) == 4 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in c)):
         return None
-    f = (spec.get("presenter") or {}).get("face") or [540, 560]
     ys = []
     for z in (1.0, 1.15):
-        dy = min(0.0, max(H - z * H, 560 - z * f[1]))  # el mismo encuadre que tf_full en build.py
+        dy = encuadre_y(z)
         ys += [dy + z * c[1], dy + z * c[3]]
     return [c[0], min(ys), c[2], max(ys)]
 

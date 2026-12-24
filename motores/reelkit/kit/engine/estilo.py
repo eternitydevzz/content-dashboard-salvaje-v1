@@ -1252,6 +1252,19 @@ def banda(E, ctx):
     return arriba, arriba + alto
 
 
+def encuadre_y(E, ctx, z):
+    """Desplazamiento vertical del vídeo a pantalla completa con zoom `z`. Con marco, el centro de la cara (la de
+    `presenter.face` o, sin ella, la medida en `spec.cara`) va al centro de la banda, que el vídeo siempre tapa entera."""
+    S = _dic(ctx.spec)
+    fija, c, b = _dic(S.get("presenter")).get("face"), S.get("cara"), banda(E, ctx)
+    y = fija[1] if fija else 560
+    if not b:
+        return min(0.0, max(1920 - 1920 * z, 560 - z * y))
+    if not fija and isinstance(c, list) and len(c) == 2 and all(_es_num(v, 0, 1920) for v in c):
+        y = sum(c) / 2
+    return min(b[0], max(b[1] - z * 1920, 960 - z * y))
+
+
 def franjas(E):  # B3: z-index 9, encima del B-roll (8) y debajo de subtítulos y gráficos (18+)
     a, b = (1920 - round(E["marco"]["alto"] * 1920)) // 2, (1920 + round(E["marco"]["alto"] * 1920)) // 2
     pie = f'z-index:9;pointer-events:none;background:{E["marco"]["color"]}"></div>'
