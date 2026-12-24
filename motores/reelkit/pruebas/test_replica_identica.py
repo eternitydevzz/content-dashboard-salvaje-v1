@@ -51,7 +51,7 @@ def test_texto_del_rotulo_sale_de_la_voz_como_el_gancho_de_la_version():
     assert estilo.texto_del_rotulo({"texto": "primera_frase"}, words[4:]) == "Y es verdad."
     largo = [[f"palabra{i}", i * 0.3, i * 0.3 + 0.2] for i in range(40)]
     t = estilo.texto_del_rotulo({"texto": "gancho"}, largo)
-    assert len(t) <= 120 and t.endswith("…")
+    assert 40 < len(t) <= estilo.MAX_ROTULO and "…" not in t  # 23-dic: nunca cortado en «…»
     assert estilo.texto_del_rotulo({"texto": "gancho"}, []) == ""
 
 
@@ -76,7 +76,7 @@ def test_rotulo_hasta_el_cierre_con_caja_mayusculas_y_cursiva(tmp_path):
     dur = float(re.search(r'<div id="rotulo" class="clip" data-start="0.000" data-duration="([\d.]+)"', index).group(1))
     assert abs(dur - t_cta) < 0.01
     css = re.search(r"#rotulo-t \{[^}]*\}", index).group(0)
-    assert "text-transform:uppercase" in css and "font-style:italic" in css and "-webkit-line-clamp:2" in css
+    assert "text-transform:uppercase" in css and "font-style:italic" in css and "line-clamp" not in css
     assert "font-size:70px" in css and "border-radius" in css
     assert re.search(r'<div id="rotulo"[^>]*style="[^"]*top:260px', index)
 
@@ -143,7 +143,9 @@ def _caja_rotulo(index):
     top = int(re.search(r'<div id="rotulo"[^>]*style="[^"]*top:(\d+)px', index).group(1))
     css = re.search(r"#rotulo-t \{[^}]*\}", index).group(0)
     size = int(re.search(r"font-size:(\d+)px", css).group(1))
-    lineas = int(re.search(r"-webkit-line-clamp:(\d+)", css).group(1))
+    texto = re.search(r'id="rotulo-t">([^<]*)', index).group(1)
+    R = {"size": size, "fondo": "caja" if "padding" in css else "ninguno", "upper": "uppercase" in css}
+    lineas = estilo.lineas_del_rotulo(estilo.leer({}), R, texto)
     relleno = 24 if "padding" in css or re.search(r'<div id="rotulo"[^>]*padding', index) else 0
     return top, top + size * 1.15 * lineas + relleno
 

@@ -156,7 +156,7 @@ def test_p8_gancho_caja_contorno_y_sin_sombra(tmp_path):
 def test_p8_letra_de_titulares_en_rotulo_y_cierre(tmp_path):
     index, _ = construir(tmp_path, {"look": {"font": "Inter", "font_titulo": "Tinos"}, "rotulo": {},
                                     "cta": _cta(style="texto")}, palabras=FRASES)
-    assert "#rotulo-t { display:-webkit-inline-box" in index and "font-family:'Tinos', Inter, sans-serif" in index
+    assert "#rotulo-t { display:inline-block" in index and "font-family:'Tinos', Inter, sans-serif" in index
     cta = (tmp_path / "compositions" / "cta.html").read_text(encoding="utf-8")
     assert "font-family:'Tinos', Inter, sans-serif" in cta
 

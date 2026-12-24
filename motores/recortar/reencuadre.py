@@ -105,6 +105,38 @@ class FaceFinder:
         return out
 
 
+def achicar(cuadro: np.ndarray, ancho: int = 480) -> np.ndarray:
+    """El fotograma a `ancho` px: con una cara grande a tamaño completo YuNet marca solo un trozo y con poca confianza
+    (medido el 23-dic: 0,73 y 25–54 % del alto; a 480 px, 0,93 y 16–63 %)."""
+    import cv2  # noqa: PLC0415
+
+    h, w = cuadro.shape[:2]
+    return cuadro if w <= ancho else cv2.resize(cuadro, (ancho, round(h * ancho / w)), interpolation=cv2.INTER_AREA)
+
+
+def cara_en_video(video: Path, modelo: Path | None, confianza: float = 0.8, muestras: int = 16) -> tuple[float, float] | None:
+    """(arriba, abajo), de 0 a 1, de la cara más grande a lo largo del vídeo: `muestras` fotogramas repartidos, sin el 10 %
+    más alto ni el más bajo. None sin modelo o si sale en menos de la cuarta parte."""
+    import cv2  # noqa: PLC0415
+
+    if modelo is None:
+        return None
+    detector, cap, caras = FaceFinder(modelo), cv2.VideoCapture(str(video)), []
+    try:
+        total = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        for k in range(muestras):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (k + 0.5) / muestras))
+            ok, cuadro = cap.read()
+            if ok:
+                caras += sorted((f for f in detector.detect(achicar(cuadro)) if f[4] >= confianza), key=lambda f: -f[2] * f[3])[:1]
+    finally:
+        cap.release()
+    if len(caras) < muestras / 4:
+        return None
+    fuera = len(caras) // 10
+    return sorted(f[1] for f in caras)[fuera], sorted(f[1] + f[3] for f in caras)[-1 - fuera]
+
+
 def crop_size(width: int, height: int) -> tuple[int, int]:
     """Tamaño del recorte 9:16 en píxeles del original (todo el alto si el original es más ancho que 9:16)."""
     if width / height > ASPECT:

@@ -248,3 +248,10 @@ def test_un_bruto_hdr_avisa_y_se_corta_igual(tmp_path):
 def test_un_bruto_normal_no_avisa_de_hdr(resultado):
     _, _, res = resultado
     assert not any("HDR" in a for a in res["avisos"])
+
+
+def test_achicar_deja_la_cara_a_un_tamano_que_el_detector_ve_entera():
+    import numpy as np
+    from recortar.reencuadre import achicar
+    assert achicar(np.zeros((1920, 1080, 3), np.uint8)).shape == (853, 480, 3)
+    assert achicar(np.zeros((640, 360, 3), np.uint8)).shape == (640, 360, 3)

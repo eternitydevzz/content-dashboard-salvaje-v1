@@ -86,6 +86,7 @@ def caption_scene(ctx, groups, t_cta):
     cap = ctx.spec.get("captions", {})
     HL, GR = set(cap.get("highlight", [])), set(w.lower() for w in cap.get("green", []))
     E = estilo.leer(ctx.spec)  # PARCHE Maestria Clips: aspecto y entrada del subtítulo (None = como siempre)
+    E["caption"] = getattr(ctx, "subtitulo", None) or E["caption"]  # 23-dic: la altura que deja la cara libre
     anim = estilo.anim_subtitulo(E)
     activa = estilo.activa(E, ctx.spec)  # PARCHE Maestria Clips (18-dic): palabra activa en el acento de la marca
     groups = estilo.partir_largos(E, groups, t_cta, HL)  # PARCHE (20-dic): con lines:1, nunca dos renglones
@@ -178,7 +179,7 @@ def caption_scene(ctx, groups, t_cta):
   .cap.cta {{ {estilo.abajo(1170, 96)} }}
   .cap.full {{ {estilo.abajo(estilo.ZONA_SEGURA - estilo.alto_subtitulo(86), 86)} }}
   .cap.cta .in {{ color:#fff; font-size:96px; text-shadow:0 4px 0 #000, 0 0 24px rgba(0,0,0,.75); }}
-  .cap.cta .hl {{ text-shadow:none; }}
+  .cap.cta .hl {{ text-shadow:none; }}{estilo.css_subtitulo_cierre(E, ctx)}
   .cap.solo .in {{ color:#fff; text-shadow:0 4px 0 #000, 0 0 24px rgba(0,0,0,.75); }}
   .cap.solo .hl {{ text-shadow:none; }}{estilo.css_subtitulos(E, ctx)}{estilo.css_subtitulos_en_franja(E, ctx)}{estilo.css_identica(E)}
   </style>
@@ -252,7 +253,7 @@ def cta_scene(ctx, C):
     cara = cara_en_pantalla(ctx.spec)
     dy = desplazar((540, 972) if texto else (150, 520), cara) if cara else 0
     if texto:  # PARCHE Maestria Clips: cierre en texto, con el aspecto del estilo copiado
-        body, js, css = estilo.cta_texto(E, ctx, C, box, typ, dm, top=700 + dy, sting=sting)
+        body, js, css = estilo.cta_texto(E, ctx, C, box, typ, dm, top=700 + dy, sting=sting, placa=dy != 0)
         lb, lj, lc = logo_cierre(ctx, 540 + dy, box, titular)  # PARCHE Maestria Clips: logo y @usuario encima del texto
         body, js, css = body + lb, js + lj, css + lc
         ctx.sfx("cut", st)
@@ -537,6 +538,12 @@ def build(spec_path):
                     continue
                 if clean(w[0]) in HL or clean(w[0]).lower() in HL:
                     ctx.sfx("hlpop", w[1])
+    # PARCHE Maestria Clips (23-dic): la cara con cada encuadre del reel; subtítulos, gancho, rótulo y gráficos la esquivan.
+    E["cara"] = estilo.cara_del_reel(ctx, {1.0} | {z for _, z in cuts + zooms},  # sin los punches: duran 0,5 s
+                                     lambda z: float(tf_full(z).split("y:")[1].split(",")[0]), banda)
+    estilo.apartar_subtitulos(E, ctx, E["cara"])
+    ctx.subtitulo, ctx.cara = E["caption"], E["cara"]
+    estilo.apartar_gancho(E, ctx, words)
     fx_css, fx_html, fx_js = estilo.index(E, ctx, [t for t, _ in cuts], t_cta, words)
     # PARCHE Maestria Clips: gráficos animados (graficos.py), cada uno su escena; tapan el subtítulo si dicen la frase.
     # PARCHE P6: sin cierre y con bucle, gráficos y B-roll acaban (fin - 0,2) antes de la vuelta del bucle.
@@ -546,11 +553,12 @@ def build(spec_path):
     if words:
         lista_g = graficos.del_gancho(S, ctx, 0.0, estilo.fin_del_gancho(E, words, t_cta)) + lista_g
     ctx.sin_subtitulo = graficos.sin_subtitulo(lista_g)
+    fx_js += graficos.apartar(lista_g, ctx, E)
     montados = graficos.montar(lista_g, ctx, E)
-    for cid, st_g, dur_g, _ in montados:
+    for x_g, (cid, st_g, dur_g, _) in zip(lista_g, montados):
         fx_html += (f'\n      <div id="{cid}" data-composition-id="{cid}" data-composition-src="compositions/{cid}.html" '
                     f'data-start="{st_g:.3f}" data-duration="{dur_g:.3f}" data-track-index="{4 + int(cid[1:]) % 2}" '
-                    f'data-track-kind="graphics" data-width="{W}" data-height="{H}" style="z-index:19"></div>')
+                    f'data-track-kind="graphics" data-width="{W}" data-height="{H}" style="z-index:19{x_g.get("mueve", "")}"></div>')
     # PARCHE Maestria Clips: B-roll (broll.py) sobre la persona, sin pisar gráficos a pantalla completa.
     llenos = [(x["st"], x["st"] + x["dur"]) for x in lista_g if x["tipo"] in ("lista", "golpe")]
     b_html, b_js = broll.montar(broll.leer(S, ctx, t_piezas, estilo.fin_del_gancho(E, words, t_cta), llenos), ctx, E)

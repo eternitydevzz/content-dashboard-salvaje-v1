@@ -12,6 +12,11 @@ import random
 import re
 from pathlib import Path
 
+try:  # dentro del paquete reelkit (ejecutar.py) o con kit/engine en sys.path (build.py)
+    from . import colocar
+except ImportError:
+    import colocar
+
 # Letras OFL de motores/comun/letras (letras.json, mismo orden; test_letras): R5 (Fase 7, 20-dic) añade de Bebas Neue en adelante.
 FUENTES = ("Inter", "Montserrat", "Outfit", "Nunito", "Oswald", "League Gothic", "Archivo Black", "Poppins", "Roboto",
            "Open Sans", "Source Sans 3", "Playfair Display", "EB Garamond", "Bebas Neue", "Anton", "Archivo", "Barlow",
@@ -578,13 +583,13 @@ _ANCHOS = json.loads((Path(__file__).resolve().parent / "anchos_letras.json").re
 ESPACIADO_SUBTITULO = -0.02  # letter-spacing de .cap .in en build.py (em)
 
 
-def ancho_texto(E, texto, size, peso=None):
-    """Ancho en px del subtítulo con la letra y el peso del estilo, o `peso` (anchos_letras.json, sin kerning)."""
+def ancho_texto(E, texto, size, peso=None, familia=None, upper=None):
+    """Ancho en px del subtítulo con la letra y el peso del estilo, o `peso`, `familia` y `upper` (anchos_letras.json, sin kerning)."""
     c = E["caption"] or {}
-    pesos = _ANCHOS["familias"][E["font"] or "Inter"]  # Inter: la letra de serie del subtítulo (build.py)
+    pesos = _ANCHOS["familias"][familia or E["font"] or "Inter"]  # Inter: la letra de serie del subtítulo (build.py)
     tabla = pesos[min(pesos, key=lambda p: (abs(int(p) - (peso or c.get("weight", 900))), -int(p)))]
     media = sum(tabla[_ANCHOS["alfabeto"].index(x)] for x in "aeiosnrtl") / 9
-    texto = texto.upper() if c.get("upper") else texto
+    texto = texto.upper() if (c.get("upper") if upper is None else upper) else texto
     por_letra = [tabla[i] if (i := _ANCHOS["alfabeto"].find(x)) >= 0 else media for x in texto]
     return size * (sum(por_letra) / 1000 + ESPACIADO_SUBTITULO * len(texto))
 
@@ -1076,9 +1081,11 @@ def audio_propio(E, ctx, add):
 
 
 # ------------------------------------------------------------------ cierre en texto (cta.style "texto")
-def cta_texto(E, ctx, C, box, typ, dm, top=700, sting=False):
+def cta_texto(E, ctx, C, box, typ, dm, top=700, sting=False, placa=False):
     """Cierre sin caja blanca ni flecha: «Comenta» pequeño y blanco, la palabra grande en el acento y el texto del DM debajo,
     con la letra y la sombra del subtítulo copiado. Los textos los escribe la persona: van escapados.
+    `placa` (23-dic): fondo oscuro cuando la cara lo ha movido de sitio: encima de una pared clara no se leía y el check
+    paraba el render.
     `sting` (A4, cta.style "sting"): la palabra entra como logo-sting y se queda quieta."""
     familia = familia_titular(E)
     peso = E["caption"]["weight"] if E["caption"] else 900
@@ -1088,6 +1095,7 @@ def cta_texto(E, ctx, C, box, typ, dm, top=700, sting=False):
             f'<div id="cta-k">{anillo}{html.escape(str(C["keyword"]))}</div>'
             f'<div id="cta-d">{html.escape(str(C.get("dm_text", "y te mando el link por DM")))}</div></div>')
     css = (f"\n  #cta-txt div {{ font-family:{familia}; font-weight:{peso}; line-height:1.0; {_sombra_y_trazo(E)} }}"
+           + ("\n  #cta-txt { background:rgba(0,0,0,.75); border-radius:32px; box-shadow:0 0 0 24px rgba(0,0,0,.75); }" if placa else "") +
            f"\n  #cta-l {{ color:#fff; font-size:56px; }}"
            f"\n  #cta-k {{ color:{ctx.BLUE}; font-size:150px; margin:6px 0 14px; }}"
            f"\n  #cta-d {{ color:#fff; font-size:46px; }}")
@@ -1190,6 +1198,10 @@ def leer_replica_identica(spec):
 PAUSA_FRASE_S = 0.7
 FIN_DE_FRASE = re.compile(r"[.?!…][\"»”)]*$")
 MAX_GANCHO = 120
+MAX_ROTULO = 60  # letras del rótulo sacado de la voz: dos o tres renglones
+ROTULO_CORTO_S = 3.0
+SUBTITULO_MINIMO = 44
+ROCE_BARBILLA = 40
 PALABRAS_MINIMAS_GANCHO = 4
 
 
@@ -1206,27 +1218,21 @@ def frases(words):
     return out + ([" ".join(actual)] if actual else [])
 
 
-def texto_del_rotulo(R, words):
-    """Texto del rótulo con la voz del clip (nunca el del reel original); «» sin palabras. Sin escapar."""
+def texto_del_rotulo(R, words, frase=None):
+    """Texto del rótulo: `frase` (spec.rotulo_frase, la que escribe Claude para este clip) o lo que dice la persona,
+    acortado en una pausa natural (nunca con «…»). Jamás el del reel original; «» sin palabras. Sin escapar."""
+    if isinstance(frase, str) and 0 < len(frase.strip()) <= MAX_GANCHO:
+        return frase.strip()
     fs = frases(words)
     if not fs:
         return ""
-    if R["texto"] == "primera_frase":
-        texto = fs[0]
-    else:
-        texto = ""
-        for f in fs:
-            texto = f"{texto} {f}".strip()
+    texto = fs[0]
+    if R["texto"] != "primera_frase":
+        for f in fs[1:]:
             if len(texto.split()) >= PALABRAS_MINIMAS_GANCHO:
                 break
-    if len(texto) <= MAX_GANCHO:
-        return texto
-    corto = ""
-    for w in texto.split():
-        if len(f"{corto} {w}".strip()) > MAX_GANCHO - 1:
-            break
-        corto = f"{corto} {w}".strip()
-    return f"{corto or texto[:MAX_GANCHO - 1]}…"
+            texto = f"{texto} {f}"
+    return colocar.frase_completa(texto, MAX_ROTULO)
 
 
 def banda(E, ctx):
@@ -1271,25 +1277,114 @@ def zona_subtitulos(E, ctx):
     return arriba, arriba + alto
 
 
-def sitio_del_rotulo(E, ctx, R):
-    """(R, top): con marco, en la franja de arriba si cabe; si pisa los subtítulos, sube por encima de ellos y, si arriba
-    no cabe, con menos líneas y luego más pequeño (el check no lo ve: el rótulo lleva data-layout-ignore)."""
-    R = dict(R)
-    zona = zona_subtitulos(E, ctx)
-    b = banda(E, ctx)
-    while True:
-        alto = alto_rotulo(R)
-        top = min(R["y"], ZONA_SEGURA - alto)
-        if b and MARGEN_ARRIBA + alto + 20 <= b[0]:
-            top = MARGEN_ARRIBA + (b[0] - MARGEN_ARRIBA - alto) / 2
-        if zona and top < zona[1] + 20 and top + alto + 20 > zona[0]:
-            top = zona[0] - 20 - alto
-        if top >= MARGEN_ARRIBA or (R["lineas"] == 1 and R["size"] <= ENCOGER_HASTA):
-            return R, int(max(top, MARGEN_ARRIBA))
-        if R["lineas"] > 1:
-            R["lineas"] -= 1
+def lineas_del_rotulo(E, R, texto):
+    """Renglones que ocupa el rótulo entero con su letra y su tamaño."""
+    ancho = 904 if R["fondo"] == "caja" else 960
+    mide = lambda s: ancho_texto(E, s, R["size"], 900, E.get("titular") or "Inter", R["upper"]) * 1.03 + 2 * R.get("contorno", 0)
+    n, linea = 1, ""
+    for w in texto.split():
+        if linea and mide(f"{linea} {w}") > ancho:
+            n, linea = n + 1, w
         else:
-            R["size"] = max(ENCOGER_HASTA, R["size"] - 8)
+            linea = f"{linea} {w}".strip()
+    return n
+
+
+def cara_del_reel(ctx, zooms, tf, banda_=None):
+    """(arriba, abajo) en px de pantalla de la cara con cada zoom del reel (spec.cara, medida por el motor sobre el vídeo ya
+    montado), con su margen; None sin ella. `tf(z)` = desplazamiento vertical del encuadre."""
+    c = _dic(getattr(ctx, "spec", None)).get("cara")
+    if not (isinstance(c, list) and len(c) == 2 and all(_es_num(v, 0, 1920) for v in c)) or not getattr(ctx, "solo", False):
+        return None
+    a = min(tf(z) + z * c[0] for z in zooms) - colocar.MARGEN_CARA
+    b = max(tf(z) + z * c[1] for z in zooms) + colocar.MARGEN_CARA
+    lo, hi = banda_ or (0, 1920)
+    a, b = max(a, lo), min(b, hi)
+    return (a, b) if b > a else None
+
+
+def apartar_subtitulos(E, ctx, cara):
+    """Los subtítulos que caen en la cara bajan debajo de la barbilla (más pequeños si hace falta; rozarla ROCE_BARBILLA px
+    vale: es mejor que irse al pelo); si no caben, en la franja
+    de arriba (con marco, bajo el rótulo), encima de la cabeza o, si tampoco, lo más abajo posible."""
+    zona, c = zona_subtitulos(E, ctx), E["caption"]
+    if not cara or not zona or not c or css_subtitulos_en_franja(E, ctx) or zona[1] <= cara[0] or zona[0] >= cara[1]:
+        return
+    for size in range(c["size"], min(c["size"], SUBTITULO_MINIMO) - 1, -2):
+        y = min(int(cara[1]), ZONA_SEGURA - alto_subtitulo(size, c["lines"]))
+        if y >= cara[1] - colocar.MARGEN_CARA - ROCE_BARBILLA:
+            c["size"], c["y"] = size, y
+            return
+    alto = alto_subtitulo(c["size"], c["lines"])
+    b = banda(E, ctx)
+    if b and b[0] - 24 - alto >= MARGEN_ARRIBA:  # sobre la franja lisa se leen; sobre una pared clara el check paraba el render
+        c["y"] = b[0] - 24 - alto
+        return
+    c["y"] = int(cara[0] - alto) if cara[0] - alto >= MARGEN_ARRIBA else ZONA_SEGURA - alto
+
+
+def css_subtitulo_cierre(E, ctx):
+    """Los subtítulos durante el cierre (de serie, 1170–1285 px) si ahí está la cara: bajo la barbilla, como los del resto
+    del reel; con marco y sin sitio debajo, entre el cierre y la frente, con placa oscura. Si tampoco, donde siempre."""
+    cara, c = getattr(ctx, "cara", None), E["caption"]
+    if not cara or not c or cara[1] <= 1170 or cara[0] >= 1285:
+        return ""
+    alto = alto_subtitulo(c["size"], c["lines"])
+    if c["y"] >= cara[1] - colocar.MARGEN_CARA - ROCE_BARBILLA:
+        y, placa = c["y"], ""
+    elif banda(E, ctx) and 576 + alto <= cara[0] + colocar.MARGEN_CARA:  # 572: donde acaba el texto del cierre subido del todo
+        y, placa = max(576, int(cara[0] - alto)), " background:rgba(0,0,0,.75); border-radius:18px; padding:2px 22px;"
+    else:
+        return ""
+    return f"\n  .cap.cta {{ {abajo(y, c['size'], c['lines'])} }}\n  .cap.cta .in {{ font-size:{c['size']}px;{placa} }}"
+
+
+def apartar_gancho(E, ctx, words):
+    """El gancho (spec.hook) que cae en la cara, al hueco más cercano donde quepa entero; si no cabe, donde estaba."""
+    H, cara = E["hook"], E.get("cara")
+    if not H or not cara or not words or _dic(_dic(getattr(ctx, "spec", None)).get("hook")).get("archivo"):
+        return  # con el objeto 3D encima, texto y objeto van juntos a su altura
+    texto = html.unescape(" ".join(w[0] for w in words[:H["words"]]))
+    size = 118 if H["style"] == "caption" else 88
+    ancho = ancho_texto(E, texto, size, 900, E.get("titular") or "Inter")
+    alto = size * 1.05 * max(1, math.ceil(ancho * 1.1 / 900)) + (60 if H["style"] == "caption" else 30)
+    if H["y"] < cara[1] and H["y"] + alto > cara[0]:
+        top = colocar.sitio(alto, H["y"], colocar.libres(MARGEN_ARRIBA, ZONA_SEGURA, [cara]))
+        H["y"] = H["y"] if top is None else int(top)
+
+
+def sitio_del_rotulo(E, ctx, R, texto):
+    """(R, top): el rótulo entero, sin pisar los subtítulos ni la cara (E["cara"]), lo más cerca posible de su altura. Con
+    marco, en la franja de arriba si cabe. Si no cabe, se encoge; con la cara llenando la pantalla, sale solo los
+    primeros ROTULO_CORTO_S segundos (decisión del dueño, 23-dic). El check no lo ve: lleva data-layout-ignore."""
+    R = dict(R)
+    zona, b, cara = zona_subtitulos(E, ctx), banda(E, ctx), E.get("cara")
+    subs = [(zona[0] - 20, zona[1] + 20)] if zona else []
+    huecos = colocar.libres(MARGEN_ARRIBA, ZONA_SEGURA, subs + ([cara] if cara else []))
+    pedido, entra = R["size"], []
+    for size in range(pedido, min(pedido, ENCOGER_HASTA) - 1, -2):
+        R["size"] = size
+        R["lineas"] = lineas_del_rotulo(E, R, texto)
+        alto = alto_rotulo(R)
+        techo = min(b[0], zona[0]) if b and zona and zona[0] >= MARGEN_ARRIBA else b and b[0]  # subtítulos en esa franja: encima
+        if b and MARGEN_ARRIBA + alto + 20 <= techo:
+            return R, int(MARGEN_ARRIBA + (techo - MARGEN_ARRIBA - alto) / 2)
+        top = colocar.sitio(alto, R["y"], huecos)
+        if top is not None:
+            if cara and top != R["y"] and top + alto <= cara[0]:
+                top = min(top, max(h[0] for h in huecos if h[0] <= top))  # apartado de la cara: arriba del todo, pisa menos pelo
+            entra.append((dict(R), int(top)))
+            if R["lineas"] <= E["rotulo"]["lineas"]:  # con los renglones del estilo: no hace falta encoger más
+                break
+    if entra:
+        return entra[-1] if entra[-1][0]["lineas"] <= E["rotulo"]["lineas"] else entra[0]
+    alto = alto_rotulo(R)
+    top = colocar.menos_tapa(alto, cara or (0, 0), colocar.libres(MARGEN_ARRIBA, ZONA_SEGURA, subs))
+    if cara:
+        corto = R["desde_s"] + ROTULO_CORTO_S
+        R["hasta"] = min(R["hasta"], corto) if _es_num(R["hasta"], *HASTA_S) else corto
+        R["salida_s"] = max(R["salida_s"], 0.3)
+    return R, int(MARGEN_ARRIBA if top is None else top)
 
 
 def rotulo_index(E, ctx, words, t_cta):
@@ -1298,23 +1393,24 @@ def rotulo_index(E, ctx, words, t_cta):
     R = E["rotulo"]
     # «final» con cierre en pantalla acaba donde entra el cierre: encima de él se pisaban (content_overlap, el render no sale).
     # Sin cierre (cta.activo false, P6) llega al final.
-    texto = html.escape(texto_del_rotulo(R, words))
+    texto = texto_del_rotulo(R, words, _dic(getattr(ctx, "spec", None)).get("rotulo_frase")) if words else ""
     if not texto.strip():
         return "", "", ""  # sin palabras no hay rótulo (un #rotulo-t vacío contaba como gancho)
+    R, top = sitio_del_rotulo(E, ctx, R, texto)
+    texto = html.escape(texto)
     con_cierre = _si(_dic(_dic(getattr(ctx, "spec", None)).get("cta")).get("activo"), True)
     final = t_cta if con_cierre else ctx.DUR
     fin = final if R["hasta"] == "final" else t_cta if R["hasta"] == "cierre" else min(R["hasta"], t_cta)
     a = min(R["desde_s"], max(0.0, fin - 0.5))
-    R, top = sitio_del_rotulo(E, ctx, R)
+    E["rotulo_caja"] = (top, top + alto_rotulo(R), a, fin, R["salida_s"])
     claro = es_claro(R["color"])
     fondo = "rgba(0,0,0,.6)" if claro else "rgba(255,255,255,.88)"
     color = R["color"]
     if R.get("fondo_color") and R["fondo"] != "ninguno":  # P8: la caja del color del reel; con la marca, su acento
         fondo = ctx.BLUE if con_marca(getattr(ctx, "spec", None)) else R["fondo_color"]
         color = ctx.ON if fondo == ctx.BLUE else color
-    css = (f"#rotulo-t {{ display:-webkit-inline-box; -webkit-box-orient:vertical; -webkit-line-clamp:{R['lineas']}; "
-           f"overflow:hidden; max-width:960px; font-family:{familia_titular(E)}; font-weight:900; font-size:{R['size']}px; "
-           f"line-height:1.15; letter-spacing:-.01em; color:{color}; text-shadow:{SOMBRAS_ROTULO[R['sombra']]};"
+    css = (f"#rotulo-t {{ display:inline-block; max-width:960px; font-family:{familia_titular(E)}; font-weight:900; font-size:{R['size']}px; "
+           f"line-height:1.15; text-wrap:balance; letter-spacing:-.01em; color:{color}; text-shadow:{SOMBRAS_ROTULO[R['sombra']]};"
            + contorno_css(R)
            + (" text-transform:uppercase;" if R["upper"] else "") + (" font-style:italic;" if R["italic"] else "")
            + (f" background:{fondo}; border-radius:18px; padding:12px 28px;" if R["fondo"] == "caja" else "") + " }")

@@ -25,8 +25,9 @@ import random
 import re
 
 try:  # dentro del paquete reelkit (ejecutar.py) o con kit/engine en sys.path (build.py)
-    from . import estilo
+    from . import colocar, estilo
 except ImportError:
+    import colocar
     import estilo
 
 TIPOS = ("nota", "dato", "lista", "golpe", "icono", "versus", "objeto3d")
@@ -136,6 +137,46 @@ def del_gancho(spec, ctx, t0, fin):
     top, lado = (y - 20 - lado, lado) if lado >= 200 else (1040, GANCHO_3D_ABAJO)
     return [{"tipo": "objeto3d", "st": round(t0, 3), "dur": round(fin - t0, 3), "texto": "", "archivo": archivo,
              "gancho": True, "top": top, "lado": lado}]
+
+
+# (arriba, alto) en px de lo que pinta cada gráfico que no llena la pantalla (los top de `escena`).
+CAJAS = {"nota": (1110, 300), "dato": (220, 330), "icono": (230, 290), "versus": (230, 300), "objeto3d": (80, 660)}
+
+
+def apartar(lista, ctx, E):
+    """23-dic: cada gráfico, en un hueco sin cara, subtítulos ni rótulo (más pequeño si hace falta): `mueve` es el CSS de su
+    escena. Si con el rótulo no cabe, o llena la pantalla, el rótulo se aparta mientras dura: devuelve su JavaScript."""
+    cara, rotulo = E.get("cara"), E.get("rotulo_caja")
+    if not cara and not rotulo:
+        return ""
+    js, zona = "", estilo.zona_subtitulos(E, ctx)
+    for x in lista:
+        if x.get("gancho"):
+            continue
+        a, b = x["st"], x["st"] + x["dur"]
+        junto = rotulo if rotulo and a < rotulo[3] and b > rotulo[2] else None
+        if x["tipo"] in CAJAS:
+            arriba, alto = CAJAS[x["tipo"]]
+            if x["tipo"] == "versus" and E.get("versus") == "partida":
+                alto = 420
+            tapado = ([cara] if cara else []) + ([zona] if zona and x["tipo"] not in TAPAN_SUBTITULO else [])
+            for con_rotulo in (True, False) if junto else (False,):
+                huecos = colocar.libres(estilo.MARGEN_ARRIBA, estilo.ZONA_SEGURA, tapado + ([junto[:2]] if con_rotulo else []))
+                k, top = next(((k, t) for k in (1, .85, .7, .6) if (t := colocar.sitio(alto * k, arriba, huecos)) is not None),
+                              (.6, None))
+                if top is not None:
+                    break
+            if top is None:  # no cabe sin tapar: donde menos tape
+                top = colocar.menos_tapa(alto * k, cara or (0, 0), [(estilo.MARGEN_ARRIBA, estilo.ZONA_SEGURA)])
+            elif con_rotulo:
+                junto = None
+            if k != 1 or top != arriba:
+                x["mueve"] = f";transform-origin:50% 0;transform:translateY({top - k * arriba:.0f}px) scale({k})"
+        if junto:
+            js += f'\n      tl.to("#rotulo-t",{{opacity:0,duration:.15}},{max(a - 0.15, 0):.3f});'
+            if b < junto[3] - junto[4] - 0.15:
+                js += f'tl.to("#rotulo-t",{{opacity:1,duration:.15}},{b:.3f});'
+    return js
 
 
 def sin_subtitulo(lista):

@@ -43,11 +43,13 @@ def test_cierre_en_texto_sube_entero_con_la_cara_debajo(tmp_path):
     logo_png(tmp_path / "a" / LOGO)
     construir(tmp_path / "a", {"cta": _cta(style="texto"), "brand": {"accent": "#1F7AF5", "logo": LOGO}})
     antes = _tops(cierre(tmp_path / "a"))
+    assert "#cta-txt { background" not in cierre(tmp_path / "a")
     logo_png(tmp_path / "b" / LOGO)
     # Cara en 900–1300 de la pantalla: el bloque (540–972) cabe encima.
     construir(tmp_path / "b", {"cta": _cta(style="texto", cara=[380, 900, 700, 1300]), "brand": {"accent": "#1F7AF5", "logo": LOGO}})
     despues = _tops(cierre(tmp_path / "b"))
     assert antes == {"cta-txt": 700, "cta-logo-fila": 540}
+    assert "#cta-txt { background:rgba(0,0,0,.75)" in cierre(tmp_path / "b")  # movido: se lee sobre cualquier fondo
     d = despues["cta-txt"] - 700
     assert d < 0 and despues["cta-logo-fila"] == 540 + d
 

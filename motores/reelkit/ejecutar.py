@@ -744,7 +744,7 @@ def cara_del_cierre(spec: dict, video: Path, fin: float) -> dict:
     try:
         import cv2  # noqa: PLC0415
         from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
-        from recortar.reencuadre import FaceFinder  # noqa: PLC0415
+        from recortar.reencuadre import FaceFinder, achicar  # noqa: PLC0415
 
         modelo = buscar_yunet()
         if modelo is None:
@@ -756,13 +756,28 @@ def cara_del_cierre(spec: dict, video: Path, fin: float) -> dict:
                 ok, cuadro = cap.read()
                 if not ok or cuadro.shape[:2] != (1920, 1080):
                     return spec
-                detecciones.append(detector.detect(cuadro))
+                detecciones.append(detector.detect(achicar(cuadro)))
         finally:
             cap.release()
         caja = caja_de_caras(detecciones, 1080, 1920)
     except Exception:  # noqa: BLE001 - sin cara el cierre va donde siempre
         return spec
     return {**spec, "cta": {**cta, "cara": caja}} if caja else spec
+
+
+def cara_del_reel(spec: dict, montado: Path) -> dict:
+    """23-dic: `spec.cara` = [arriba, abajo] en px de la cara en el vídeo ya montado (1080×1920), para que el kit no ponga
+    textos encima. 16 fotogramas repartidos, sin el 10 % más alto ni el más bajo. Sin detector o sin cara en al menos la
+    cuarta parte, el spec sale sin ella y los textos van a la altura del estilo."""
+    spec = {k: v for k, v in spec.items() if k != "cara"}  # la de una edición anterior no vale
+    try:
+        from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
+        from recortar.reencuadre import cara_en_video  # noqa: PLC0415
+
+        cara = cara_en_video(montado, buscar_yunet(), CONFIANZA_CARA)
+    except Exception:  # noqa: BLE001 - sin cara, los textos van donde dice el estilo
+        cara = None
+    return {**spec, "cara": [round(v * 1920) for v in cara]} if cara else spec
 
 
 def preparar_logo(ctx: motor.Contexto, spec: dict, proyecto: Path) -> dict:
@@ -895,6 +910,7 @@ def trabajo(ctx: motor.Contexto) -> None:
                   "Si lo quieres solo con música, elige la canción en la ficha del estilo.")
     spec = preparar_logo(ctx, spec, proyecto)
     spec = cara_del_cierre(spec, video, fin_voz)
+    spec = cara_del_reel(spec, proyecto / "assets" / "talk_tight.mp4")
     (proyecto / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     preparar_efectos(spec, proyecto)
     preparar_letras(spec, proyecto)
