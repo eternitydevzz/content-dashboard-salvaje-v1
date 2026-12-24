@@ -72,6 +72,9 @@ export function jsonCanonico(valor: unknown): string {
   return JSON.stringify(ordenar(valor));
 }
 
+/** Los trabajos pesados que duran minutos: si esperan varios, dejan pasar a los cortos. */
+const LARGOS = ["reelkit", "versiones"];
+
 export class Cola {
   private manejadores = new Map<string, Registro>();
   private eventos = new EventEmitter();
@@ -122,11 +125,12 @@ export class Cola {
     return () => this.eventos.off(id, oyente);
   }
 
-  /** Arranca lo que esté en cola: todas las ligeras y, si no hay otra en marcha, la pesada más antigua. */
+  /** Arranca lo que esté en cola: todas las ligeras y, si no hay otra en marcha, la pesada más antigua
+   *  (F2-5: primero las cortas, como transcribir o recortar; los renders, que duran minutos, después). */
   despachar(): void {
     const enCola = this.db
-      .prepare("SELECT * FROM trabajo WHERE estado = 'en_cola' AND eliminado_en IS NULL ORDER BY id")
-      .all() as Record<string, unknown>[];
+      .prepare(`SELECT * FROM trabajo WHERE estado = 'en_cola' AND eliminado_en IS NULL ORDER BY tipo IN (${LARGOS.map(() => "?").join(",")}), id`)
+      .all(...LARGOS) as Record<string, unknown>[];
     for (const f of enCola) {
       const id = f.id as string;
       if (this.enMarcha.has(id) || !this.manejadores.has(f.tipo as string)) continue;

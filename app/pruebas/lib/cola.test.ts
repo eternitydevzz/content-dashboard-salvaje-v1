@@ -42,6 +42,20 @@ describe("cola de trabajos", () => {
     expect(estados.every((e) => e.estado === "hecho" && e.pesado === 1)).toBe(true);
   });
 
+  it("F2-5: si esperan un render y una transcripción, primero va la transcripción", async () => {
+    const cola = new Cola(db);
+    const orden: string[] = [];
+    for (const tipo of ["recortar", "reelkit", "transcribir"]) {
+      cola.registrar(tipo, { pesado: true }, async () => {
+        await espera(10);
+        orden.push(tipo);
+      });
+    }
+    for (const tipo of ["recortar", "reelkit", "transcribir"]) cola.encolar({ ...ids, tipo, entrada: {} });
+    await cola.esperarVacia();
+    expect(orden).toEqual(["recortar", "transcribir", "reelkit"]);
+  });
+
   it("las ligeras no esperan a la pesada", async () => {
     const cola = new Cola(db);
     const orden: string[] = [];
