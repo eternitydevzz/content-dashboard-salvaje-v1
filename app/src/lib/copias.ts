@@ -12,7 +12,7 @@ import { ErrorApiLocal } from "./api";
 const MARCA = ".restaurar";
 const FALLO = ".fallo";
 const MARGEN_BYTES = 1024 ** 3;
-/** Ni las propias copias ni los modelos (se descargan solos). */
+/** Ni las propias copias ni los modelos (los pone el instalador en cada equipo). */
 const FUERA = new Set(["copias", "modelos"]);
 const NOMBRE = /^(antes-de-restaurar-)?\d{4}-\d{2}-\d{2}_\d{6}$/;
 
