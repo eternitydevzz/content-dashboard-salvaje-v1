@@ -89,6 +89,20 @@ def estado_volumen(lufs: float, pico: float) -> str:
     return _por_tramos(-16 <= lufs <= -13 and pico <= -1, not -20 <= lufs <= -10)
 
 
+# Lo que habla de la voz: con la voz quitada por el estilo (texto y música) no se mide.
+DE_LA_VOZ = {"silencios", "hueco_maximo", "ritmo", "primera_palabra", "palabras_3s", "conector", "cobertura", "resaltadas"}
+
+
+def no_aplican(spec: dict) -> set[str]:
+    """F1-3: medidas que no tienen sentido en este estilo (un estilo copiado que no resalta, o sin voz) y que daban rojo."""
+    if spec.get("modo") != "identico":
+        return set()
+    e = estilo.leer(spec)
+    if e.get("voz") == "silenciar" and "music" in spec:  # sin canción, el kit deja la voz
+        return DE_LA_VOZ
+    return set() if (e.get("caption") or {}).get("resaltado") else {"resaltadas"}
+
+
 # D7: umbrales de las medidas que solo informan (por calibrar con reels reales; no entran en el semáforo).
 CAMBIO_MIN = 1.0      # diferencia media (0–255, a 64×112 en gris) entre fotogramas a ~10 fps que ya cuenta como cambio
 DESTELLO = 40.0       # salto de brillo medio de un fotograma frente a sus dos vecinos
@@ -561,6 +575,17 @@ def calcular(reel: Path, proyecto: Path) -> dict:
         lufs, pico = volumen()
         return round(lufs, 1), estado_volumen(lufs, pico)
     medir("volumen", f_volumen)
+    if "vol" in cache and medidas[-1]["estado"] == AMBAR and -16 <= cache["vol"][0] <= -13:
+        # El volumen está bien: lo que falla es el pico. Decirlo, en vez de pedir −14 a un reel que ya está a −14,1.
+        lufs, pico = cache["vol"]
+        medidas[-1].update(texto_es=f"Volumen: {_es(lufs)} LUFS, bien; el pico llega a {_es(pico)} dB (máximo −1).",
+                           texto_en=f"Loudness: {lufs:.1f} LUFS, fine; the peak reaches {pico:.1f} dB (maximum −1).",
+                           arreglo_es="Baja un poco los efectos de sonido o la música.")
+    try:
+        fuera = no_aplican(datos()[0])
+    except Exception:  # noqa: BLE001 - sin spec se enseñan todas, «sin medir»
+        fuera = set()
+    medidas = [x for x in medidas if x["id"] not in fuera]
 
     return {"semaforo": semaforo(medidas), "medidas": medidas,
             "informativas": informativas(reel, datos, cta_inicio, dur, volumen, proyecto)}

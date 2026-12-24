@@ -131,6 +131,21 @@ def test_palabras_fuera_del_montaje_no_cuentan(tmp_path):
     assert res["palabras_3s"]["valor"] == 2
 
 
+def test_un_estilo_copiado_no_se_mide_por_lo_que_no_lleva():
+    """F1-3: rojo por «Palabras resaltadas: 0» en un estilo que no resalta, y por la voz en uno de texto y música."""
+    assert q.no_aplican({"captions": {}}) == set()
+    assert q.no_aplican({"modo": "identico", "look": {"caption": {}}}) == {"resaltadas"}
+    musical = {"modo": "identico", "formato": "texto_musica", "audio": {"voz": "silenciar"}}
+    assert "ritmo" in q.no_aplican({**musical, "music": "m.mp3"})
+    assert "ritmo" not in q.no_aplican(musical)  # sin canción la voz se queda
+
+
+def test_un_pico_alto_se_dice_como_pico(tmp_path, monkeypatch):
+    monkeypatch.setattr(q, "medir_volumen", lambda _v: (-14.1, -0.4))
+    m = q.calcular(tmp_path / "no.mp4", tmp_path)["medidas"][-1]
+    assert m["id"] == "volumen" and m["estado"] == "ambar" and "pico" in m["texto_es"] and "−14 LUFS" not in m["arreglo_es"]
+
+
 def test_palabra_que_cruza_el_borde_de_un_tramo_cuenta():
     assert [w["text"] for w in q.palabras_montadas(
         [{"text": "a", "start": 3.8, "end": 4.3}, {"text": "b", "start": 4.0, "end": 4.0}, {"text": "c", "start": 3.0, "end": 3.9}],
