@@ -188,7 +188,7 @@ def cmd_render(name="reel"):
     if '"ok": false' in r.stdout or '"ok":false' in r.stdout:
         print(r.stdout[-3000:]); sys.exit("check con errores: corrígelos antes de renderizar")
     os.makedirs("renders", exist_ok=True)
-    run(HF + ["render", ".", "-o", f"renders/{name}.mp4", "-q", "delivery", "--quiet"])
+    run(HF + ["render", ".", "-o", f"renders/{name}.mp4", "-q", "delivery"])  # PARCHE Maestria Clips: sin --quiet, para leer el avance («@hf-progress»)
     p = subprocess.run(["ffmpeg", "-hide_banner", "-i", f"renders/{name}.mp4", "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True)
     lufs = re.findall(r"I:\s+(-?[\d.]+) LUFS", p.stderr)

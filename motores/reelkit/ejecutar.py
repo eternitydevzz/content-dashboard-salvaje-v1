@@ -69,11 +69,28 @@ def cargar_kit(kit: Path):
     return modulo
 
 
-def correr_kit(kit: Path, args: list[str], cwd: Path, codigo: str, mensaje: str) -> str:
-    entorno = motor.entorno_hyperframes()
-    proc = subprocess.run([sys.executable, str(kit / "reelkit.py"), *args], cwd=cwd, capture_output=True, text=True,
-                          env=entorno)
-    salida = (proc.stdout or "") + (proc.stderr or "")
+MARCA_AVANCE = "@hf-progress "
+
+
+def correr_kit(kit: Path, args: list[str], cwd: Path, codigo: str, mensaje: str, al_avanzar=None) -> str:
+    """Ejecuta el kit y devuelve lo que escribió. `al_avanzar(0–1)` recibe el avance del render según lo cuenta HyperFrames;
+    esas líneas y sus barras no van en la salida (taparían el error)."""
+    proc = subprocess.Popen([sys.executable, str(kit / "reelkit.py"), *args], cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                            env=motor.entorno_hyperframes())
+    lineas = []
+    for linea in proc.stdout:
+        if linea.startswith(MARCA_AVANCE):
+            try:
+                pct = float(json.loads(linea[len(MARCA_AVANCE):])["pct"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if al_avanzar:
+                al_avanzar(pct / 100)
+        elif not linea.startswith("[INFO]") and "░" not in linea and "█" not in linea:
+            lineas.append(linea)
+    proc.wait()
+    salida = "".join(lineas)
     if proc.returncode != 0:
         raise motor.fallo_externo(codigo, mensaje, f"reelkit {args[0]} salió con {proc.returncode}: {salida.strip()[-3000:]}",
                                   salida)
@@ -918,7 +935,8 @@ def trabajo(ctx: motor.Contexto) -> None:
 
     inicio = time.monotonic()
     ctx.progreso(0.3, "renderizando el reel")
-    salida_kit = correr_kit(kit, ["render", "reel"], proyecto, "render_fallido", "No se pudo renderizar el reel.")
+    salida_kit = correr_kit(kit, ["render", "reel"], proyecto, "render_fallido", "No se pudo renderizar el reel.",
+                            lambda p: ctx.progreso(0.3 + 0.63 * p, "renderizando el reel"))
     ctx.medir("render", inicio)
     reel = proyecto / "renders" / "reel.mp4"
     if not reel.is_file():
