@@ -21,7 +21,6 @@ const FIN_DE_FRASE = /[.?!…]["»”)]*$/;
 /** El motor admite de 3 a 8 tramos de al menos 0,5 s (motores/versiones/ejecutar.py). */
 const TRAMOS_MAXIMOS = 8;
 const TRAMO_MINIMO_S = 0.5;
-const MAX_GANCHO = 120;
 const PALABRAS_MINIMAS_GANCHO = 4;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const numero = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -74,24 +73,15 @@ export function tramosDeFrases(frases: readonly Frase[], cierreDesde: number | n
   return tramos.length >= 3 ? tramos : null;
 }
 
-/** El gancho sin título: la primera frase (si tiene menos de 4 palabras, con las siguientes), hasta 120 caracteres
- *  cortando en una palabra con «…». null sin frases. */
+/** El gancho sin título: la primera frase entera (si tiene menos de 4 palabras, con las siguientes). Si es larga, la acorta
+ *  el motor en una pausa natural, sin «…» (opciones.titulo_de_voz). null sin frases. */
 export function ganchoDeFrases(frases: readonly Frase[]): string | null {
   let texto = "";
   for (const f of frases) {
     texto = texto ? `${texto} ${f.texto}` : f.texto;
     if (texto.split(/\s+/).length >= PALABRAS_MINIMAS_GANCHO) break;
   }
-  texto = texto.trim();
-  if (!texto) return null;
-  if (texto.length <= MAX_GANCHO) return texto;
-  let corto = "";
-  for (const w of texto.split(/\s+/)) {
-    const mas = corto ? `${corto} ${w}` : w;
-    if (mas.length > MAX_GANCHO - 1) break;
-    corto = mas;
-  }
-  return `${corto || texto.slice(0, MAX_GANCHO - 1)}…`;
+  return texto.trim() || null;
 }
 
 function leerJson(ruta: string | null): unknown {
@@ -261,6 +251,7 @@ export function opcionesDeVersiones(db: Database.Database, marca_id: string, cli
   const frases = tr ? frasesDe(tr.palabras) : [];
   const gancho = titulo ?? ganchoDeFrases(frases);
   if (gancho) opciones.titulo_texto = gancho;
+  if (gancho && !titulo) opciones.titulo_de_voz = true;
   const tramos = tr ? tramosDeFrases(frases, tr.cierreDesde) : null;
   if (tramos) opciones.tramos = tramos;
   const marca = db.prepare("SELECT idioma_textos, gancho_aspecto FROM marca WHERE id = ?").get(marca_id) as { idioma_textos: string; gancho_aspecto: string } | undefined;

@@ -65,11 +65,11 @@ describe("ganchoDeFrases", () => {
     expect(ganchoDeFrases(frasesDe([p("Hola.", 0, 1), p("Hoy", 1.2, 1.5), p("vendes", 1.6, 2), p("más.", 2.1, 2.5)]))).toBe("Hola. Hoy vendes más.");
   });
 
-  it("no pasa de 120 caracteres y corta en una palabra con «…»", () => {
+  it("una frase larga va entera, sin «…»: la acorta el motor en una pausa", () => {
     const larga = Array.from({ length: 40 }, (_, i) => p("palabra", i, i + 0.5));
     const g = ganchoDeFrases(frasesDe(larga))!;
-    expect(g.length).toBeLessThanOrEqual(120);
-    expect(g.endsWith("palabra…")).toBe(true);
+    expect(g.split(" ")).toHaveLength(40);
+    expect(g).not.toContain("…");
   });
 
   it("sin frases, null", () => {

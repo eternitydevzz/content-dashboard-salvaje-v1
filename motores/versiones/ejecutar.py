@@ -76,6 +76,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from comun import huella, motor, titulo as dibujo_titulo  # noqa: E402
+from reelkit.kit.engine import colocar  # noqa: E402
 
 # escala del cuadro entero (<= 1) y dónde va (arriba, centro, abajo), color, velocidad, segundos recortados al final,
 # filtro de audio. Medido con el reel real de R3-11: las 10 parejas quedan entre 18 y 24,5 de distancia (umbral 8).
@@ -297,6 +298,9 @@ SEGUNDOS_TITULO = 3.0
 ZONA_SEGURA_ARRIBA = 0.14   # las guías de reels piden dejar libre el 14 % de arriba
 ZONA_SEGURA_LADO = 0.06
 ANCHO_MAX_TITULO = 0.80
+MAX_VOZ = 60                # letras del gancho sacado de la voz (como el rótulo del reelkit)
+ZONA_TITULO = (0.0625, 0.6927)  # donde puede ir el título para dejar libre la cara: 120–1330 px de 1920
+ESCALAS_TITULO = (1, 0.9, 0.8, 0.7, 0.6)
 BUCLE_S = 0.4              # lo que dura la vuelta al gancho del cierre en bucle de reelkit (ctx.DUR - 0.4)
 BANDA = 0.76                # alto del vídeo encogido en «franjas_titulo» (sin recortar: el cuadro entero)
 
@@ -335,35 +339,77 @@ def forma_de(formato: str, ganchos: list[str] | None, gancho_hasta: float | None
     return "titulo_desaparece" if formato == "base" and ganchos and gancho_hasta is None else formato
 
 
+def sitio_del_titulo(formato: str, titulo: tuple[int, int], cara: tuple[float, float], alto: int,
+                     bajo_la_cara: bool) -> tuple[tuple[int, int], int, bool]:
+    """((ancho, alto) del título, y, corto): el título fuera de la `cara` (px de la versión), encima o, si el clip no lleva
+    subtítulos quemados (`bajo_la_cara`), debajo; más pequeño si hace falta. Si no cabe, donde menos tape y `corto`: solo
+    los primeros segundos (decisión del dueño, 23-dic)."""
+    margen = alto * colocar.MARGEN_CARA / 1920
+    raya = 3 * max(4, alto // 240) if formato == "titulo_subrayado" else 0
+    arriba = 0 if formato == "franjas_titulo" else alto * ZONA_TITULO[0]
+    huecos = [(arriba, cara[0] - margen)]
+    if bajo_la_cara and formato != "franjas_titulo":
+        huecos.append((cara[1] + margen, alto * ZONA_TITULO[1]))
+    pedido = arriba if formato == "franjas_titulo" else alto * ZONA_SEGURA_ARRIBA
+    for k in ESCALAS_TITULO:
+        w, h = _par(titulo[0] * k), _par(titulo[1] * k)
+        y = colocar.sitio(h + raya, pedido, huecos)
+        if y is not None:
+            return (w, h), int(y), False
+    y = colocar.menos_tapa(h + raya, cara, [(arriba, alto * ZONA_TITULO[1])])
+    return (w, h), int(arriba if y is None else y), True
+
+
+def cara_del_clip(video: Path) -> tuple[float, float] | None:
+    try:
+        from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
+        from recortar.reencuadre import cara_en_video  # noqa: PLC0415
+
+        return cara_en_video(video, buscar_yunet())
+    except Exception:  # noqa: BLE001 - sin detector, el título va donde siempre
+        return None
+
+
 def filtro(formato: str, r: dict, ancho: int, alto: int, titulo: tuple[int, int] | None, aspecto: str = "maestria",
-           acento: str | None = None, tapado: list[tuple[float, float]] | None = None) -> str:
+           acento: str | None = None, tapado: list[tuple[float, float]] | None = None,
+           cara: tuple[float, float] | None = None) -> str:
     """filter_complex de una versión: [0:v] el clip, [1:v] el título (si hay). Sale [v]. Con `acento` (#rrggbb de la
     marca), el subrayado de «titulo_subrayado» es de ese color; sin él, blanco como siempre. Con `tapado` (EV-1, las
-    ventanas_del_gancho), el título no sale en esos segundos y «titulo_desaparece» empieza cuando acaba el primero."""
+    ventanas_del_gancho), el título no sale en esos segundos y «titulo_desaparece» empieza cuando acaba el primero. Con
+    `cara` ((arriba, abajo) del clip, de 0 a 1) el título va donde no la tape (sitio_del_titulo)."""
     libre = "*".join(f"not(between(t,{a:.3f},{b:.3f}))" for a, b in tapado or [])
     cuando = f":enable='{libre}'" if libre else ""
     ritmo = f"setsar=1,setpts=PTS/{r['velocidad']}" + (f",{r['color']}" if r.get("color") else "")
+    video_y, video_h = 0, alto  # dónde queda el clip en la versión
     if formato == "franjas_titulo":
         # FR-022: franjas negras. El cuadro entero encogido al centro (antes se recortaba a una banda).
         banda = _par(alto * (BANDA - r.get("encoge_banda", 0)))
+        video_y, video_h = (alto - banda) // 2, banda
         base = (f"[0:v]scale=-2:{banda}:flags=lanczos,pad={ancho}:{alto}:(ow-iw)/2:(oh-ih)/2:black,{ritmo}[b]")
     elif r["escala"] >= 1.0:
         base = f"[0:v]scale={ancho}:{alto}:flags=lanczos,{ritmo}[b]"
     else:
         w, h = _par(ancho * r["escala"]), _par(alto * r["escala"])
         y = {"arriba": int(alto * 0.015), "abajo": alto - h - int(alto * 0.02)}.get(r.get("posicion"), (alto - h) // 2)
+        video_y, video_h = y, h
         base = (f"[0:v]split[vf][vp];[vf]scale={ancho}:{alto},boxblur=40:4,eq=brightness=-0.15[vb];"
                 f"[vp]scale={w}:{h}:flags=lanczos[vc];[vb][vc]overlay={(ancho - w) // 2}:{y},{ritmo}[b]")
     if formato == "base" or titulo is None:
         return base.replace("[b]", "[v]")
+    y_libre, corto = None, False
+    if cara:
+        c = (video_y + cara[0] * video_h, video_y + cara[1] * video_h)
+        titulo, y_libre, corto = sitio_del_titulo(formato, titulo, c, alto, bajo_la_cara=not tapado)
+        if corto and formato != "franjas_titulo":
+            formato = "titulo_desaparece"
     tw, th = titulo
     escala = f"[1:v]scale={tw}:{th}[t]"
     if formato == "franjas_titulo":
         franja = (alto - _par(alto * (BANDA - r.get("encoge_banda", 0)))) // 2
         x = int(ancho * ZONA_SEGURA_LADO) if aspecto == "classic" else (ancho - tw) // 2
-        y = max(0, (franja - th) // 2)
+        y = max(0, (franja - th) // 2) if y_libre is None or th <= franja else y_libre
         return f"{base};{escala};[b][t]overlay={x}:{y}{cuando},format=yuv420p[v]"
-    x, y = int(ancho * ZONA_SEGURA_LADO), int(alto * ZONA_SEGURA_ARRIBA)
+    x, y = int(ancho * ZONA_SEGURA_LADO), int(alto * ZONA_SEGURA_ARRIBA) if y_libre is None else y_libre
     if formato == "titulo_subrayado":
         raya = max(4, alto // 240)
         return (f"{base};{escala};[b][t]overlay={x}:{y}{cuando},"
@@ -579,37 +625,31 @@ def _cabe(gancho: str, aspecto: str) -> bool:
     return len(gancho) <= dibujo_titulo.MAX_CARACTERES
 
 
-def _acortar(plantilla: str, t: str, aspecto: str) -> str:
-    """La plantilla con el título entero o, si no cabe, con el título cortado en una palabra y «…»."""
-    if _cabe(plantilla.format(t=t), aspecto):
-        return plantilla.format(t=t)
-    palabras = t.split()
-    for n in range(len(palabras) - 1, 0, -1):
-        g = plantilla.format(t=" ".join(palabras[:n]).rstrip(",;:.") + "…")
-        if _cabe(g, aspecto):
-            return g
-    maximo = dibujo_titulo.MAX_CLASSIC if aspecto == "classic" else dibujo_titulo.MAX_CARACTERES
-    hueco = max(1, maximo - len(plantilla.replace("{t}", "")))
-    # Classic: una palabra más larga que la línea (22) no se parte nunca; se corta por letras hasta que quepa
-    for n in range(hueco - 1, 0, -1):
-        g = plantilla.format(t=t[:n].rstrip() + "…")
-        if _cabe(g, aspecto):
-            return g
-    return plantilla.format(t=t[:hueco - 1].rstrip() + "…")
+def _con_plantilla(plantilla: str, t: str, aspecto: str, maximo: int) -> str:
+    """La plantilla con el título entero o, si no cabe, cortado en una pausa natural (nunca con «…»). Si lo que cabe no
+    llega a 3 palabras, la muletilla sola, que ya es una frase; sin muletilla, lo que quepa."""
+    maximo -= len(plantilla.replace("{t}", ""))
+    for n in range(min(maximo, max(len(t), 1)), 0, -1):
+        corto = colocar.frase_completa(t, n)
+        if corto and _cabe(plantilla.format(t=corto), aspecto):
+            if len(corto.split()) >= 3 or corto == colocar.frase_completa(t, len(t)) or plantilla == "{t}":
+                return plantilla.format(t=corto)
+            break
+    sola = plantilla.replace("{t}", "").strip().rstrip(":").strip()
+    if sola:
+        return sola
+    return next(t[:n] for n in range(min(maximo, len(t)), 0, -1) if _cabe(t[:n], aspecto))  # una sola palabra larguísima
 
 
-def ganchos_de_titulo(texto: str, idioma: str = "es", aspecto: str = "maestria") -> list[str]:
+def ganchos_de_titulo(texto: str, idioma: str = "es", aspecto: str = "maestria", de_voz: bool = False) -> list[str]:
     """5 ganchos distintos a partir del título, con las plantillas del idioma («es», «en» o el idioma de textos de la
-    marca); si no caben (120 caracteres, o 2 líneas de 22 con Classic), se acorta con «…»."""
-    t = texto.strip()
-    if aspecto != "classic":
-        salida = []
-        for plantilla in PLANTILLAS_POR_IDIOMA[IDIOMAS.get(idioma, idioma)]:
-            hueco = dibujo_titulo.MAX_CARACTERES - len(plantilla.replace("{t}", ""))
-            corto = t if len(t) <= hueco else t[:hueco - 1].rstrip() + "…"
-            salida.append(plantilla.format(t=corto))
-        return salida
-    return [_acortar(p, t, aspecto) for p in PLANTILLAS_POR_IDIOMA[IDIOMAS.get(idioma, idioma)]]
+    marca). Caben en 120 caracteres (2 líneas de 22 con Classic); si el título es la primera frase de la voz (`de_voz`),
+    se queda en MAX_VOZ para que se lea de un vistazo."""
+    t = " ".join(texto.split())
+    if de_voz and aspecto != "classic":
+        t = colocar.frase_completa(t, MAX_VOZ) or t
+    maximo = dibujo_titulo.MAX_CLASSIC if aspecto == "classic" else dibujo_titulo.MAX_CARACTERES
+    return [_con_plantilla(p, t, aspecto, maximo) for p in PLANTILLAS_POR_IDIOMA[IDIOMAS.get(idioma, idioma)]]
 
 
 def _tramos_invalidos(detalle: str) -> motor.ErrorMotor:
@@ -817,7 +857,7 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.aviso(f"El clip no es vertical 9:16 ({ancho}x{alto}): las versiones salen con esa misma forma.")
     ancho, alto = ancho - ancho % 2, alto - alto % 2
     if ganchos is None and titulo_png is None and texto_titulo:
-        ganchos = ganchos_de_titulo(texto_titulo, idioma, aspecto)
+        ganchos = ganchos_de_titulo(texto_titulo, idioma, aspecto, ctx.opciones.get("titulo_de_voz") is True)
     if ganchos and hermanas:  # primero los que no usaron las hermanas
         ganchos = ganchos_libres(ganchos, hermanas, giro)
     pngs: list[Path | None] = [titulo_png] * len(FORMATOS)
@@ -831,6 +871,7 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.medir("titulo", inicio_t)
     if pngs[0] is None:
         ctx.aviso("No llegó el título dibujado (entradas.titulo): las versiones con título salen sin él.")
+    cara = cara_del_clip(video) if pngs[0] is not None else None
     total = time.monotonic()
     versiones = []
 
@@ -856,7 +897,7 @@ def trabajo(ctx: motor.Contexto) -> None:
             # los tramos se montan en el orden de esta versión ([src], [srca]) y encima va su receta, como antes
             tapado = ventanas_del_gancho(tramos, orden, fin, gancho_hasta, r["velocidad"], cierre_desde) if gancho_hasta else None
             grafo = montaje(tramos, orden, fin, con_audio) + ";" + filtro(forma, r, ancho, alto, titulo, aspecto,
-                                                                         marca and marca["accent"], tapado).replace("[0:v]", "[src]")
+                                                                         marca and marca["accent"], tapado, cara).replace("[0:v]", "[src]")
             if con_audio:
                 grafo += f";[srca]{filtro_audio(r)}[a]"
             args += ["-filter_complex", grafo, "-map", "[v]"]

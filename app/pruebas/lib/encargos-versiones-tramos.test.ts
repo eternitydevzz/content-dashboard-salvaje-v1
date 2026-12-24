@@ -68,7 +68,7 @@ describe("atenderEncargos · crear_versiones con transcripción", () => {
     });
     encargo({ clip_id: clip });
     expect(await atenderEncargos(db, token)).toBe(1);
-    expect(vistos[0].opciones).toEqual({ titulo_texto: "Hoy te cuento algo.", tramos: [[0, 2.2], [2.2, 4.1], [4.1, 7.2], [7.2, 9]] });
+    expect(vistos[0].opciones).toEqual({ titulo_texto: "Hoy te cuento algo.", titulo_de_voz: true, tramos: [[0, 2.2], [2.2, 4.1], [4.1, 7.2], [7.2, 9]] });
   });
 
   it("marca en inglés: manda idioma en (ganchos con plantillas en inglés); en español no lo manda", async () => {
