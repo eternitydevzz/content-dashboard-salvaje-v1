@@ -279,3 +279,9 @@ def test_modelo_que_no_esta_en_ningun_sitio(sin_variables):
     with pytest.raises(transcribir.motor.ErrorMotor) as e:
         transcribir.buscar_modelo("small")
     assert e.value.codigo == "falta_modelo"
+
+
+@pytest.mark.parametrize("n,duracion,poca", [(0, 40, True), (3, 38, True), (100, 40, False), (3, 5, False), (0, 0, False)])
+def test_poca_voz(n, duracion, poca):
+    """F2-8: un vídeo sin voz acababa «hecho» sin decir nada."""
+    assert transcribir.poca_voz(n, duracion) is poca

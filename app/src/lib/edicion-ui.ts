@@ -216,13 +216,15 @@ export function medirVideo(archivo: File): Promise<number | null> {
   });
 }
 
+const CINCO_GB = 5 * 1024 ** 3;
+
 /** Front fácil · Fase 4a: en qué va el vídeo que se acaba de soltar (o enlazar) en Editar. */
 export type FaseSubida = "subiendo" | "bajando" | "transcribiendo" | "recortando";
 export interface DepsPreparar {
   pedir: (ruta: string, cuerpo: Record<string, unknown>) => Promise<Resultado<{ trabajo_id: string }>>;
   seguir: (trabajo_id: string) => Promise<TrabajoVisto>;
 }
-export type FinSubida = { ok: true; bruto_id: string } | { ok: false; error: ErrorApi } | { ok: false; fallido: TrabajoVisto };
+export type FinSubida = { ok: true; bruto_id: string; pocaVoz: boolean } | { ok: false; error: ErrorApi } | { ok: false; fallido: TrabajoVisto };
 
 /**
  * Tras subir: (esperar la descarga si fue un enlace) → transcribir → recortar, con las rutas de siempre. Para en el
@@ -241,12 +243,30 @@ export async function prepararBruto(inicio: { bruto_id: string } | { trabajo_id:
     ["transcribiendo", "/api/transcripciones", { video: bruto_id }],
     ["recortando", `/api/brutos/${encodeURIComponent(bruto_id)}/recortar`, {}],
   ];
+  let pocaVoz = false;
   for (const [fase, ruta, cuerpo] of pasos) {
     alFase(fase);
     const r = await d.pedir(ruta, cuerpo);
     if (r.error) return { ok: false, error: r.error };
     const t = await d.seguir(r.datos.trabajo_id);
     if (t.estado !== "hecho") return { ok: false, fallido: t };
+    if (fase === "transcribiendo") pocaVoz = (t.resultado as { datos?: { poca_voz?: unknown } } | null)?.datos?.poca_voz === true;
   }
-  return { ok: true, bruto_id };
+  return { ok: true, bruto_id, pocaVoz };
+}
+
+/** Sube un vídeo del equipo (Editar y Vídeos): el archivo va tal cual en el cuerpo de POST /api/brutos, en flujo. */
+export async function subirArchivoBruto(archivo: File, guion_id: string | undefined, aceptar: boolean): Promise<{ bruto_id: string } | { grande: true } | { error: ErrorApi | null }> {
+  if (archivo.size > CINCO_GB && !aceptar) return { grande: true };
+  const q = new URLSearchParams({ nombre: archivo.name, ...(guion_id ? { guion_id } : {}), ...(aceptar ? { aceptar_grande: "1" } : {}) });
+  try {
+    // Sin tipo (o con uno raro) va como binario, nunca como JSON.
+    const tipo = archivo.type.startsWith("video/") ? archivo.type : "application/octet-stream";
+    const r = await fetch(`/api/brutos?${q}`, { method: "POST", headers: { "content-type": tipo }, body: archivo });
+    const j = (await r.json().catch(() => null)) as { bruto?: { id: string }; error?: ErrorApi } | null;
+    if (r.ok && j?.bruto) return { bruto_id: j.bruto.id };
+    return j?.error?.codigo === "archivo_grande" && !aceptar ? { grande: true } : { error: j?.error ?? null };
+  } catch {
+    return { error: null };
+  }
 }

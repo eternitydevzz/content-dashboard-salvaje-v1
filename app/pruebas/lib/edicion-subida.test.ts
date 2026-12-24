@@ -26,7 +26,7 @@ function deps(fallos: { pedir?: string; trabajo?: string } = {}) {
 describe("prepararBruto", () => {
   it("un archivo subido: transcribe y luego recorta, en ese orden", async () => {
     const { d, pedidos, fases, alFase } = deps();
-    expect(await prepararBruto({ bruto_id: "B1" }, d, alFase)).toEqual({ ok: true, bruto_id: "B1" });
+    expect(await prepararBruto({ bruto_id: "B1" }, d, alFase)).toEqual({ ok: true, bruto_id: "B1", pocaVoz: false });
     expect(pedidos).toEqual([
       ["/api/transcripciones", { video: "B1" }],
       ["/api/brutos/B1/recortar", {}],
@@ -34,9 +34,15 @@ describe("prepararBruto", () => {
     expect(fases).toEqual(["transcribiendo", "recortando"]);
   });
 
+  it("F2-8: si el motor dice que casi no hay voz, se sabe al acabar", async () => {
+    const { d, alFase } = deps();
+    const seguir = async (id: string): Promise<TrabajoVisto> => ({ id, tipo: "transcribir", estado: "hecho", resultado: { datos: { poca_voz: true } } });
+    expect(await prepararBruto({ bruto_id: "B1" }, { ...d, seguir }, alFase)).toEqual({ ok: true, bruto_id: "B1", pocaVoz: true });
+  });
+
   it("un enlace: espera la descarga y sigue con el bruto que deja", async () => {
     const { d, pedidos, fases, alFase } = deps();
-    expect(await prepararBruto({ trabajo_id: "DESCARGA" }, d, alFase)).toEqual({ ok: true, bruto_id: "B9" });
+    expect(await prepararBruto({ trabajo_id: "DESCARGA" }, d, alFase)).toEqual({ ok: true, bruto_id: "B9", pocaVoz: false });
     expect(pedidos.map((p) => p[0])).toEqual(["/api/transcripciones", "/api/brutos/B9/recortar"]);
     expect(fases).toEqual(["bajando", "transcribiendo", "recortando"]);
   });

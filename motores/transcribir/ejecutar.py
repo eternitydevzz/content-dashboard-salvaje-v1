@@ -113,6 +113,11 @@ def leer_salida_whisper(ruta: Path) -> dict:
 
 # --- motor ------------------------------------------------------------------------------------
 
+def poca_voz(palabras: int, duracion: float) -> bool:
+    """F2-8: hablando se dicen 2–3 palabras por segundo; con menos de 1 cada 4 s casi no hay voz (música, ruido, silencio)."""
+    return bool(duracion) and palabras < duracion / 4
+
+
 def buscar_modelo(nombre: str) -> Path:
     archivo = f"ggml-{nombre}.bin"
     directo = os.environ.get("MCLIPS_WHISPER_MODELO")
@@ -201,6 +206,8 @@ def trabajo(ctx: motor.Contexto) -> None:
     ctx.anadir_archivo(destino, "json")
     if not t["palabras"]:
         ctx.aviso("Whisper no encontró palabras en el vídeo.")
+    if poca_voz(len(t["palabras"]), duracion):
+        ctx.datos["poca_voz"] = True
     ctx.datos.update({"idioma": t["idioma"], "modelo": nombre_modelo, "duracion_s": duracion,
                       "segmentos": len(t["segmentos"]), "palabras": len(t["palabras"])})
 

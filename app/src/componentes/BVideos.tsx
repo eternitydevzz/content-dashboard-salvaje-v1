@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Clapperboard, File, FileAudio, FileText, FileVi
 import { llamar } from "@/lib/llamar";
 import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import { cuerpoSubirBruto, cuerpoRecortar, resumenSubida, claveMotivoSaltado, type TipoSubida, type Saltado, minutosSegundos, errorDeResultado, tituloBruto, conAyudaDescarga, pideAceptarGrande, conAceptarGrande, gbDeMensaje, conGuion, escucharSubirBruto, type GuionDeSubida } from "@/lib/pantallas-b";
+import { subirArchivoBruto } from "@/lib/edicion-ui";
 import { destinoGuiones, guionDeGrabar } from "@/lib/guiones-ui";
 import { Pantalla } from "./Pantalla";
 import { AvisoFallo, Vacio } from "./Estados";
@@ -300,7 +301,7 @@ export function BVideos() {
   const [brutoPedido, setBrutoPedido] = useState<string | null>(null);
   useEffect(() => setBrutoPedido(new URLSearchParams(window.location.search).get("bruto")), []);
   /** FR-046: archivo o enlace de más de 5 GB pendiente de confirmar (se reenvía con aceptar_grande; H36 para enlaces). */
-  const [grande, setGrande] = useState<{ cuerpo: { archivo: string } | { url: string }; gb: string | null } | null>(null);
+  const [grande, setGrande] = useState<{ cuerpo: { archivo: string } | { url: string }; gb: string | null; fichero?: globalThis.File } | null>(null);
   /** FR-016: el guion del que sale lo que se va a subir (lo pone «Subir el bruto» del guion o del teleprompter). */
   const [guionSubida, setGuionSubida] = useState<GuionDeSubida | null>(null);
   useEffect(() => escucharSubirBruto(window, setGuionSubida), []);
@@ -349,6 +350,20 @@ export function BVideos() {
     brutos.recargar();
   }
 
+  /** F1-5: el vídeo elegido o soltado, sin escribir su ruta. */
+  async function subirFichero(fichero: globalThis.File, aceptar = false) {
+    setFallo(null);
+    setGrande(null);
+    setResumen(null);
+    setSubiendo(true);
+    const r = await subirArchivoBruto(fichero, guionSubida?.id, aceptar);
+    setSubiendo(false);
+    if ("grande" in r) return setGrande({ cuerpo: { archivo: fichero.name }, gb: (fichero.size / 1024 ** 3).toFixed(1), fichero });
+    if ("error" in r) return setFallo(r.error ? textoError(r.error) : t("app.error_red"));
+    setGuionSubida(null);
+    brutos.recargar();
+  }
+
   async function pedir(tipo: PedidoBruto, id: string, cuerpoRecorte: { max_clips?: number } = {}) {
     setFallo(null);
     setPidiendo((p) => [...p, id]);
@@ -386,6 +401,32 @@ export function BVideos() {
               })}
             </div>
           </fieldset>
+          {tipoSubida === "archivo" && (
+            <label
+              className={`btn btn-primario w-full focus-within:outline-2 ${subiendo ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const f = e.dataTransfer.files?.[0];
+                if (f && !subiendo) void subirFichero(f);
+              }}
+            >
+              <Upload aria-hidden="true" />
+              {subiendo ? t("b.vid.subiendo") : t("edi3.elegir_archivo")}
+              <input
+                type="file"
+                accept="video/*,.mp4,.mov,.m4v,.mkv,.webm"
+                className="sr-only"
+                data-vid-archivo
+                disabled={subiendo}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void subirFichero(f);
+                }}
+              />
+            </label>
+          )}
           <div className="min-w-0 flex-1 basis-56">
             <label className="et !mt-0" htmlFor="vid-ruta">{t(tipoSubida === "carpeta" ? "n4.ruta_carpeta" : tipoSubida === "enlace" ? "n4.ruta_enlace" : "b.vid.ruta")}</label>
             <input id="vid-ruta" value={ruta} onChange={(e) => { setRuta(e.target.value); setGrande(null); }} autoComplete="off" aria-describedby="vid-ayuda" />
@@ -420,7 +461,7 @@ export function BVideos() {
             <p id="grande-titulo" className="font-semibold">{grande.gb ? t("cont5.grande_titulo", { gb: grande.gb }) : t("cont5.grande_titulo_sin")}</p>
             <p id="grande-texto" className="font-normal [overflow-wrap:anywhere]">{t("cont5.grande_texto", { archivo: "url" in grande.cuerpo ? grande.cuerpo.url : (grande.cuerpo.archivo.split("/").pop() ?? "") })}</p>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primario" disabled={subiendo} onClick={() => void subir(undefined, grande.cuerpo)}>{subiendo ? t("b.vid.subiendo") : t("cont5.grande_subir")}</button>
+              <button className="btn btn-primario" disabled={subiendo} onClick={() => void (grande.fichero ? subirFichero(grande.fichero, true) : subir(undefined, grande.cuerpo))}>{subiendo ? t("b.vid.subiendo") : t("cont5.grande_subir")}</button>
               <button className="btn btn-borde" disabled={subiendo} onClick={() => setGrande(null)}>{t("cont5.grande_cancelar")}</button>
             </div>
           </div>

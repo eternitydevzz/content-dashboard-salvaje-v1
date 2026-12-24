@@ -9,9 +9,7 @@ import { llamar } from "@/lib/llamar";
 import { seguirTrabajo, type TrabajoVisto } from "@/lib/seguir-trabajo";
 import { traducirError, type ErrorApi } from "@/lib/errores-ui";
 import { errorDeResultado, type GuionDeSubida } from "@/lib/pantallas-b";
-import { prepararBruto, type FaseSubida, type FinSubida } from "@/lib/edicion-ui";
-
-const CINCO_GB = 5 * 1024 ** 3;
+import { prepararBruto, subirArchivoBruto, type FaseSubida, type FinSubida } from "@/lib/edicion-ui";
 
 export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubida | null; alQuitarGuion: () => void; alAvance: () => void }) {
   const { t, idioma } = useIdioma();
@@ -19,6 +17,7 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
   const [fase, setFase] = useState<{ f: FaseSubida; nombre: string } | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
+  const [pocaVoz, setPocaVoz] = useState(false);
   const [grande, setGrande] = useState<File | null>(null);
   const [enlace, setEnlace] = useState("");
   const [encima, setEncima] = useState(false);
@@ -43,39 +42,31 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
     );
     setFase(null);
     alAvance();
-    if (fin.ok) return setListo(true);
+    if (fin.ok) {
+      setPocaVoz(fin.pocaVoz);
+      return setListo(true);
+    }
     setFallo("error" in fin ? textoError(fin.error) : (errorDeResultado(fin.fallido.resultado, idioma) ?? t("trabajo.fallido")));
   }
 
   function empezar() {
     setFallo(null);
     setListo(false);
+    setPocaVoz(false);
     setGrande(null);
   }
 
   async function subirArchivo(archivo: File, aceptar = false) {
     empezar();
-    if (archivo.size > CINCO_GB && !aceptar) return setGrande(archivo);
     setFase({ f: "subiendo", nombre: archivo.name });
-    const q = new URLSearchParams({ nombre: archivo.name, ...(guion ? { guion_id: guion.id } : {}), ...(aceptar ? { aceptar_grande: "1" } : {}) });
-    let r: Response;
-    let j: { bruto?: { id: string }; error?: ErrorApi } | null;
-    try {
-      // El navegador manda el archivo en flujo; sin tipo (o con uno raro) va como binario, nunca como JSON.
-      const tipo = archivo.type.startsWith("video/") ? archivo.type : "application/octet-stream";
-      r = await fetch(`/api/brutos?${q}`, { method: "POST", headers: { "content-type": tipo }, body: archivo });
-      j = await r.json().catch(() => null);
-    } catch {
+    const r = await subirArchivoBruto(archivo, guion?.id, aceptar);
+    if (!("bruto_id" in r)) {
       setFase(null);
-      return setFallo(t("app.error_red"));
-    }
-    if (!r.ok || !j?.bruto) {
-      setFase(null);
-      if (j?.error?.codigo === "archivo_grande" && !aceptar) return setGrande(archivo);
-      return setFallo(j?.error ? textoError(j.error) : t("app.error_red"));
+      if ("grande" in r) return setGrande(archivo);
+      return setFallo(r.error ? textoError(r.error) : t("app.error_red"));
     }
     if (guion) alQuitarGuion();
-    await seguirCadena({ bruto_id: j.bruto.id }, archivo.name);
+    await seguirCadena({ bruto_id: r.bruto_id }, archivo.name);
   }
 
   async function usarEnlace(ev: React.FormEvent) {
@@ -153,6 +144,7 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
         </div>
       )}
       {listo && <p role="status" className="aviso-caja info mt-3">{t("edi3.listo")}</p>}
+      {pocaVoz && <p role="alert" className="aviso-caja mt-3">{t("edi3.poca_voz")}</p>}
       {fallo && <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p>}
       {grande && (
         <div role="alertdialog" aria-labelledby="edi3-grande" className="aviso-caja info mt-3 flex flex-col gap-2">
