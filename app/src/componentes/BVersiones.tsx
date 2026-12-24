@@ -23,7 +23,7 @@ import type { Carga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 import { AvisoGanchosVersiones } from "./AjGanchos";
 import { useCarga } from "./useCarga";
-import { ArrowLeft, ChevronRight, Copy, Film, Link2, Palette, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Download, Film, Link2, Palette, Send, Sparkles } from "lucide-react";
 import { estilosParaEditar, estilosPorDefecto, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
 import { VGaleria } from "./VGaleria";
 import { VClipCabecera, VMigas, VVersiones, type DistintasDeVerdad } from "./VClip";
@@ -460,6 +460,7 @@ export function BVersiones() {
   // Un clip editado sale de una edición y no tiene puntuación propia (M1). Mejoras 19-dic: el clip de «Vídeo completo» tampoco
   // la tiene y es un original: con el historial leído, solo es editado si alguna edición lo dejó a él.
   const clipEditado = clipLista?.puntuacion === null && (historial === null || historial.some((e) => e.clip_id === clipId));
+  const ultimaHecha = historial?.filter((e) => e.estado === "hecha" && e.clip_id).sort((a, b) => b.numero - a.numero)[0]?.clip_id ?? null;
   const mostrarEditar = !clipEditado || otroEstiloDe?.clip === clipId;
   // Paso 3 con el historial ya leído: sin la ruta de ediciones (404) el estudio no tendría qué enseñar y se queda la vista
   // del clip de siempre (vídeo y botones).
@@ -472,11 +473,13 @@ export function BVersiones() {
       if (vista.estudio) navegar({ clip: clipId, estudio: false });
       return editarConOtroEstilo();
     }
+    // F2-7: desde el original, el resultado es su última edición hecha.
+    if (!clipEditado && ultimaHecha) return ir({ clip: ultimaHecha, estudio: false });
     setOtroEstiloDe(null);
   }
   // Un clip sin puntuación puede ser una edición (paso 3) o un original: se espera a su historial para no saltar de paso.
   const pasoPorSaber = clipExiste && !vista.estudio && clipLista?.puntuacion === null && historialDe !== clipId;
-  const pasoDisponible = { 1: !bloqueado || !vista.clip, 2: !!vista.clip && clipExiste, 3: !!vista.clip && clipEditado && historial !== null };
+  const pasoDisponible = { 1: !bloqueado || !vista.clip, 2: !!vista.clip && clipExiste, 3: !!vista.clip && historial !== null && (clipEditado || !!ultimaHecha) };
 
   /** «5 versiones»: al formulario de las versiones, con el foco en su título. */
   function irACinco() {
@@ -660,6 +663,10 @@ export function BVersiones() {
                       <Send aria-hidden="true" />
                       {t("edi3.publicar")}
                     </Link>
+                    <a className="btn btn-borde" href={`/api/clips/${encodeURIComponent(clipId)}/video`} download={`clip-${clipId}.mp4`}>
+                      <Download aria-hidden="true" />
+                      {t("v2.f4a.descargar")}
+                    </a>
                     <button type="button" className="btn btn-borde" onClick={irACinco}>
                       <Copy aria-hidden="true" />
                       {t("edi3.cinco")}

@@ -54,7 +54,7 @@ describe("GET /api/clips", () => {
     const r = await leer();
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({
-      clips: [{ id: c, bruto_id: b, inicio_s: 5, fin_s: 15, puntuacion: 0.8, ruta: "clips/x.mp4", creado_en: "2026-12-01T00:00:01Z", estado: "sin_versiones", editado: false, edicion_numero: null, gancho: null }],
+      clips: [{ id: c, bruto_id: b, inicio_s: 5, fin_s: 15, puntuacion: 0.8, ruta: "clips/x.mp4", creado_en: "2026-12-01T00:00:01Z", estado: "sin_versiones", editado: false, edicion_numero: null, bruto_nombre: null, gancho: null }],
     });
   });
 

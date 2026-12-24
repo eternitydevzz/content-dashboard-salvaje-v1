@@ -21,6 +21,7 @@ export interface ClipGaleria {
   ediciones: number;
   edicion_id: string | null;
   clip_origen_id: string | null;
+  clip_editado_id?: string | null;
   poster: string | null;
   video: string | null;
   /** Solo al adaptar /api/clips: los clips que van dentro de esta tarjeta (el original y sus ediciones). */
@@ -165,7 +166,7 @@ export function galeriaDesdeClips(clips: ClipApi[], brutos: BrutoApi[]): BrutoGa
 /** El clip (o la tarjeta que lo lleva dentro de su pila) y su bruto. */
 export function buscarClip(galeria: BrutoGaleria[], id: string): { tarjeta: ClipGaleria; bruto: BrutoGaleria } | null {
   for (const bruto of galeria)
-    for (const tarjeta of bruto.clips) if (tarjeta.id === id || tarjeta.miembros?.includes(id) || tarjeta.clip_origen_id === id) return { tarjeta, bruto };
+    for (const tarjeta of bruto.clips) if (tarjeta.id === id || tarjeta.miembros?.includes(id) || tarjeta.clip_origen_id === id || tarjeta.clip_editado_id === id) return { tarjeta, bruto };
   return null;
 }
 

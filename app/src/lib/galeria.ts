@@ -37,6 +37,8 @@ export interface ClipGaleria {
   ediciones: number;
   edicion_id: string | null;
   clip_origen_id: string;
+  /** F2-7: el clip de la última edición hecha (lo que se abre al tocar la tarjeta), o null sin ediciones. */
+  clip_editado_id: string | null;
   poster: string;
   video: string;
 }
@@ -214,6 +216,7 @@ export function listarGaleria(db: Database.Database, marca_id: string, filtro: F
       ediciones: hechas.length,
       edicion_id: ultima?.id ?? null,
       clip_origen_id: c.id,
+      clip_editado_id: ultima?.clip_salida ?? null,
       poster: `/api/clips/${verDe}/poster`,
       video: `/api/clips/${verDe}/video`,
     });

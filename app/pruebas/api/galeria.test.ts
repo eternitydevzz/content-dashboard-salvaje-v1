@@ -129,7 +129,7 @@ describe("GET /api/galeria", () => {
     expect(cuerpo.brutos[0].clips).toEqual([
       {
         id: c, bruto_id: b, inicio_s: 10, fin_s: 30, duracion_s: 18.4, estado: "editado", estilo: { id: e, nombre: "Directo" },
-        primera_frase: "Él dijo: «Cómo ganar dinero»", gancho_pt: 77, ediciones: 1, edicion_id: ed.id, clip_origen_id: c,
+        primera_frase: "Él dijo: «Cómo ganar dinero»", gancho_pt: 77, ediciones: 1, edicion_id: ed.id, clip_origen_id: c, clip_editado_id: ed.clip_id,
         poster: `/api/clips/${ed.clip_id}/poster`, video: `/api/clips/${ed.clip_id}/video`,
       },
     ]);

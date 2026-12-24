@@ -64,7 +64,8 @@ export function VGaleria({ galeria, alAbrir }: { galeria: BrutoGaleria[]; alAbri
   function accion(id: string, a: Parameters<typeof siguienteVivo>[2]) {
     const r = siguienteVivo(vivo, id, a, reducir);
     setVivo(r.vivo);
-    if (r.abrir) alAbrir(id);
+    // F2-7: la foto es la del último editado; al tocarla se abre ese, no el original.
+    if (r.abrir) alAbrir(galeria.flatMap((b) => b.clips).find((c) => c.id === id)?.clip_editado_id ?? id);
   }
 
   return (

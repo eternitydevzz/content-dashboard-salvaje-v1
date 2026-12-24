@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowLeft, Palette, Send, ShieldCheck, Sparkles, Text, X } from "lucide-react";
+import { ArrowLeft, Download, Palette, Send, ShieldCheck, Sparkles, Text, X } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { useVentanaModal } from "./useVentanaModal";
 import type { ClaveTexto } from "@/i18n/textos";
@@ -133,6 +133,10 @@ export function VClipCabecera({
         <Sparkles aria-hidden="true" />
         {t("v2.cambiar_claude")}
       </button>
+      <a className="btn btn-borde" href={`/api/clips/${encodeURIComponent(clipId)}/video`} download={`clip-${clipId}.mp4`}>
+        <Download aria-hidden="true" />
+        {t("v2.f4a.descargar")}
+      </a>
       <button type="button" className="btn btn-borde" onClick={alEditarOtro}>
         <Palette aria-hidden="true" />
         {t("v2.editar_otro")}
@@ -260,6 +264,9 @@ export function VVersiones({ clipId, versiones, etiquetaFormato, distintas }: { 
                       {t("v2.publicar")}
                     </Link>
                   )}
+                  <a className="btn btn-borde btn-peq !px-2.5" href={`/api/versiones/${vid}/video`} download={`version-${v.numero}.mp4`} aria-label={`${t("v2.f4a.descargar")} · ${t("b.ver.version", { n: v.numero })}`}>
+                    <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
+                  </a>
                   <button
                     type="button"
                     ref={(b) => {

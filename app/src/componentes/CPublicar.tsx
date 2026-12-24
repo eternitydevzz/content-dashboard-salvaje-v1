@@ -24,7 +24,7 @@ import { BotonReintentar, useFalloRed } from "./Conexion";
 
 interface Cuenta { id: string; red?: string; usuario: string; estado: string; zernio_cuenta_id: string | null }
 interface Reciente { id: string; estado: string; tipo: string; version_id: string | null; carrusel_id?: string | null; cuenta_social_id: string; publicada_en: string | null; retirada_en?: string | null; creado_en: string; error: string | null; error_en?: string | null; reintentable: boolean; url?: string | null; vistas?: number | null; gancho?: string | null }
-interface ClipOpcion { id: string; bruto_id: string; inicio_s: number; fin_s: number; puntuacion?: number | null; estado?: string; gancho?: string | null; edicion_numero?: number | null }
+interface ClipOpcion { id: string; bruto_id: string; inicio_s: number; fin_s: number; puntuacion?: number | null; estado?: string; gancho?: string | null; edicion_numero?: number | null; bruto_nombre?: string | null }
 interface VersionOpcion { id: string; formato: string; limpio: boolean; descripcion?: string | null }
 interface Hecha { id: string; estado: "pendiente" | "publicada"; zernio_post_id: string | null; url: string | null; avisos?: string[] }
 
@@ -443,7 +443,8 @@ export function CPublicar() {
   // `paso`: hasta dónde se puede llegar con lo elegido; `visible`: el que se enseña (nunca más allá de `paso`).
   const paso = pasoPublicar({ versionId, carruselId, cuenta });
   const visible = Math.min(pasoVisto, paso);
-  const etiquetaDe = (c: ClipOpcion) => etiquetaClip(c, indicesClips.get(c.id) ?? 0, t("b.ver.editado"), edicionesClips.get(c.id));
+  // F1-12: con el nombre del vídeo; sin él, «Clip 1» de dos vídeos distintos se leía igual.
+  const etiquetaDe = (c: ClipOpcion) => [etiquetaClip(c, indicesClips.get(c.id) ?? 0, t("b.ver.editado"), edicionesClips.get(c.id)), c.bruto_nombre].filter(Boolean).join(" · ");
   const clipElegido = Array.isArray(clips) ? clips.find((c) => c.id === clipId) : undefined;
   const listos = Array.isArray(clips) ? clips.filter((c) => c.estado === "con_versiones").length : 0;
   const filtroVisto = filtro === "listos" && listos === 0 ? "todos" : filtro;
