@@ -162,6 +162,9 @@ def leer(spec):
                       "saturation": _num(v.get("saturation"), *VIDEO["saturation"], 1.0),
                       "brightness": _num(v.get("brightness"), *VIDEO["brightness"], 1.0), "gradient": _num(v.get("gradient"), 0, 1, 0),
                       "vignette": _num(v.get("vignette"), 0, 1, 0), "grain": _num(v.get("grain"), 0, 1, 0)}
+        for k, tope in TOQUE_COLOR.items():
+            if k != "saturation" or E["video"][k] > 0:  # 0 = reel entero en blanco y negro: se respeta
+                E["video"][k] = round(min(1 + tope, max(1 - tope, E["video"][k])), 3)
     auto = _dic(spec.get("presenter")).get("auto")
     if isinstance(auto, dict):
         E["auto"] = {"every": _num(auto.get("every"), 1, 6, 3, True), "zoom": _num(auto.get("zoom"), 1.0, 1.35, 1.15)}
@@ -219,6 +222,9 @@ def leer_identica(spec, look, E):
 # P8 (22-dic, fidelidad visual): espejo de app/src/lib/replica.ts. Igual que arriba: solo entra lo que viene bien.
 PESOS = (400, 500, 600, 700, 800, 900)
 VIDEO = {"contrast": (0.6, 1.6), "saturation": (0, 1.8), "brightness": (0.5, 1.3)}
+# 24-dic (F1-2, decisión del dueño): el color del reel, solo un toque. Es una medida de OTRO vídeo: entera, dejaba la piel
+# morada (estilo 01) o el vídeo casi negro (13 y 16).
+TOQUE_COLOR = {"contrast": 0.1, "saturation": 0.15, "brightness": 0.1}
 MEZCLAS = ("diferencia",)
 FUNDIDO_PALABRA_S = (0.05, 0.4)
 ZOOMS_MAX = 8

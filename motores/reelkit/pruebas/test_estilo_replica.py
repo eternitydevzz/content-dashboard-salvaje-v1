@@ -79,7 +79,7 @@ def test_leer_acota_numeros_y_cierra_listas():
     c = E["caption"]
     assert (c["size"], c["weight"], c["upper"], c["color"], c["hl"], c["stroke"], c["shadow"], c["y"], c["lines"],
             c["anim"]) == (140, 900, False, "ink", "box", 0, "none", 300, 1, "pop")
-    assert E["video"]["contrast"] == 1.6 and E["video"]["saturation"] == 1.0 and E["video"]["grain"] == 1
+    assert E["video"]["contrast"] == 1.1 and E["video"]["saturation"] == 1.0 and E["video"]["grain"] == 1
     assert E["auto"] == {"every": 1, "zoom": 1.35}
     assert E["trans"] == {"kinds": ["flash", "glitch", "whip", "shake"], "intro": None, "every": 6}
     assert E["hook"] == {"words": 8, "dur": 0.8, "style": "box", "y": 900}
@@ -114,7 +114,7 @@ def test_subtitulo_con_su_aspecto(tmp_path):
 
 def test_aspecto_del_video(tmp_path):
     index, _ = construir(tmp_path, {"look": LOOK})
-    assert "contrast(1.1) saturate(1.2) brightness(1.0)" in index
+    assert "contrast(1.1) saturate(1.15) brightness(1.0)" in index
     for id_ in ("fx-grad", "fx-vig", "fx-grain"):
         assert f'id="{id_}"' in index
 

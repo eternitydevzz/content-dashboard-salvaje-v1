@@ -41,7 +41,7 @@ def test_leer_acepta_lo_bueno_de_p8_y_quita_lo_malo():
     assert (c["weight"], c["size"], c["weight_clave"], c["mezcla"], c["anim"], c["fundido_s"]) == (500, 24, 900, "diferencia",
                                                                                                   "fundido", 0.12)
     assert E["titular"] == "Crimson Pro" and E["font"] == "Inter"
-    assert (E["video"]["brightness"], E["video"]["contrast"], E["video"]["saturation"]) == (0.5, 1.6, 1.8)
+    assert (E["video"]["brightness"], E["video"]["contrast"], E["video"]["saturation"]) == (0.9, 1.1, 1.15)  # F1-2: del color del reel, solo un toque
     assert {k: E["hook"][k] for k in ("fondo_color", "contorno", "contorno_color", "sombra")} == {
         "fondo_color": "#FF0055", "contorno": 4, "contorno_color": "#000000", "sombra": "ninguna"}
     assert E["zooms"] == [(0.5, 1.3)]
