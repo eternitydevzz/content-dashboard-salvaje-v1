@@ -251,10 +251,10 @@ export async function guionDesdeCompetencia(
   const video = leerVideoContenido(db, ids.marca_id, entrada.video_competencia_id);
   const { texto, de } = await asegurarTexto(db, ids, video);
   avisar(0.2, "sacando la estructura");
-  const estructura = await contando(db, ids, `estructura ${video.id}`, () => crearEstructura(db, ids, "POST /api/estructuras", video.id, texto));
+  const estructura = await contando(db, ids, `estructura ${video.id}`, () => crearEstructura(db, ids, "competencia.estructura", video.id, texto));
   avisar(0.6, "escribiendo tu guion");
   const tema = estructura.tema_sugerido ?? (leerMarca(db, ids.marca_id).oferta?.trim() || `Mi versión del vídeo de @${video.usuario}`);
-  const guion = await contando(db, ids, `guion ${video.id}`, () => crearGuion(db, ids, "POST /api/guiones", { estructura_id: estructura.id, tema, gancho: entrada.gancho }));
+  const guion = await contando(db, ids, `guion ${video.id}`, () => crearGuion(db, ids, "competencia.guion", { estructura_id: estructura.id, tema, gancho: entrada.gancho }));
   avisar(1, "hecho");
   return { guion_id: guion.id, estructura_id: estructura.id, de };
 }

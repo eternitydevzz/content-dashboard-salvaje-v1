@@ -25,5 +25,5 @@ it("los pasos van en orden y cada bloque va seguido", () => {
 
 it("usuarioInstagram limpia la arroba y rechaza lo que no vale", () => {
   expect(usuarioInstagram(" @Mi.Cuenta_1 ")).toBe("mi.cuenta_1");
-  for (const mal of ["", "@", "con espacio", "https://instagram.com/x", "a".repeat(31)]) expect(usuarioInstagram(mal)).toBeNull();
+  for (const mal of ["", "@", "con espacio", "https://instagram.com/reel/x", "https://tiktok.com/@x", "a".repeat(31)]) expect(usuarioInstagram(mal)).toBeNull();
 });

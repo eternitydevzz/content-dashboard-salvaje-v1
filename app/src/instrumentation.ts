@@ -11,7 +11,8 @@ export async function register(): Promise<void> {
   const restaurada = await (await import("./lib/copias")).aplicarRestauracion();
   if (restaurada) console.log(`[mclips] Copia ${restaurada} restaurada.`);
   const { obtenerBase } = await import("./lib/base");
-  (await import("./lib/brutos")).purgarPapelera(obtenerBase()); // F5-5
+  // F5-5. Un fallo aquí no impide abrir la app.
+  await import("./lib/brutos").then((b) => b.purgarPapelera(obtenerBase())).catch((e) => console.error("[mclips] No pude vaciar la papelera:", e));
   if (decision.lector) {
     const { iniciarLectorHorario } = await import("./lib/lector-horario");
     iniciarLectorHorario({ db: obtenerBase });

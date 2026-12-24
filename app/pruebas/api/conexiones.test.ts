@@ -1,3 +1,5 @@
+import { fijarDependenciasPrueba } from "@/lib/conexiones";
+import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
@@ -101,16 +103,18 @@ describe("POST /api/conexiones/:servicio/probar", () => {
     expect((await r.json()).error.codigo).toBe("sin_clave");
   });
 
-  it("sin simulación, HeyGen (sin prueba gratuita) no inventa: 503 y lo anota en Errores (regla 34)", async () => {
+  it("sin simulación, HeyGen con una clave mala: 409 y lo anota en Errores (regla 34)", async () => {
     process.env.MCLIPS_SIMULAR = "0";
-    await conexion.PUT(peticion("PUT", "/api/conexiones/heygen", { cookie, cuerpo: { secreto: SECRETO } }), params({ servicio: "heygen" }));
-    const r = await probar.POST(peticion("POST", "/api/conexiones/heygen/probar", { cookie }), params({ servicio: "heygen" }));
-    expect(r.status).toBe(503);
-    expect((await r.json()).error.codigo).toBe("integracion_no_disponible");
-    const estado = db.prepare("SELECT estado FROM conexion WHERE servicio='heygen'").get() as { estado: string };
-    expect(estado.estado).toBe("configurada");
-    const n = db.prepare("SELECT COUNT(*) n FROM error_app").get() as { n: number };
-    expect(n.n).toBe(1);
+    fijarDependenciasPrueba({ fetch: fetchFalso(() => ({ _origen: "prueba", status: 401, cuerpo: {} })).fetch });
+    try {
+      await conexion.PUT(peticion("PUT", "/api/conexiones/heygen", { cookie, cuerpo: { secreto: SECRETO } }), params({ servicio: "heygen" }));
+      const r = await probar.POST(peticion("POST", "/api/conexiones/heygen/probar", { cookie }), params({ servicio: "heygen" }));
+      expect(r.status).toBe(409);
+      expect(db.prepare("SELECT estado FROM conexion WHERE servicio='heygen'").get()).toEqual({ estado: "error" });
+      expect(db.prepare("SELECT COUNT(*) n FROM error_app").get()).toEqual({ n: 1 });
+    } finally {
+      fijarDependenciasPrueba(null);
+    }
   });
 });
 

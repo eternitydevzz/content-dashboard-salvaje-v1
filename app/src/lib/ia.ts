@@ -355,23 +355,35 @@ export async function pedirJsonAClaude(
 ): Promise<Record<string, unknown>> {
   if (!ejecutorInyectado && simulandoPorEntorno()) {
     // Simulación: respuestas grabadas por sitio, como las demás integraciones; no se llama a Claude de verdad.
-    const simulada = RESPUESTAS_SIMULADAS[sitio];
+    const simulada = RESPUESTAS_SIMULADAS[sitio.replace("competencia.estructura", "POST /api/estructuras").replace("competencia.guion", "POST /api/guiones")];
     if (!simulada) throw new ErrorApiLocal("claude_no_conectado", "Estás en modo simulación: no se llama a Claude de verdad.", 409);
     const r = simulada(prompt);
     opciones.alTexto?.(JSON.stringify(r));
     return r;
   }
-  if (SITIOS_POR_CONTAR.has(sitio)) return contarYPedir(db, ids, sitio, prompt, opciones);
+  if (SITIOS_POR_CONTAR[sitio]) return contarYPedir(db, ids, sitio, prompt, opciones);
   return pedirJson(db, ids, sitio, prompt, opciones);
 }
 
 /** F5-6: llamadas que quien llama no apunta en el tope diario. Suman, pero no se cortan al llegar: dejarían una edición a medias. */
-const SITIOS_POR_CONTAR = new Set(["estilos.broll", "estilos.graficos", "estilos.rotulo", "POST /api/clips/:id/descripciones", "ganchos.etiquetar", "POST /api/clips/:id/paginas", "paginas.comparar"]);
+const SITIOS_POR_CONTAR: Record<string, `claude_${string}`> = {
+  "estilos.broll": "claude_edicion",
+  "estilos.graficos": "claude_edicion",
+  "estilos.rotulo": "claude_edicion",
+  "edicion.chat": "claude_edicion",
+  "POST /api/clips/:id/descripciones": "claude_edicion",
+  "ganchos.etiquetar": "claude_edicion",
+  "POST /api/clips/:id/paginas": "claude_edicion",
+  "paginas.comparar": "claude_edicion",
+  "POST /api/guiones/:id/rehacer": "claude_guion",
+  "POST /api/estructuras": "claude_guion",
+  "POST /api/guiones": "claude_guion",
+};
 
 async function contarYPedir(...p: Required<Parameters<typeof pedirJson>>): Promise<Record<string, unknown>> {
   const { contarLlamada, descontarSiNoLlego } = await import("./ganchos-aprenden"); // ganchos-aprenden importa este archivo
   const [db, ids, sitio] = p;
-  const gasto = contarLlamada(db, ids, sitio, "claude_edicion");
+  const gasto = contarLlamada(db, ids, sitio, SITIOS_POR_CONTAR[sitio]);
   try {
     return await pedirJson(...p);
   } catch (e) {

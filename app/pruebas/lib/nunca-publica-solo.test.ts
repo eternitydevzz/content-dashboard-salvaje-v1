@@ -164,7 +164,8 @@ describe("FR-034: nada se publica solo", () => {
 
   it("L4: solo una lista fija de archivos crea el cliente de ScrapeCreators (gasta créditos)", () => {
     expect(quienesImportan("integraciones/scrapecreators/cliente", ["crearClienteScrapeCreators"])).toEqual(
-      [path.join("lib", "competencia.ts"), path.join("lib", "competencia-contenido.ts"), path.join("lib", "estilo-enlace.ts")].sort(),
+      [path.join("lib", "competencia.ts"), path.join("lib", "competencia-contenido.ts"), path.join("lib", "estilo-enlace.ts"),
+        path.join("lib", "conexiones.ts")].sort(), // conexiones.ts: solo comprobar(), el saldo, que es gratis (F5-1)
     );
   });
 

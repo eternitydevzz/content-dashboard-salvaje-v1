@@ -14,7 +14,7 @@ import { fijarEspacioLibre } from "@/lib/sistema";
 import type Database from "better-sqlite3";
 
 const GB = 1024 ** 3;
-const MENSAJE = "No queda espacio en el disco: libera espacio o limpia lo publicado en Sistema.";
+const MENSAJE = "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP».";
 let db: Database.Database;
 let cookie: string;
 let clip: string;

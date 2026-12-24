@@ -102,9 +102,11 @@ describe("otros arreglos de la fase 6", () => {
     });
     await pedirJsonAClaude(db, ids, "estilos.rotulo", "x");
     expect(llamadasClaudeHoy(db, ids.marca_id)).toBe(1);
+    await pedirJsonAClaude(db, ids, "edicion.chat", "x");
+    expect(llamadasClaudeHoy(db, ids.marca_id)).toBe(2);
     sesionIniciada = false;
     await expect(pedirJsonAClaude(db, ids, "estilos.broll", "x")).rejects.toThrow();
-    expect(llamadasClaudeHoy(db, ids.marca_id)).toBe(1);
+    expect(llamadasClaudeHoy(db, ids.marca_id)).toBe(2);
   });
 
   it("el usuario de Instagram se acepta pegando el enlace del perfil", () => {
