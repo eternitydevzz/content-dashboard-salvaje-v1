@@ -382,13 +382,19 @@ export function importarEstilosIncluidos(db: Database.Database, ids: { marca_id:
   for (const entrada of fs.readdirSync(raiz, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (entrada.name.startsWith(".") || !entrada.isDirectory()) continue;
     const origen = path.join(raiz, entrada.name);
-    let meta: { nombre?: unknown; carpeta_menu?: unknown; cancion_original?: unknown };
+    let meta: { nombre?: unknown; nombre_anterior?: unknown; carpeta_menu?: unknown; cancion_original?: unknown };
     try {
       meta = JSON.parse(fs.readFileSync(path.join(origen, "estilo.json"), "utf8"));
     } catch {
       continue;
     }
     const nombre = typeof meta?.nombre === "string" ? meta.nombre.trim() : "";
+    // F1-10: a quien ya lo tenía con el nombre viejo se le cambia el nombre (también si lo borró: así no vuelve).
+    const viejo = typeof meta?.nombre_anterior === "string" ? meta.nombre_anterior : "";
+    if (nombre && nombre.length <= NOMBRE_MAXIMO && nombres.has(viejo.toLocaleLowerCase("es")) && !nombres.has(nombre.toLocaleLowerCase("es"))) {
+      db.prepare("UPDATE estilo SET nombre = ? WHERE marca_id = ? AND nombre = ?").run(nombre, ids.marca_id, viejo);
+      nombres.add(nombre.toLocaleLowerCase("es"));
+    }
     if (!nombre || nombre.length > NOMBRE_MAXIMO || nombres.has(nombre.toLocaleLowerCase("es"))) continue;
     if (!validarCarpetaEstilo(origen, { motor: "reelkit" }).ok) continue;
     const id = nuevoId();

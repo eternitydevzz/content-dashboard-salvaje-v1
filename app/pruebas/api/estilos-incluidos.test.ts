@@ -67,6 +67,18 @@ describe("estilos incluidos en la entrega", () => {
     expect(contar()).toBe(0);
   });
 
+  it("F1-10: al que ya lo tenía con el nombre viejo se le cambia el nombre, sin duplicarlo; borrado, no vuelve", async () => {
+    paquete("01", { nombre: "Estilo 01 · DhK" });
+    paquete("02", { nombre: "Estilo 02 · DhL" });
+    await estilos.GET(peticion("GET", "/api/estilos", { cookie }));
+    db.prepare("UPDATE estilo SET eliminado_en = '2026-12-22T00:00:00Z' WHERE nombre = 'Estilo 02 · DhL'").run();
+    paquete("01", { nombre: "01 · Marco negro", nombre_anterior: "Estilo 01 · DhK" });
+    paquete("02", { nombre: "02 · Charla", nombre_anterior: "Estilo 02 · DhL" });
+    await estilos.GET(peticion("GET", "/api/estilos", { cookie }));
+    expect(db.prepare("SELECT nombre FROM estilo WHERE eliminado_en IS NULL").all()).toEqual([{ nombre: "01 · Marco negro" }]);
+    expect((db.prepare("SELECT COUNT(*) n FROM estilo").get() as { n: number }).n).toBe(2);
+  });
+
   it("no pisa un estilo propio con el mismo nombre (sin distinguir mayúsculas)", async () => {
     paquete("01", { nombre: "Estilo 01" });
     await estilos.GET(peticion("GET", "/api/estilos", { cookie }));
