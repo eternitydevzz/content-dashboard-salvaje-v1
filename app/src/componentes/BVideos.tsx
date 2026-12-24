@@ -61,6 +61,40 @@ const COMPLETO_MAX_S = 90;
 
 type PedidoBruto = "transcribir" | "recortar" | "completo";
 
+/** F5-5: los originales borrados, con «Recuperar». Vacía, no se ve. */
+function Papelera({ alRecuperar }: { alRecuperar: () => void }) {
+  const { t, idioma } = useIdioma();
+  const textoError = useTextoError();
+  const p = useCarga<{ brutos: Bruto[] }>("/api/brutos/papelera");
+  const [fallo, setFallo] = useState<string | null>(null);
+  const lista = p.carga.cargando || p.carga.fallo ? [] : p.carga.datos.brutos;
+  if (!lista.length) return null;
+  async function recuperar(id: string) {
+    const r = await llamar(`/api/brutos/${encodeURIComponent(id)}/recuperar`, { metodo: "POST" });
+    if (r.error) return setFallo(textoError(r.error));
+    p.recargar();
+    alRecuperar();
+  }
+  return (
+    <details className="mt-3">
+      <summary className="sub cursor-pointer">{t("b.vid.papelera", { n: lista.length })}</summary>
+      <p className="sub mt-1">{t("b.vid.papelera_sub")}</p>
+      <ul className="flex flex-col">
+        {lista.map((b) => {
+          const titulo = tituloBruto(b, idioma);
+          return (
+            <li key={b.id} className={`${FILA} flex flex-wrap items-center gap-2`}>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{"texto" in titulo ? titulo.texto : t("b.vid.subido_el", { fecha: titulo.subido })}</span>
+              <button type="button" className="btn btn-borde btn-peq" onClick={() => void recuperar(b.id)}>{t("b.vid.recuperar")}</button>
+            </li>
+          );
+        })}
+      </ul>
+      {fallo && <p role="alert" className="aviso-caja mt-2">{fallo}</p>}
+    </details>
+  );
+}
+
 function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: { b: Bruto; alPedir: (tipo: PedidoBruto, id: string, cuerpo?: { max_clips?: number }) => void; alBorrado: () => void; claveClips: number; resaltado?: boolean; pidiendo?: boolean }) {
   const { t, idioma } = useIdioma();
   const textoError = useTextoError();
@@ -502,6 +536,7 @@ export function BVideos() {
               ))}
             </ul>
           )}
+          <Papelera key={brutos.carga.cargando ? "" : brutos.carga.datos?.brutos.length} alRecuperar={brutos.recargar} />
         </div>
       </div>
 

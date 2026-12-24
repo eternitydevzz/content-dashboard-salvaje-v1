@@ -3,6 +3,7 @@
 export const es = {
   "v2.contrasena.mostrar": "Mostrar contraseña",
   "v2.contrasena.ocultar": "Ocultar contraseña",
+  "v2.contrasena.corta": "La contraseña tiene que tener al menos {n} caracteres.",
   "v2.nav.clientes": "Clientes",
   "v2.nav.equipo": "Equipo y roles",
   "v2.nav.clippers": "Clippers",
@@ -29,6 +30,7 @@ export const es = {
 export const en: typeof es = {
   "v2.contrasena.mostrar": "Show password",
   "v2.contrasena.ocultar": "Hide password",
+  "v2.contrasena.corta": "The password must have at least {n} characters.",
   "v2.nav.clientes": "Clients",
   "v2.nav.equipo": "Team and roles",
   "v2.nav.clippers": "Clippers",

@@ -7,7 +7,11 @@ export async function register(): Promise<void> {
   const decision = decidirArranque(process.env);
   if (decision.forzarSimulacion) process.env.MCLIPS_SIMULAR = "1";
   if (decision.aviso) console.warn(decision.aviso);
+  // F5-3: una restauración pedida se aplica ahora, antes de que nadie abra la base.
+  const restaurada = await (await import("./lib/copias")).aplicarRestauracion();
+  if (restaurada) console.log(`[mclips] Copia ${restaurada} restaurada.`);
   const { obtenerBase } = await import("./lib/base");
+  (await import("./lib/brutos")).purgarPapelera(obtenerBase()); // F5-5
   if (decision.lector) {
     const { iniciarLectorHorario } = await import("./lib/lector-horario");
     iniciarLectorHorario({ db: obtenerBase });

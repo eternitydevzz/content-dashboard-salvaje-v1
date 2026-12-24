@@ -10,6 +10,7 @@ import { Clock, Copy, Download, Eraser, HardDrive, KeyRound, Plus, Server, Trash
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
+import { GCopias } from "./GCopias";
 import { useIdioma } from "./Idioma";
 import { ListaRequisitos } from "./Onboarding";
 import type { ClaveTexto } from "@/i18n/textos";
@@ -638,6 +639,7 @@ export function GSistema() {
           <ListaRequisitos nivel="h2" />
         </div>
         <LimpiarPublicado alLimpiar={() => setVueltaDisco((v) => v + 1)} />
+        <GCopias />
       </div>
       <MedirCerrada />
     </section>

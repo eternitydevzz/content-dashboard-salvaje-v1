@@ -324,8 +324,8 @@ export function leerBruto(db: Database.Database, marca_id: string, id: string, c
 }
 
 /**
- * Mejoras 19-dic: borrar un vídeo subido borra SOLO su original (borrado suave del bruto y su archivo en disco). Clips,
- * ediciones, versiones y la transcripción se quedan. null si no existe; 409 si un trabajo suyo está en cola o en curso.
+ * Mejoras 19-dic: borrar un vídeo subido borra SOLO su original (borrado suave del bruto; F5-5: su archivo va a la papelera
+ * 30 días). Clips, ediciones, versiones y la transcripción se quedan. null si no existe; 409 si un trabajo suyo está en cola o en curso.
  */
 export function borrarBruto(db: Database.Database, marca_id: string, id: string): BrutoPublico | null {
   const b = leerBruto(db, marca_id, id);
@@ -350,8 +350,42 @@ export function borrarBruto(db: Database.Database, marca_id: string, id: string)
   }
   const ahora = ahoraIso();
   db.prepare("UPDATE bruto SET eliminado_en = ?, actualizado_en = ? WHERE id = ? AND marca_id = ?").run(ahora, ahora, id, marca_id);
-  if (original) fs.rmSync(original, { force: true });
+  if (original && fs.existsSync(original)) {
+    const destino = enPapelera(id, original);
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    fs.renameSync(original, destino);
+  }
+  purgarPapelera(db);
   return b;
+}
+
+const PAPELERA_DIAS = 30;
+const enPapelera = (id: string, original: string) => path.join(carpetaDatos(), "papelera", id, path.basename(original));
+
+/** Los borrados cuyo archivo sigue en la papelera, el último borrado primero. */
+export function listarPapelera(db: Database.Database, marca_id: string): BrutoPublico[] {
+  const filas = db.prepare(`SELECT ${COLUMNAS_BRUTO} FROM bruto WHERE marca_id = ? AND eliminado_en IS NOT NULL ORDER BY eliminado_en DESC`).all(marca_id) as BrutoPublico[];
+  return filas.filter((b) => {
+    const original = rutaEnDatos(b.ruta);
+    return !!original && fs.existsSync(enPapelera(b.id, original));
+  });
+}
+
+/** Devuelve el vídeo a su sitio; null si ya no está en la papelera. */
+export function recuperarBruto(db: Database.Database, marca_id: string, id: string): BrutoPublico | null {
+  const original = rutaEnDatos(listarPapelera(db, marca_id).find((b) => b.id === id)?.ruta ?? null);
+  if (!original) return null;
+  fs.mkdirSync(path.dirname(original), { recursive: true });
+  fs.renameSync(enPapelera(id, original), original);
+  fs.rmSync(path.join(carpetaDatos(), "papelera", id), { recursive: true, force: true });
+  db.prepare("UPDATE bruto SET eliminado_en = NULL, actualizado_en = ? WHERE id = ? AND marca_id = ?").run(ahoraIso(), id, marca_id);
+  return leerBruto(db, marca_id, id);
+}
+
+/** Al arrancar y al borrar otro: quita del todo lo que lleva más de 30 días en la papelera. */
+export function purgarPapelera(db: Database.Database, ahora = Date.now()): void {
+  const viejos = db.prepare("SELECT id FROM bruto WHERE eliminado_en < ?").all(new Date(ahora - PAPELERA_DIAS * 86_400_000).toISOString()) as { id: string }[];
+  for (const { id } of viejos) fs.rmSync(path.join(carpetaDatos(), "papelera", id), { recursive: true, force: true });
 }
 
 export function listarClips(db: Database.Database, marca_id: string, bruto_id: string): ClipPublico[] {
