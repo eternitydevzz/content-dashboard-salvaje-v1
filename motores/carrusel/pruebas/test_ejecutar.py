@@ -427,6 +427,20 @@ def test_cerrar_con_ubicacion_sin_estado_ni_codigo_no_rompe(car):
     assert perfil["ubicacion"]["ciudad"] == "Madrid"
 
 
+def test_cerrar_sin_ubicacion_no_pone_la_del_kit(car):
+    """F3-3: la app deja cerrar sin ubicación y la manda vacía; los JPG no pueden salir con Newark, la de serie del kit."""
+    con_herramientas()
+    hace_falta("exiftool")
+    vacia = {"ciudad": "", "estado": "", "pais": "", "codigo": "", "lat": None, "lon": None}
+    generado(car, ubicacion=vacia)
+    d = car.ok("cerrar", ubicacion=vacia)
+    assert d["estado_carrusel"]["fase"] == "cerrado"
+    jpgs = [p for p in car.perfil.rglob("*.jpg") if "salida" in p.parts]
+    assert jpgs
+    datos = subprocess.run(["exiftool", "-G1", *map(str, jpgs)], capture_output=True, text=True).stdout
+    assert "Newark" not in datos and "New Jersey" not in datos and "GPS" not in datos
+
+
 def test_cerrar_con_ubicacion_sin_coordenadas_no_rompe(car):
     """Las coordenadas son opcionales (ubicaciones.ts): lat/lon en null daban «--lat None» y adaptar.sh fallaba en
     float('None') después de mover _sin_pie a la papelera: el carrusel no se podía cerrar nunca. Sin coordenadas, sin GPS."""

@@ -98,6 +98,14 @@ export interface KitMarca {
   falta: string[];
 }
 
+const AZUL_DE_SERIE = "#1A79FB";
+/** F3-2: mientras nadie elija otro en el kit del carrusel, el color es el de la marca (el del alta).
+ *  shortcut: quien quiera justo el azul de serie con otra marca no puede; hace falta una columna «elegido» si alguien lo pide. */
+function colorDelCarrusel(guardado: string | undefined, marca_id: string): string {
+  if (guardado && guardado.toUpperCase() !== AZUL_DE_SERIE) return guardado;
+  return leerBranding(marca_id)?.accent.toUpperCase() ?? AZUL_DE_SERIE;
+}
+
 export function leerMarcaCarrusel(db: Database.Database, marca_id: string): KitMarca {
   const f = filaMarca(db, marca_id);
   const fotos = f ? lista(f.fotos_json) : [];
@@ -105,7 +113,7 @@ export function leerMarcaCarrusel(db: Database.Database, marca_id: string): KitM
   const url = (n: string) => ({ nombre: n, url: `/api/carruseles/marca/fotos/${n}` });
   const marca: MarcaCarrusel = {
     handle: f?.handle ?? "",
-    azul: f?.azul ?? "#1A79FB",
+    azul: colorDelCarrusel(f?.azul, marca_id),
     angulo: f?.angulo ?? "",
     ropa: f?.ropa ?? "",
     tope_imagenes_dia: f?.tope_imagenes_dia ?? 60,
@@ -504,6 +512,9 @@ export function esperarTrabajo(db: Database.Database, trabajo_id: string): Promi
 }
 
 /** Opciones comunes de cada orden: el kit de marca y la ubicación por defecto de la marca. */
+/** F3-3: sin ubicación, los JPG van sin ella. Vacía y no null: con null el kit escribiría la suya (Newark). */
+const SIN_UBICACION = { ciudad: "", estado: "", pais: "", codigo: "", lat: null, lon: null };
+
 function opcionesComunes(db: Database.Database, marca_id: string, carrusel_id: string) {
   const { marca } = leerMarcaCarrusel(db, marca_id);
   const m = db.prepare("SELECT idioma_textos, ubicacion_defecto_id FROM marca WHERE id = ?").get(marca_id) as { idioma_textos: string; ubicacion_defecto_id: string | null } | undefined;
@@ -524,7 +535,7 @@ function opcionesComunes(db: Database.Database, marca_id: string, carrusel_id: s
       fotos: marca.fotos.map((f) => f.nombre),
       estilos: marca.estilos.map((f) => f.nombre),
     },
-    ubicacion: u ? { ciudad: u.ciudad, estado: u.estado ?? "", pais: u.pais, codigo: u.codigo ?? "", lat: u.latitud, lon: u.longitud } : null,
+    ubicacion: u ? { ciudad: u.ciudad, estado: u.estado ?? "", pais: u.pais, codigo: u.codigo ?? "", lat: u.latitud, lon: u.longitud } : SIN_UBICACION,
   };
 }
 
@@ -725,7 +736,7 @@ function exigirMarcaCompleta(db: Database.Database, marca_id: string): void {
 /** Todos los slides tienen imagen y no hay nada por elegir. */
 const imagenesCompletas = (e: EstadoCarrusel, slides: number) => slides > 0 && e.para_elegir.length === 0 && e.imagenes.length >= slides;
 
-const cupo = (db: Database.Database, marca_id: string, e: EstadoCarrusel) => ({ gastadas_24h: e.gastadas_24h, tope: e.tope || leerMarcaCarrusel(db, marca_id).marca.tope_imagenes_dia });
+const cupo = (db: Database.Database, marca_id: string, e: EstadoCarrusel) => ({ gastadas_24h: e.gastadas_24h, tope: leerMarcaCarrusel(db, marca_id).marca.tope_imagenes_dia });
 
 export function comprobarGenerar(db: Database.Database, marca_id: string, id: string): { slides: number; gasto: GastoCarrusel } {
   const { fila, estado } = carruselParaCambiar(db, marca_id, id);
@@ -798,13 +809,7 @@ export function elegirOrden(db: Database.Database, ids: Ids, id: string, cuerpo:
 export function comprobarCerrar(db: Database.Database, marca_id: string, id: string): { slides: number; lugar: string } {
   const { fila, estado } = carruselParaCambiar(db, marca_id, id);
   if (!imagenesCompletas(estado, fila.slides)) throw sinImagenes();
-  // Sin ubicación el kit escribe la de Newark en los JPG (carrusel.sh ubicacion): mejor pedirla.
   const u = opcionesComunes(db, marca_id, id).ubicacion;
-  if (!u) {
-    throw new ErrorApiLocal("sin_ubicacion", "Para cerrar el carrusel, pon antes la ubicación por defecto de la marca en Ajustes → Marca: va en los datos de las imágenes.", 409, {
-      mensaje_en: "To close the carousel, first set the brand's default location in Settings → Brand: it goes in the images' data.",
-    });
-  }
   return { slides: fila.slides, lugar: [u.ciudad, u.estado, u.pais].filter(Boolean).join(", ") };
 }
 
@@ -831,8 +836,8 @@ export const quePasara = {
     que_pasara_en: "Claude will write the card again by looking at the slides of the original already downloaded, without downloading it again (1 call, 0 credits).",
   }),
   cerrar: (n: number, lugar: string) => ({
-    que_pasara: `Se dejarán ${n} JPG de 1080×1350 listos para subir, sin metadatos y con la ubicación ${lugar}. El carrusel quedará cerrado y no se podrá cambiar; las copias de trabajo de Codex van a la papelera. No gasta.`,
-    que_pasara_en: `${n} JPG files of 1080×1350 will be left ready to upload, without metadata and with the location ${lugar}. The carousel will be closed and can't be changed; Codex's working copies go to the trash. It costs nothing.`,
+    que_pasara: `Se dejarán ${n} JPG de 1080×1350 listos para subir, sin metadatos y ${lugar ? `con la ubicación ${lugar}` : "sin ubicación (puedes ponerla en Mi marca)"}. El carrusel quedará cerrado y no se podrá cambiar; las copias de trabajo de Codex van a la papelera. No gasta.`,
+    que_pasara_en: `${n} JPG files of 1080×1350 will be left ready to upload, without metadata and ${lugar ? `with the location ${lugar}` : "without a location (you can set it in My brand)"}. The carousel will be closed and can't be changed; Codex's working copies go to the trash. It costs nothing.`,
   }),
   descripcion: () => ({
     que_pasara: "Claude escribirá la descripción del carrusel con 5 hashtags y 5 variaciones (2 llamadas).",

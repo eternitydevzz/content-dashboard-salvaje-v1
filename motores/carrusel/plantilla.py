@@ -9,6 +9,7 @@ Idea (reescrita, no copiada) de owainlewis/vertica `app/slide-overflow.ts` y soc
 """
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import Path
 
@@ -36,17 +37,58 @@ def _color(valor: object) -> tuple[int, int, int]:
     return tuple(int(v[i:i + 2], 16) for i in (1, 3, 5))
 
 
+# Emojis: la letra del repo no los trae y salían como cajas (F3-5). Se pintan con la letra de emojis del sistema.
+EMOJI = re.compile("(?:[\U0001F1E6-\U0001F1FF]{2}|[0-9#*]\uFE0F?\u20E3|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u231A-\u23FF]"
+                   "[\uFE0F\U0001F3FB-\U0001F3FF]*(?:\u200D[\U0001F000-\U0001FAFF\u2600-\u27BF][\uFE0F\U0001F3FB-\U0001F3FF]*)*)")
+LETRAS_EMOJI = ("/System/Library/Fonts/Apple Color Emoji.ttc", "C:/Windows/Fonts/seguiemj.ttf")
+TAM_EMOJI = 160  # el mayor que trae la letra de Apple (es de mapas de bits: solo admite sus tamaños)
+
+
+@functools.cache
+def _letra_emoji() -> ImageFont.FreeTypeFont | None:
+    ruta = next((r for r in LETRAS_EMOJI if Path(r).is_file()), None)
+    return ImageFont.truetype(ruta, TAM_EMOJI) if ruta else None
+
+
+def _partes(texto: str) -> list[tuple[str, bool]]:
+    """El texto en trozos (trozo, es_emoji). Sin letra de emojis en el equipo, los emojis se quitan."""
+    out, fin = [], 0
+    for m in EMOJI.finditer(texto):
+        out += [(texto[fin:m.start()], False)] + ([(m.group(), True)] if _letra_emoji() else [])
+        fin = m.end()
+    return [p for p in [*out, (texto[fin:], False)] if p[0]]
+
+
+def _ancho(texto: str, letra: ImageFont.FreeTypeFont) -> float:
+    return sum(letra.size * 1.2 if emoji else letra.getlength(t) for t, emoji in _partes(texto))
+
+
+def _escribir(im: Image.Image, d: ImageDraw.ImageDraw, x: float, y: float, texto: str, letra, tinta) -> None:
+    for t, emoji in _partes(texto):
+        if not emoji:
+            d.text((x, y), t, font=letra, fill=tinta)
+            x += letra.getlength(t)
+            continue
+        fuente = _letra_emoji()
+        a, b, c, e = fuente.getbbox(t)
+        dibujo = Image.new("RGBA", (max(1, int(c - a)), max(1, int(e - b))), (0, 0, 0, 0))
+        ImageDraw.Draw(dibujo).text((-a, -b), t, font=fuente, embedded_color=True)
+        dibujo.thumbnail((int(letra.size * 1.1), int(letra.size * 1.1)), Image.LANCZOS)
+        im.paste(dibujo, (int(x), int(y + letra.size * 0.1)), dibujo)
+        x += letra.size * 1.2
+
+
 def _claro(c: tuple[int, int, int]) -> bool:
     return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 160
 
 
 def _trozos(palabra: str, letra: ImageFont.FreeTypeFont, ancho: int) -> list[str]:
     """Una palabra más ancha que la caja (una URL) se parte por caracteres en trozos que quepan."""
-    if letra.getlength(palabra) <= ancho:
+    if _ancho(palabra, letra) <= ancho:
         return [palabra]
     out, trozo = [], ""
     for c in palabra:
-        if trozo and letra.getlength(trozo + c) > ancho:
+        if trozo and _ancho(trozo + c, letra) > ancho:
             out.append(trozo)
             trozo = c
         else:
@@ -60,7 +102,7 @@ def _lineas(texto: str, letra: ImageFont.FreeTypeFont, ancho: int) -> list[str]:
         linea = ""
         for palabra in (t for p in parrafo.split() for t in _trozos(p, letra, ancho)):
             prueba = f"{linea} {palabra}".strip()
-            if linea and letra.getlength(prueba) > ancho:
+            if linea and _ancho(prueba, letra) > ancho:
                 out.append(linea)
                 linea = palabra
             else:
@@ -77,7 +119,7 @@ def _encajar(bloques: list[tuple[str, int, float]], familia: str, ancho: int, al
             letra = ImageFont.truetype(str(ruta_letra(familia, peso)), int(tam * escala))
             lineas += [(l, letra) for l in _lineas(texto, letra, ancho)] + [("", letra)]
         lineas = lineas[:-1]
-        if sum(int(l.size * 1.22) for _, l in lineas) <= alto and all(l.getlength(t) <= ancho for t, l in lineas):
+        if sum(int(l.size * 1.22) for _, l in lineas) <= alto and all(_ancho(t, l) <= ancho for t, l in lineas):
             return lineas, False
     # no cabe ni con la mínima: se corta y se avisa
     cabe, usado = [], 0
@@ -94,7 +136,10 @@ def _encajar(bloques: list[tuple[str, int, float]], familia: str, ancho: int, al
 
 def _bloques(s: dict, portada: bool) -> list[tuple[str, int, float]]:
     titular = " ".join(x for x in (s.get("titular"), s.get("azul")) if x)
-    cuerpo = " ".join(x for x in (s.get("texto"), s.get("debajo")) if x)
+    texto, debajo = s.get("texto") or "", s.get("debajo") or ""
+    if not titular and debajo:  # F3-1: un guion trae «Error 1: …» en texto y su explicación debajo: título y cuerpo
+        titular, texto = texto, ""
+    cuerpo = "\n".join(x for x in (texto, debajo) if x)
     if portada and not titular:
         titular, cuerpo = cuerpo, ""
     return [b for b in ((titular, 900, 1.0), (cuerpo, 400, 0.6)) if b[0].strip()] or [(" ", 400, 0.6)]
@@ -129,7 +174,7 @@ def renderizar(slides: list[dict], marca: dict, salida: Path, familia: str = "In
         if not portada:
             d.rectangle((x0 - 40, y, x0 - 28, y + alto), fill=acento)
         for t, l in lineas:
-            d.text((x0, y), t, font=l, fill=tinta)
+            _escribir(im, d, x0, y, t, l, tinta)
             y += int(l.size * 1.22)
         gris = tinta if portada else (110, 110, 110)
         d.text((x0, PIE_Y), str(marca.get("handle") or ""), font=pie, fill=gris)

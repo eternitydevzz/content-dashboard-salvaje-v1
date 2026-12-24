@@ -31,6 +31,23 @@ def test_avisa_si_el_texto_desborda_la_caja(tmp_path):
         assert im.size == (1080, 1350)
 
 
+def test_titulo_y_texto_no_se_pegan():
+    """F3-1: «respondes tarde Si tardas…» salía todo seguido."""
+    b = plantilla._bloques({"texto": "Error 1: respondes tarde", "debajo": "Si tardas, habló con otro."}, False)
+    assert [x[0] for x in b] == ["Error 1: respondes tarde", "Si tardas, habló con otro."]
+    assert b[0][1] > b[1][1]
+
+
+@pytest.mark.skipif(not plantilla._letra_emoji(), reason="sin letra de emojis en este equipo")
+def test_los_emojis_se_pintan_de_color(tmp_path):
+    """F3-5: salían como cajas. El fuego es naranja: hay píxeles que no son ni tinta, ni fondo, ni acento."""
+    plantilla.renderizar([{"texto": "a"}, {"titular": "Esto 🔥 va 👩‍💻 1️⃣ bien"}], {"azul": "#1A79FB"}, tmp_path)
+    with Image.open(tmp_path / "2.png") as im:
+        rojizos = sum(n for n, (r, g, b) in im.convert("RGB").getcolors(1 << 24) if r > 200 and b < 90)
+    assert rojizos > 300
+    assert [p for p, e in plantilla._partes("va 👩‍💻 1️⃣ 🇲🇽") if e] == ["👩‍💻", "1️⃣", "🇲🇽"]
+
+
 def test_cero_peticiones_de_red(tmp_path, monkeypatch):
     def sin_red(*_a, **_k):
         raise AssertionError("el carrusel con plantilla abrió la red")

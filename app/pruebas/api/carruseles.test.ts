@@ -318,7 +318,7 @@ describe("crear, ver y borrar", () => {
       titulo: "Tres errores",
       guion: GUION,
       marca: { handle: "@ana", azul: "#1A79FB", angulo: "Errores de principiante", ropa: "camisa azul", tope_imagenes_dia: 60, idioma: "neutro" },
-      ubicacion: null,
+      ubicacion: { ciudad: "", pais: "", lat: null, lon: null },
     });
     expect((pedidos[0].opciones as { marca: { fotos: string[] } }).marca.fotos).toHaveLength(1);
     expect(db.prepare("SELECT nombre, fase FROM carrusel WHERE id = ?").get(c.id)).toEqual({ nombre: `c_${c.id.toLowerCase()}`, fase: "ficha" });
@@ -705,15 +705,17 @@ describe("arreglos de la revisión independiente (14-dic)", () => {
     expect((await cerrarConfirmado(c.id)).status).toBe(202);
   });
 
-  it("cerrar sin ubicación por defecto da 409 sin_ubicacion; estado y código en null van vacíos", async () => {
+  it("cerrar no exige ubicación (F3-3): sin ella va vacía, nunca la de serie del kit; estado y código en null van vacíos", async () => {
     await marcaCompleta();
     const c = await crearGuion();
     await generado(c.id);
-    const r = await cerrarConfirmado(c.id);
-    expect(r.status).toBe(409);
-    expect((await r.json()).error.codigo).toBe("sin_ubicacion");
-    ponerUbicacion(null, null);
     expect((await cerrarConfirmado(c.id)).status).toBe(202);
+    await esperarCola();
+    expect(pedidos[pedidos.length - 1].opciones).toMatchObject({ orden: "cerrar", ubicacion: { ciudad: "", pais: "", lat: null, lon: null } });
+    ponerUbicacion(null, null);
+    const d = await crearGuion();
+    await generado(d.id);
+    expect((await cerrarConfirmado(d.id)).status).toBe(202);
     await esperarCola();
     expect(pedidos[pedidos.length - 1].opciones).toMatchObject({ orden: "cerrar", ubicacion: { ciudad: "Mazatlán", estado: "", codigo: "" } });
   });
