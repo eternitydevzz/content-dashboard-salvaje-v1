@@ -129,7 +129,7 @@ export function ListaEncargos({ encargos, ahora }: { encargos: EncargoVisto[]; a
 
 export function RevCola() {
   const { t } = useIdioma();
-  const [estado, setEstado] = useState<{ cargando: true } | { cargando: false; fallo: true } | { cargando: false; datos: EstadoRevision }>({ cargando: true });
+  const [estado, setEstado] = useState<{ cargando: true } | { cargando: false; fallo: true; local: boolean } | { cargando: false; datos: EstadoRevision }>({ cargando: true });
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
@@ -138,7 +138,7 @@ export function RevCola() {
   const cargar = useCallback(async () => {
     const [r, e] = await Promise.all([llamar<EstadoRevision>("/api/central/revision"), llamar<{ encargos: EncargoVisto[] }>("/api/central/encargos")]);
     setAhora(Date.now());
-    setEstado(r.error ? { cargando: false, fallo: true } : { cargando: false, datos: r.datos });
+    setEstado(r.error ? { cargando: false, fallo: true, local: r.estado === 404 } : { cargando: false, datos: r.datos });
     setEncargos(e.error ? "fallo" : e.datos.encargos);
   }, []);
   useEffect(() => {
@@ -160,6 +160,7 @@ export function RevCola() {
   }
 
   if (estado.cargando) return <Pantalla titulo="v2.nav.revision"><EsqueletoFilas filas={3} /></Pantalla>;
+  if ("fallo" in estado && estado.local) return <Pantalla titulo="v2.nav.revision"><p className="vacio">{t("v2.f4a.solo_central")}</p></Pantalla>;
   if ("fallo" in estado) return <Pantalla titulo="v2.nav.revision"><AvisoFallo tipo="red" reintentar={() => void cargar()} /></Pantalla>;
   const d = estado.datos;
   return (

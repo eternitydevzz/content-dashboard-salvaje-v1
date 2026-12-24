@@ -224,13 +224,17 @@ export interface EstadoCabecera {
   central?: boolean;
   /** D1: nombre de la persona del central (`nombre` de GET /api/sesion), para «Buenas tardes, <nombre>» en Inicio. Sin él, solo el saludo. */
   quien?: string;
+  /** F4-3: /api/sesion no contestó: no se sabe si hay sesión. */
+  sin_respuesta?: boolean;
 }
 
 export async function cargarEstadoCabecera(): Promise<EstadoCabecera> {
   const s = await llamar<{ hay_cuenta: boolean; sesion_abierta: boolean; persona?: { email?: unknown } | null; modo?: unknown; rol?: unknown; nombre?: unknown }>(
     "/api/sesion",
   );
-  if (s.error || (!s.datos.sesion_abierta && !s.datos.hay_cuenta)) return { sesion: false, nombre: null, email: null, errores: 0 };
+  // F4-3: no saber si hay sesión (sin red, 5xx) no es no tenerla: el menú se queda como estaba y se reintenta.
+  if (s.error) return { sesion: false, nombre: null, email: null, errores: 0, sin_respuesta: true };
+  if (!s.datos.sesion_abierta && !s.datos.hay_cuenta) return { sesion: false, nombre: null, email: null, errores: 0 };
   // Sin sesión, el nombre sale de GET /api/marca/publica (regla 39), que no pide sesión.
   const sesion = s.datos.sesion_abierta;
   const central = s.datos.modo === "central";
@@ -638,9 +642,16 @@ export function Cabecera({ children }: { children?: React.ReactNode }) {
   }, []);
   useEffect(() => {
     let vivo = true;
-    void cargarEstadoCabecera().then((e) => vivo && setEstado(e));
+    let otra: ReturnType<typeof setTimeout> | undefined;
+    void cargarEstadoCabecera().then((e) => {
+      if (!vivo) return;
+      if (!e.sin_respuesta) return setEstado(e);
+      setEstado((antes) => antes ?? e);
+      otra = setTimeout(() => setAviso((n) => n + 1), 5000);
+    });
     return () => {
       vivo = false;
+      clearTimeout(otra);
     };
   }, [ruta, pestana, aviso]);
   return (

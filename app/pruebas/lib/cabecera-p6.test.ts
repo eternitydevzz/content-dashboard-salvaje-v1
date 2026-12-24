@@ -25,6 +25,11 @@ function fetchFalso(rutas: Record<string, { status: number; cuerpo: unknown }>) 
 }
 
 describe("cargarEstadoCabecera", () => {
+  it("F4-3: si /api/sesion falla, dice que no hay respuesta (no que no hay sesión)", async () => {
+    fetchFalso({ "/api/sesion": { status: 500, cuerpo: { error: { codigo: "interno", mensaje: "x" } } } });
+    expect((await cargarEstadoCabecera()).sin_respuesta).toBe(true);
+  });
+
   it("sin cuenta: sin sesión, sin nombre y no pide la marca", async () => {
     const pedidas = fetchFalso({ "/api/sesion": { status: 200, cuerpo: { hay_cuenta: false, sesion_abierta: false, persona: null } } });
     expect(await cargarEstadoCabecera()).toEqual({ sesion: false, nombre: null, email: null, errores: 0 });

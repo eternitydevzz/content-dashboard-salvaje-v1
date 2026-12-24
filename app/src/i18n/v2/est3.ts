@@ -2,7 +2,7 @@
 // interruptor «Idéntico al reel / Con mi marca» y galería «Tus estilos». Claves «est3.*», en los dos idiomas.
 export const es = {
   "est3.accion_titulo": "Copia el estilo de un reel viral",
-  "est3.accion_sub": "Pega el enlace. Copiamos la letra, las animaciones, los zooms y los sonidos, y lo aplicamos a tus vídeos.",
+  "est3.accion_sub": "Pega el enlace. Copiamos la letra, las animaciones, los zooms y los sonidos, y lo aplicamos a tus vídeos. Desde un vídeo tuyo solo se copian el ritmo y el color.",
   "est3.recorrido": "Pasos para copiar un estilo",
   "est3.paso1": "Pega el enlace",
   "est3.paso2": "Analizamos",
@@ -52,7 +52,7 @@ export const es = {
 
 export const en: typeof es = {
   "est3.accion_titulo": "Copy the style of a viral reel",
-  "est3.accion_sub": "Paste the link. We copy the font, the animations, the zooms and the sounds, and apply them to your videos.",
+  "est3.accion_sub": "Paste the link. We copy the font, the animations, the zooms and the sounds, and apply them to your videos. From a video of yours, only the pace and the colour are copied.",
   "est3.recorrido": "Steps to copy a style",
   "est3.paso1": "Paste the link",
   "est3.paso2": "We analyse it",

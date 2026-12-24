@@ -81,6 +81,7 @@ export function ContenidoPublicado() {
   const falloRed = useFalloRed();
   const [datos, setDatos] = useState<DatosPublicado | null>(null);
   const [error, setError] = useState<ErrorApi | null>(null);
+  const [local, setLocal] = useState(false);
   const [vuelta, setVuelta] = useState(0);
   const reintentar = useCallback(() => {
     setError(null);
@@ -95,6 +96,7 @@ export function ContenidoPublicado() {
       if (!vivo) return;
       if (r.error) {
         if (r.estado === 401) return router.replace("/bienvenida");
+        if (r.estado === 404) return setLocal(true); // F4-1: en local no hay servidor central
         return setError(r.error);
       }
       setDatos(r.datos);
@@ -104,6 +106,7 @@ export function ContenidoPublicado() {
     };
   }, [router, vuelta]);
 
+  if (local) return <p className="vacio">{t("v2.f4a.solo_central")}</p>;
   if (error)
     return (
       <div role="alert" className="aviso-caja flex flex-wrap items-center gap-3">

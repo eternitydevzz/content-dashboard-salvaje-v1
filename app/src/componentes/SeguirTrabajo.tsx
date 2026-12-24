@@ -170,6 +170,7 @@ export function SeguirTrabajoVista({ visto, fallo, alReintentar, alCancelar, noC
     <p role="status" className="flex flex-wrap items-center gap-2">
       <span className={`chip ${estado === "hecho" ? "ok" : estado === "fallido" ? "mal" : "gris"}`}>{t(`trabajo.${estado}`)}</span>
       {vivo && <BarraProgreso progreso={visto?.progreso} paso={pasoEnIdioma(visto?.paso, idioma)} etiqueta={t("n5.progreso")} />}
+      {estado === "en_cola" && <span className="sub">{t("trabajo.espera_turno")}</span>}
       {estado === "en_curso" && alCancelar && (
         <button type="button" className="btn btn-borde" onClick={alCancelar}>{t("trabajo.cancelar")}</button>
       )}
