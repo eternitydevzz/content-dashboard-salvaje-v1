@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -8,7 +8,9 @@ import { crearApi, urlPorDefecto } from '../src/api.ts';
 import { apiFalsa, CLAVE_PRUEBA } from './api-falsa.ts';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const CONTRATO = readFileSync(path.resolve(AQUI, '../../specs/001-maestria-clips-v1/contracts/mcp-y-cli.md'), 'utf8');
+// specs/ es interno del equipo: sin él (F0-4) no se compara con el contrato, pero lo demás sí se prueba.
+const RUTA_CONTRATO = path.resolve(AQUI, '../../specs/001-maestria-clips-v1/contracts/mcp-y-cli.md');
+const CONTRATO = existsSync(RUTA_CONTRATO) ? readFileSync(RUTA_CONTRATO, 'utf8') : '';
 
 // Filas de las tablas del contrato: | `herramienta` | `mclips …` | … (el «\|» de Markdown es un «|» en el uso).
 // Una fila «`herramienta` (cambia)» (noche del 2026-12-09/10) cambia el comando de la que ya estaba, en su sitio.
@@ -90,7 +92,7 @@ const EJEMPLO: Record<string, Record<string, unknown>> = {
 const competencia = (l: { ruta: string }) => (l.ruta === '/api/competencia' ? { cuerpo: [{ id: 'CC1', usuario: 'rival' }] } : { cuerpo: { ok: true } });
 
 describe('Herramientas: exactamente las del contrato mcp-y-cli.md', () => {
-  it('el contrato trae 68 herramientas (17 de la v1, 17 añadidas el 2026-12-09, 2 de la noche, 2 de FR-043, 3 de H17, 1 de estilo desde enlace, 5 de Versiones v2, 10 de carruseles, 2 de H42, 1 de muestra, 2 de ganchos, 2 del jugo y 4 de Competencia 18-dic) y las filas que cambian', () => {
+  it.skipIf(!CONTRATO)('el contrato trae 68 herramientas (17 de la v1, 17 añadidas el 2026-12-09, 2 de la noche, 2 de FR-043, 3 de H17, 1 de estilo desde enlace, 5 de Versiones v2, 10 de carruseles, 2 de H42, 1 de muestra, 2 de ganchos, 2 del jugo y 4 de Competencia 18-dic) y las filas que cambian', () => {
     expect(filas).toHaveLength(68);
     expect(filasQueCambian).toBe(13);
     expect(filas.slice(-27).map((f) => f.nombre)).toEqual([
@@ -129,7 +131,7 @@ describe('Herramientas: exactamente las del contrato mcp-y-cli.md', () => {
     expect(filas.find((f) => f.nombre === 'subir_bruto')?.uso).toBe('mclips brutos subir --archivo <ruta> | --carpeta <ruta> | --enlace <url> [--aceptar-grande si]');
   });
 
-  it('mismos nombres y mismos comandos de CLI, en el mismo orden', () => {
+  it.skipIf(!CONTRATO)('mismos nombres y mismos comandos de CLI, en el mismo orden', () => {
     expect(HERRAMIENTAS.map((h) => ({ nombre: h.nombre, uso: h.uso }))).toEqual(filas);
   });
 

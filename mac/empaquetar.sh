@@ -48,11 +48,13 @@ echo "  · versión: $RAMA $(git -C "$RAIZ" rev-parse --short HEAD)"
 [ -f "$EXCLUIR" ] || { echo "Falta ${EXCLUIR:t} junto a este script: no sé qué es interno. No se ha creado nada."; exit 1; }
 RUTAS=()
 QUITAR=()
+SI_ESTA=()
 while IFS= read -r linea || [ -n "$linea" ]; do
   while [[ "$linea" == *[[:space:]] ]]; do linea="${linea%?}"; done  # espacios del final (y el \r de un fin de línea de Windows)
   while [[ "$linea" == [[:space:]]* ]]; do linea="${linea#?}"; done  # y los del principio
   { [ -z "$linea" ] || [[ "$linea" == \#* ]]; } && continue
   if [[ "$linea" == \!* ]]; then RUTAS+=(":(exclude,literal)${linea#\!}")
+  elif [[ "$linea" == \?* ]]; then RUTAS+=(":(literal)${linea#\?}"); SI_ESTA+=("${linea#\?}")
   else RUTAS+=(":(literal)$linea"); QUITAR+=("$linea"); fi
 done < "$EXCLUIR"
 (( ${#QUITAR} )) || { echo "${EXCLUIR:t} no dice qué quitar. No se ha creado nada."; exit 1; }
@@ -61,6 +63,9 @@ done < "$EXCLUIR"
 for ruta in $QUITAR; do
   git -C "$RAIZ" cat-file -e "refs/heads/$RAMA:$ruta" 2>/dev/null \
     || { echo "${EXCLUIR:t} dice que no va «$ruta», pero en $RAMA no hay nada con ese nombre exacto (sin comodines). Corrige la lista. No se ha creado nada."; exit 1; }
+done
+for ruta in $SI_ESTA; do
+  git -C "$RAIZ" cat-file -e "refs/heads/$RAMA:$ruta" 2>/dev/null && QUITAR+=("$ruta") || echo "  · «$ruta» no está en $RAMA: nada que quitar"
 done
 echo "  · no va al cliente: ${(j:, :)QUITAR} (salvo las excepciones de mac/${EXCLUIR:t})"
 
@@ -74,6 +79,14 @@ if [ -n "$ESTILOS" ]; then
 fi
 
 ANTERIOR="$(git -C "$RAIZ" rev-parse -q --verify "$REF_ENTREGA^{commit}" 2>/dev/null)"
+VALOR_REF="${ANTERIOR:-$SIN_PADRE}"
+# Sin la rama, pero con una carpeta de trabajo que nació de una entrega (24-dic, F6-3): la última que haya en su historia es
+# la que tiene el cliente, y se sigue desde ella. Solo si esa historia no lleva nada interno.
+if [ -z "$ANTERIOR" ]; then
+  ANTERIOR="$(git -C "$RAIZ" log -1 --format=%H --grep='^Maestria Clips · entrega del ' "refs/heads/$RAMA" 2>/dev/null)"
+  [ -n "$ANTERIOR" ] && [ -n "$(git -C "$RAIZ" log --format=%h "$ANTERIOR" -- $RUTAS 2>/dev/null)" ] && ANTERIOR=""
+  [ -n "$ANTERIOR" ] && echo "  · no está la rama entrega: sigo desde la última entrega de la historia (${ANTERIOR[1,7]})"
+fi
 # Al estrenar la rama entrega (13-dic-2026) no había ningún cliente con un paquete anterior: el aviso es para el caso de
 # que la rama se pierda o se empiece de nuevo.
 if [ -z "$ANTERIOR" ]; then
@@ -105,6 +118,7 @@ unset GIT_INDEX_FILE
 # 2. Commit de entrega (solo si cambia algo para el cliente) y la rama entrega apuntando a él.
 if [ -n "$ANTERIOR" ] && [ "$(git -C "$RAIZ" rev-parse "$ANTERIOR^{tree}")" = "$ARBOL" ]; then
   ENTREGA="$ANTERIOR"
+  git -C "$RAIZ" update-ref "$REF_ENTREGA" "$ENTREGA" "$VALOR_REF" || { echo "No se pudo mover la rama entrega. No se ha creado nada."; exit 1; }
   echo "  · sin cambios para el cliente desde la última entrega (${ANTERIOR[1,7]}): se empaqueta la misma"
 else
   PADRE=()
@@ -112,7 +126,7 @@ else
   ENTREGA="$(git -C "$RAIZ" commit-tree "$ARBOL" $PADRE -m "Maestria Clips · entrega del $FECHA")"
   [ -n "$ENTREGA" ] || { echo "No se pudo crear el commit de la entrega. No se ha creado nada."; exit 1; }
   # Con el valor de antes: si otra entrega la movió mientras tanto, git se niega y no se pisa nada.
-  git -C "$RAIZ" update-ref -m "entrega del $FECHA desde $RAMA" "$REF_ENTREGA" "$ENTREGA" "${ANTERIOR:-$SIN_PADRE}" \
+  git -C "$RAIZ" update-ref -m "entrega del $FECHA desde $RAMA" "$REF_ENTREGA" "$ENTREGA" "$VALOR_REF" \
     || { echo "No se pudo mover la rama entrega. No se ha creado nada."; exit 1; }
   echo "  · entrega ${ENTREGA[1,7]}${ANTERIOR:+ (sigue a ${ANTERIOR[1,7]})}"
 fi

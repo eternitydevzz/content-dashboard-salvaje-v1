@@ -13,9 +13,11 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
 from conftest import MOTORES
 
 CONTRATO = MOTORES.parent / "specs" / "001-maestria-clips-v1" / "contracts" / "motores.md"
+sin_contrato = pytest.mark.skipif(not CONTRATO.exists(), reason="specs/ es interno del equipo y no está en esta copia")
 POSICION = {"ErrorMotor": 0, "fallo_externo": 0, "correr": 1, "correr_kit": 3}
 
 
@@ -67,11 +69,13 @@ def test_se_encuentran_los_codigos_conocidos():
         assert c in codigos, c
 
 
+@sin_contrato
 def test_cada_codigo_de_los_motores_esta_en_el_contrato():
     faltan = sorted(set(codigos_del_codigo()) - codigos_del_contrato())
     assert not faltan, f"códigos sin fila en contracts/motores.md («Códigos de error»): {faltan}"
 
 
+@sin_contrato
 def test_el_contrato_no_lista_codigos_que_ya_no_existen():
     sobran = sorted(codigos_del_contrato() - set(codigos_del_codigo()))
     assert not sobran, f"códigos del contrato que ningún motor da: {sobran}"

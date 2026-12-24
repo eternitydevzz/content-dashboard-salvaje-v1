@@ -1,5 +1,6 @@
 # Lo que NO va al cliente (mac/empaquetar.sh lo quita del árbol de cada entrega y de su historia).
 # Una ruta por línea, relativa a la raíz del repo. «!ruta» = excepción: sí va (archivo o carpeta).
+# «?ruta» = se quita si está; sin «?», la ruta tiene que existir (una mal escrita para el empaquetado).
 # Las líneas vacías y las que empiezan por # no cuentan.
 # Si quitas algo de aquí, entra en la entrega siguiente; si lo añades, sale de la siguiente (la historia ya entregada no cambia).
 
@@ -10,9 +11,9 @@ docs
 !docs/PRUEBA-VOICEOVER.md
 
 # Herramientas internas del equipo (spec-kit y skills de Claude Code). Nada las lee al usar la app.
-specs
-.specify
-.claude
+?specs
+?.specify
+?.claude
 
 # Preparación del repo público (lleva los nombres reales de los clientes para anonimizarlos).
-mac/publico
+?mac/publico

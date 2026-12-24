@@ -2,7 +2,7 @@
 // contra una API falsa que escucha en 127.0.0.1 (un puerto libre entre 4400 y 4499; nunca sale a internet).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +10,9 @@ import { CLAVE_PRUEBA } from './api-falsa.ts';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const MCP = path.resolve(AQUI, '../mcp.ts');
-const CONTRATO = readFileSync(path.resolve(AQUI, '../../specs/001-maestria-clips-v1/contracts/mcp-y-cli.md'), 'utf8');
+// specs/ es interno del equipo: sin él (F0-4) no se compara con el contrato, pero lo demás sí se prueba.
+const RUTA_CONTRATO = path.resolve(AQUI, '../../specs/001-maestria-clips-v1/contracts/mcp-y-cli.md');
+const CONTRATO = existsSync(RUTA_CONTRATO) ? readFileSync(RUTA_CONTRATO, 'utf8') : '';
 
 interface Peticion {
   metodo: string;
@@ -118,7 +120,7 @@ describe('MCP por stdio, de punta a punta (como Claude Code)', () => {
     const herramientas = r.result.tools as { name: string; inputSchema: { properties: Record<string, { type: string }>; required?: string[] } }[];
     const enContrato = [...new Set([...CONTRATO.matchAll(/^\|\s*`([a-z_]+)`(?:\s*\(cambia\))?\s*\|\s*`mclips/gm)].map((m) => m[1]))];
     const esperadas = enContrato;
-    expect(herramientas.map((h) => h.name).sort()).toEqual(esperadas.sort());
+    if (CONTRATO) expect(herramientas.map((h) => h.name).sort()).toEqual(esperadas.sort());
     for (const n of ['listar_competencia', 'listar_videos_competencia', 'listar_publicaciones']) expect(herramientas.map((h) => h.name)).toContain(n);
     const esquema = (n: string) => herramientas.find((h) => h.name === n)!.inputSchema;
     expect(esquema('editar_clip').properties.palabra.type).toBe('string');

@@ -183,6 +183,30 @@ describe('mac/empaquetar.sh · sin docs/ interno (A8)', () => {
     expect(r.stdout).toMatch(/\.zip/);
   });
 
+  it('sin specs/ ni la rama «entrega», empaqueta y sigue desde la entrega que hay en la historia (F6-2, F6-3)', () => {
+    escribir(raiz, 'docs/INSTALAR.md', '# Instalar\n');
+    escribir(raiz, 'mac/leeme.txt', 'versión 1\n');
+    copyFileSync(path.join(REPO, '.gitignore'), path.join(raiz, '.gitignore'));
+    git(raiz, 'init', '-q', '-b', 'main');
+    git(raiz, 'add', '-A');
+    git(raiz, 'commit', '-qm', 'Maestria Clips · entrega del 2026-12-22');
+    const antes = git(raiz, 'rev-parse', 'main');
+    const cliente = path.join(base, 'cliente-viejo');
+    git(base, 'clone', '-q', raiz, cliente);
+    escribir(raiz, 'docs/ESTADO.md', 'interno\n');
+    escribir(raiz, 'mac/leeme.txt', 'versión 2\n');
+    git(raiz, 'add', '-A');
+    git(raiz, 'commit', '-qm', 'trabajo interno');
+    const { r, bundle } = empaquetar('entrega');
+    expect(r.stdout).not.toMatch(/primera entrega/i);
+    expect(git(raiz, 'rev-parse', 'entrega^')).toBe(antes);
+    copyFileSync(bundle, path.join(cliente, 'mac', path.basename(bundle)));
+    const act = correr(ACTUALIZAR, [], cliente);
+    expect(act.status, act.stdout + act.stderr).toBe(0);
+    expect(readFileSync(path.join(cliente, 'mac', 'leeme.txt'), 'utf8')).toBe('versión 2\n');
+    expect([...rutasEnLaHistoria(cliente)]).not.toContain('docs/ESTADO.md');
+  }, 30_000);
+
   it('--simular no crea nada: ni paquetes ni la rama «entrega»', () => {
     repoDelEquipo();
     const salida = path.join(base, 'entrega');
