@@ -392,12 +392,12 @@ function SelectorLateral({ rol }: { rol: Rol }) {
   return enNavegador ? <SelectorCliente rol={rol} /> : null;
 }
 
-/** Fecha de la cabecera en la hora de Mazatlán: «miércoles, 10 de diciembre» / «Wednesday, December 10». */
+/** Fecha de la cabecera en la hora de este equipo: «miércoles, 10 de diciembre» / «Wednesday, December 10». */
 export function fechaCabecera(fecha: Date, idioma: IdiomaInterfaz): string {
   return new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: ZONA_APP }).format(fecha);
 }
 
-/** Saludo de Inicio según la hora de Mazatlán, con los cortes de la maqueta (13 h y 20 h). */
+/** Saludo de Inicio según la hora de este equipo, con los cortes de la maqueta (13 h y 20 h). */
 export function claveSaludo(fecha: Date): ClaveTexto {
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: ZONA_APP }).format(fecha));
   return h < 13 ? "f6.saludo_manana" : h < 20 ? "f6.saludo_tarde" : "f6.saludo_noche";

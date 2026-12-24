@@ -39,7 +39,7 @@ ESQUEMAS = Path(__file__).resolve().parent / "esquemas"
 NOMBRE_RESULTADO = "resultado.json"
 TIPOS = ("video", "audio", "imagen", "texto", "json", "zip")
 # Regla 38 del contrato: disco lleno (ENOSPC) al procesar.
-SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en Sistema."
+SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP»."
 _TEXTO_ENOSPC = "No space left on device"
 
 

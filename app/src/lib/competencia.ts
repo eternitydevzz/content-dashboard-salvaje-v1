@@ -157,7 +157,7 @@ export function busquedaEnCurso(db: Database.Database, marca_id: string, cuenta_
   return f?.id ?? null;
 }
 
-/** Mes de créditos en la hora de Mazatlán (informe 17, punto 3). */
+/** Mes de créditos en la hora de este equipo (informe 17, punto 3). */
 export function mesDe(fecha: Date): string {
   return mesLocal(fecha);
 }

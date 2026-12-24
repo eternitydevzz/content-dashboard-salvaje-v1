@@ -1,4 +1,4 @@
-// GET /api/creditos (contrato, regla 30, FR-012): créditos de ScrapeCreators de este mes (hora de Mazatlán) y el tope de la marca.
+// GET /api/creditos (contrato, regla 30, FR-012): créditos de ScrapeCreators de este mes (hora de tu equipo) y el tope de la marca.
 import { describe, it, expect, beforeEach } from "vitest";
 import { mesLocal } from "@/lib/fechas";
 import { prepararApp, peticion, cookieDe } from "../ayuda";

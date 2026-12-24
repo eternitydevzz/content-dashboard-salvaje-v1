@@ -242,12 +242,12 @@ export function promptGanchos(p: {
   return lineas.join("\n");
 }
 
-/** Día (AAAA-MM-DD) en la hora de la app (Mazatlán), como el mes de créditos. */
+/** Día (AAAA-MM-DD) en la hora de este equipo, como el mes de créditos. */
 export function diaLocal(fecha: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_APP, year: "numeric", month: "2-digit", day: "2-digit" }).format(fecha);
 }
 
-/** Llamadas a Claude de hoy (hora de Mazatlán) en esta marca: todas las de credito_gasto con servicio claude_*. */
+/** Llamadas a Claude de hoy (hora de este equipo) en esta marca: todas las de credito_gasto con servicio claude_*. */
 export function llamadasClaudeHoy(db: Database.Database, marca_id: string, ahora: Date = new Date()): number {
   const desde = new Date(ahora.getTime() - 36 * H).toISOString();
   const filas = db

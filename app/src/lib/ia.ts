@@ -361,6 +361,32 @@ export async function pedirJsonAClaude(
     opciones.alTexto?.(JSON.stringify(r));
     return r;
   }
+  if (SITIOS_POR_CONTAR.has(sitio)) return contarYPedir(db, ids, sitio, prompt, opciones);
+  return pedirJson(db, ids, sitio, prompt, opciones);
+}
+
+/** F5-6: llamadas que quien llama no apunta en el tope diario. Suman, pero no se cortan al llegar: dejarían una edición a medias. */
+const SITIOS_POR_CONTAR = new Set(["estilos.broll", "estilos.graficos", "estilos.rotulo", "POST /api/clips/:id/descripciones", "ganchos.etiquetar", "POST /api/clips/:id/paginas", "paginas.comparar"]);
+
+async function contarYPedir(...p: Required<Parameters<typeof pedirJson>>): Promise<Record<string, unknown>> {
+  const { contarLlamada, descontarSiNoLlego } = await import("./ganchos-aprenden"); // ganchos-aprenden importa este archivo
+  const [db, ids, sitio] = p;
+  const gasto = contarLlamada(db, ids, sitio, "claude_edicion");
+  try {
+    return await pedirJson(...p);
+  } catch (e) {
+    descontarSiNoLlego(db, gasto, e);
+    throw e;
+  }
+}
+
+async function pedirJson(
+  db: Database.Database,
+  ids: { marca_id: string; persona_id: string },
+  sitio: string,
+  prompt: string,
+  opciones: { herramientas?: HerramientaClaude[]; timeoutMs?: number; carpetas?: string[]; alTexto?: (acumulado: string) => void },
+): Promise<Record<string, unknown>> {
   const ejecutor = ejecutorInyectado ?? ejecutorReal;
   await exigirClaude();
   const herramientas = (opciones.herramientas ?? []).join(",");

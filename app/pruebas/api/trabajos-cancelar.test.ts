@@ -7,6 +7,7 @@ import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as cancelar from "@/app/api/trabajos/[id]/cancelar/route";
 import { colaDeLaApp, leerTrabajo, tiempoMaximoDe } from "@/lib/trabajos";
+import { carpetaTrabajo } from "@/lib/motores";
 import type Database from "better-sqlite3";
 
 let db: Database.Database;
@@ -60,6 +61,7 @@ describe("POST /api/trabajos/:id/cancelar", () => {
       const visto = leerTrabajo(db, ids.marca_id, t.id);
       expect(visto?.estado).toBe("fallido");
       expect(JSON.stringify(visto?.resultado)).toContain("cancelado");
+      expect(fs.existsSync(carpetaTrabajo(t.id))).toBe(false); // F5-7: sin restos a medias
       const otra = await cancelar.POST(peticion("POST", `/api/trabajos/${t.id}/cancelar`, { cookie }), params({ id: t.id }));
       expect(otra.status).toBe(409);
       expect((await cancelar.POST(peticion("POST", "/api/trabajos/NOEXISTE/cancelar", { cookie }), params({ id: "NOEXISTE" }))).status).toBe(404);

@@ -27,8 +27,8 @@ describe("identificadores y fechas", () => {
   });
 
   it("fechaHoraLocal enseña la hora de Mazatlán en español e inglés", () => {
-    expect(fechaHoraLocal(new Date("2031-05-04T18:30:00Z"))).toBe("2031-05-04 11:30 (hora de Mazatlán)");
-    expect(fechaHoraLocal(new Date("2031-05-04T18:30:00Z"), "en")).toBe("2031-05-04 11:30 (Mazatlán time)");
+    expect(fechaHoraLocal(new Date("2031-05-04T18:30:00Z"))).toBe("2031-05-04 11:30 (hora de tu equipo)");
+    expect(fechaHoraLocal(new Date("2031-05-04T18:30:00Z"), "en")).toBe("2031-05-04 11:30 (your computer's time)");
   });
 });
 

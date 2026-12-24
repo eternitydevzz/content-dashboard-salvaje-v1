@@ -182,7 +182,7 @@ function instrucciones(): string {
     "",
     "Reglas:",
     `1. Responde SOLO con un JSON, sin texto antes ni después: {"respuesta": "…", "cambios": […], "no_se_puede": […]}.`,
-    `2. respuesta: en español de España, corta y clara, de 1 a ${MAX_RESPUESTA} caracteres, diciendo qué has cambiado (o qué no se puede).`,
+    `2. respuesta: en español de España, corta y clara, de 1 a ${MAX_RESPUESTA} caracteres, diciendo qué has cambiado (o qué no se puede). La lee alguien que no es técnico: nunca nombres claves ni valores internos (presenter.face_y, hook, null, JSON); di «la altura de tu cara», «el gancho del principio»…`,
     `3. cambios: como mucho ${MAX_CAMBIOS}, cada uno con una de estas formas exactas (no hay otras operaciones):`,
     `   - {"op": "poner", "clave": "…", "valor": …} con clave una de: ${CLAVES_PONER.join(", ")}.`,
     "     cta.keyword: 1–30 caracteres en una línea. cta.label y cta.dm_text: texto plano ≤ 60. cta.desde_el_final: número 1–15. captions.max_words: entero 1–6. teaser.texto: texto plano ≤ 80 (la app arma el HTML; tú nunca). velocidad: número 1–1,25.",

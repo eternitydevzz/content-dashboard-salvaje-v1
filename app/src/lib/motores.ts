@@ -215,7 +215,7 @@ export async function ejecutarMotor(p: PedidoMotor): Promise<ResultadoMotor> {
     resultado = JSON.parse(fs.readFileSync(rutaResultado, "utf8"));
   } catch {
     // M5-5 (regla 38): con el disco lleno el motor ni siquiera puede escribir resultado.json.
-    if (/No space left on device|ENOSPC/.test(cola)) throw new ErrorMotorApp("sin_espacio", "No queda espacio en el disco: libera espacio o limpia lo publicado en Sistema.", cola.trim());
+    if (/No space left on device|ENOSPC/.test(cola)) throw new ErrorMotorApp("sin_espacio", "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP».", cola.trim());
     throw new ErrorMotorApp("cierre_inesperado", "El motor se cerró sin dar resultado. Vuelve a intentarlo; si se repite, mira Logs → Errores.", `código de salida ${codigoSalida}: ${cola.trim()}`);
   }
   if (resultado.estado !== "ok") {

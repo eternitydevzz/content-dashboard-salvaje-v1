@@ -122,7 +122,7 @@ describe("409 de las reglas de Publicar con mensaje_en (fecha en hora de Mazatl√
     const { error } = await (await pedirPub({ version_id: v, cuenta_social_id: cuenta, tipo: "trial" })).json();
     expect(error.codigo).toBe("regla_4_dias");
     expect(error.mensaje_en).toContain("@prueba_maestria");
-    expect(error.mensaje_en).toContain("(Mazatl√°n time)");
+    expect(error.mensaje_en).toContain("(your computer's time)");
     expect(error.mensaje_en).toMatch(/4 days/);
   });
 
@@ -138,7 +138,7 @@ describe("409 de las reglas de Publicar con mensaje_en (fecha en hora de Mazatl√
     publicacionPrevia(crearVersion(), hace(10));
     const { error } = await (await pedirPub({ version_id: crearVersion(), cuenta_social_id: cuenta, tipo: "trial" })).json();
     expect(error.codigo).toBe("regla_30_minutos");
-    expect(error.mensaje_en).toContain("(Mazatl√°n time)");
+    expect(error.mensaje_en).toContain("(your computer's time)");
     expect(error.mensaje_en).toMatch(/30 minutes/);
   });
 });

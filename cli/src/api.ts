@@ -154,7 +154,7 @@ export function crearApi(o: { base: string; clave: string | undefined; quien: Qu
           throw new ErrorMclips(e.codigo ?? 'error_app', tapar(e.mensaje), typeof e.campo === 'string' ? e.campo : undefined, trabajo, detallesDe(e, tapar));
         }
         // Sin el error en JSON: un 404 así es una ruta que esta app no tiene (la app es más vieja que mclips).
-        if (r.status === 404) throw new ErrorMclips('ruta_no_existe', `La app respondió 404: no conoce esta petición. Puede que esté desactualizada; actualízala en Sistema y vuelve a intentarlo.`);
+        if (r.status === 404) throw new ErrorMclips('ruta_no_existe', `La app respondió 404: no conoce esta petición. Puede que esté desactualizada; actualízala en «Claude CLI y MCP» y vuelve a intentarlo.`);
         throw new ErrorMclips('error_app', `La app respondió con un error (${r.status}).`);
       }
       return datos;

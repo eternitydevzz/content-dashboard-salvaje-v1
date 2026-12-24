@@ -676,8 +676,8 @@ describe("regla 32: que_pasara_en (vista previa de publicar en inglés)", () => 
     const dia = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
     const futura = `${dia}T18:30:00.000Z`;
     const v = await (await pedir(version, { programada_para: futura, tipo: "normal" })).json();
-    expect(v.que_pasara).toContain(`${dia} 11:30 (hora de Mazatlán)`);
-    expect(v.que_pasara_en).toContain(`${dia} 11:30 (Mazatlán time)`);
+    expect(v.que_pasara).toContain(`${dia} 11:30 (hora de tu equipo)`);
+    expect(v.que_pasara_en).toContain(`${dia} 11:30 (your computer's time)`);
     expect(v.que_pasara_en).toMatch(/scheduled for/);
     expect(v.que_pasara_en).toMatch(/a regular Reel/);
     expect(v.que_pasara).toContain("Ubicación: Valencia, España.");

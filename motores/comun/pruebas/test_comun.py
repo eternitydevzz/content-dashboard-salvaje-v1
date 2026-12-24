@@ -120,7 +120,7 @@ def test_fallo_no_previsto_da_mensaje_para_personas_y_detalle_tecnico(tmp_path):
     assert "ZeroDivisionError" not in res["error"]["mensaje"]
 
 
-SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en Sistema."
+SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP»."
 
 
 def test_n5_disco_lleno_enospc_sale_como_sin_espacio(tmp_path):

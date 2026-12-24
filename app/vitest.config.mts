@@ -1,10 +1,14 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
+// Las pruebas esperan la hora de Mazatlán; la app usa la del equipo (F5-4). Aquí y no en `env`: los procesos hijos la heredan.
+process.env.TZ = "America/Mazatlan";
+
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "node",
+    globalSetup: "./pruebas/temporales.ts",
     // Nunca se llama a servicios reales durante las pruebas.
     env: { MCLIPS_SIMULAR: "1" },
     // Con el Mac cargado (otras sesiones, renders; carga media de 90–150) los 5 s y 10 s de serie no llegan: scrypt, migraciones

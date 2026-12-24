@@ -1,4 +1,4 @@
-// GET /api/creditos (contrato, regla 30, FR-012): créditos de ScrapeCreators gastados este mes (hora de Mazatlán) y el tope de la marca.
+// GET /api/creditos (contrato, regla 30, FR-012): créditos de ScrapeCreators gastados este mes (hora de este equipo) y el tope de la marca.
 // Solo lectura: no registra actividad. `porcentaje` es null sin tope o con tope 0.
 import { ok, conSesion } from "@/lib/api";
 import { creditosDelMes } from "@/lib/competencia";

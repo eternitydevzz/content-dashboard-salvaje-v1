@@ -27,7 +27,7 @@ import { ejecutarAfinar, TIPO_AFINAR, type EntradaAfinar } from "./afinar-estilo
 
 /** Regla 38: por debajo de esto libre en la carpeta de datos, no se encola un trabajo pesado. */
 export const MINIMO_LIBRE_PESADO_BYTES = 2 * 1024 ** 3;
-export const MENSAJE_SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en Sistema.";
+export const MENSAJE_SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP».";
 
 /** Motores de vídeo y Whisper: una sola tarea pesada a la vez (FR-041). */
 const MOTORES: { tipo: string; pesado: boolean }[] = [
@@ -167,6 +167,8 @@ export function colaDeLaApp(db: Database.Database): Cola {
           });
         })().catch((err) => {
           alFallar(db, ctx, tipo, dominio);
+          // F5-7: lo que dejó a medias un trabajo cancelado (decenas de MB de fotogramas) no lo usa nada.
+          if ((err as { codigo?: string })?.codigo === "cancelado") fs.rmSync(carpetaTrabajo(ctx.trabajo_id), { recursive: true, force: true });
           throw err;
         });
         const alFinal = gancho(tipo);

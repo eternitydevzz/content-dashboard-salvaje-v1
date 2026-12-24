@@ -113,7 +113,7 @@ Con esto, Claude Code puede usar Maestria Clips por ti: buscar vídeos de la com
 ### Paso 1: crea una clave en la app
 
 1. Abre la app (paso 3).
-2. En el menú, en **Marca y sistema**, entra en **Sistema**.
+2. En el menú, entra en **Claude CLI y MCP**.
 3. Busca el apartado **Claves de mclips y del MCP**.
 4. Escribe un nombre, por ejemplo `Claude Code`, y pulsa **Crear clave**.
 5. **Copia la clave.** Solo se enseña una vez. Si la pierdes, revócala y crea otra.
