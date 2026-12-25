@@ -122,6 +122,7 @@ export async function planificarGraficos(
   rutaSpec: string | undefined,
   rutaTranscripcion: string | undefined,
   trabajo_id = "graficos",
+  avisar: (paso: string) => void = () => {},
 ): Promise<{ aviso: string | null; entradas: Record<string, string> }> {
   const nada = { aviso: null, entradas: {} };
   if (!rutaSpec || !rutaTranscripcion) return nada;
@@ -154,6 +155,7 @@ export async function planificarGraficos(
   const minimo = Math.max(1, Math.ceil(objetivo / 2));
   let errores: string[] = [];
   let mejor: GraficoClip[] = [];
+  avisar("eligiendo los gráficos con Claude");
   for (let intento = 0; intento < 2; intento++) {
     const p = intento === 0 ? prompt : `${prompt}\n\nTu respuesta anterior no valía:\n${errores.map((x) => `- ${x}`).join("\n")}\nDevuelve el JSON completo otra vez.`;
     try {

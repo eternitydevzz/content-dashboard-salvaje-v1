@@ -30,6 +30,10 @@ function pasosDelCodigo(): string[] {
   for (const f of ["app/src/lib/competencia.ts", "app/src/lib/competencia-contenido.ts"]) {
     for (const m of fs.readFileSync(path.join(RAIZ, f), "utf8").matchAll(/\bavisar\([^`"]+[`"]([^`"]+)[`"]\)/g)) pasos.add(rellenar(m[1]));
   }
+  // F2-18: lo que se prepara antes del motor al editar.
+  for (const f of ["graficos", "rotulo", "broll", "gancho-3d"]) {
+    for (const m of fs.readFileSync(path.join(RAIZ, `app/src/lib/${f}.ts`), "utf8").matchAll(/\bavisar\("([^"]+)"\)/g)) pasos.add(m[1]);
+  }
   pasos.add("hecho");
   pasos.add("fallido");
   return [...pasos];
@@ -48,6 +52,7 @@ describe("FR-009 · paso de progreso en el idioma de la interfaz", () => {
     expect(pasos).toContain("leyendo vídeos (2 de 5)");
     expect(pasos).toContain("sacando las fotos de los ganchos (2 de 5)");
     expect(pasos).toContain("escribiendo tu guion");
+    expect(pasos).toContain("eligiendo el B-roll con Claude");
     expect(pasos.length).toBeGreaterThanOrEqual(15);
   });
 

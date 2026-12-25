@@ -75,6 +75,8 @@ function copiaSiEsDeEstilo(spec: string | undefined, trabajo_id: string): { spec
 
 /** Parte de un trabajo con dos motores (recortar → reelkit): lo que avisa el primero va de 0 a esto; el segundo, el resto. */
 const PARTE_RECORTAR = 0.3;
+/** Lo que sube la barra con cada cosa que se prepara antes del motor (gráficos, rótulo, B-roll, objeto 3D). */
+const PARTE_PREPARAR = 0.04;
 
 /**
  * Mejoras 19-dic: tras bajar un vídeo se encola su transcripción (la misma entrada que POST /api/transcripciones, así la
@@ -117,6 +119,9 @@ export function colaDeLaApp(db: Database.Database): Cola {
         let avisoBroll: string | null = null;
         let avisoGanchos: string | null = null;
         let opciones = e.opciones;
+        // F2-18: por dónde va la barra al empezar el motor; el motor llena lo que queda.
+        let base = previo ? PARTE_RECORTAR : 0;
+        const avisar = (paso: string) => ctx.avisar((base += PARTE_PREPARAR), paso);
         let dominio = e.dominio ?? {};
         const r = await (async () => {
           let entradas = previo ? { ...e.entradas, video: await recortarTramo(ctx, previo, (p, paso) => ctx.avisar(p * PARTE_RECORTAR, paso)) } : e.entradas;
@@ -128,19 +133,19 @@ export function colaDeLaApp(db: Database.Database): Cola {
               // Validar un estilo renderiza con el spec.json del propio estilo: gráficos y B-roll se planifican sobre una
               // copia en la carpeta del trabajo; si no, quedaban escritos en el estilo y toda edición los repetía (14-dic).
               entradas = { ...entradas, ...copiaSiEsDeEstilo(entradas.spec, ctx.trabajo_id) };
-              const gr = await planificarGraficos(db, quien, entradas.spec, entradas.transcripcion, ctx.trabajo_id);
+              const gr = await planificarGraficos(db, quien, entradas.spec, entradas.transcripcion, ctx.trabajo_id, avisar);
               avisoGraficos = gr.aviso;
               entradas = { ...entradas, ...gr.entradas };
               // 23-dic: la frase del rótulo la escribe Claude, solo al editar un clip (validar un estilo no gasta por esto).
-              const rot = e.dominio?.clip_id ? await planificarRotulo(db, quien, entradas.spec, entradas.transcripcion) : null;
+              const rot = e.dominio?.clip_id ? await planificarRotulo(db, quien, entradas.spec, entradas.transcripcion, avisar) : null;
               if (rot) avisoGraficos = avisoGraficos ? `${avisoGraficos} ${rot}` : rot;
               // Diseño 2026-12-14 broll: después, el B-roll (stock, tramos de otros brutos de la persona o capturas de páginas oficiales del clip).
               const clip = e.dominio?.clip_id ? (db.prepare("SELECT bruto_id FROM clip WHERE id = ?").get(e.dominio.clip_id) as { bruto_id: string | null } | undefined) : undefined;
-              const b = await planificarBroll(db, quien, entradas.spec, entradas.transcripcion, clip?.bruto_id ?? null, (e.dominio?.clip_id as string | undefined) ?? null);
+              const b = await planificarBroll(db, quien, entradas.spec, entradas.transcripcion, clip?.bruto_id ?? null, (e.dominio?.clip_id as string | undefined) ?? null, avisar);
               entradas = { ...entradas, ...b.entradas };
               avisoBroll = b.aviso;
               // Diseño 2026-12-14 gancho-3d: el objeto 3D de Blender que pide el gancho (o el ya hecho de la edición base).
-              const g3 = await prepararObjetoGancho(entradas.spec, { trabajo_id: ctx.trabajo_id, marca_id: ctx.marca_id });
+              const g3 = await prepararObjetoGancho(entradas.spec, { trabajo_id: ctx.trabajo_id, marca_id: ctx.marca_id }, avisar);
               entradas = { ...entradas, ...g3.entradas };
               if (g3.aviso) avisoGraficos = avisoGraficos ? `${avisoGraficos} ${g3.aviso}` : g3.aviso;
             }
@@ -163,7 +168,7 @@ export function colaDeLaApp(db: Database.Database): Cola {
             entradas,
             opciones,
             tiempoMaximoMs: tiempoMaximoDe(tipo),
-            alProgreso: (ev) => ctx.avisar(previo ? PARTE_RECORTAR + ev.progreso * (1 - PARTE_RECORTAR) : ev.progreso, ev.paso),
+            alProgreso: (ev) => ctx.avisar(base + ev.progreso * (1 - base), ev.paso),
           });
         })().catch((err) => {
           alFallar(db, ctx, tipo, dominio);

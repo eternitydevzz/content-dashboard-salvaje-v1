@@ -31,6 +31,11 @@ const PASOS_EN: Record<string, string> = {
   "analizando con Claude": "analysing with Claude",
   "modelando en Blender": "modelling in Blender",
   "preparando el vídeo": "preparing the video",
+  // Lo que se prepara antes del motor al editar (lib/graficos, rotulo y broll).
+  "eligiendo los gráficos con Claude": "choosing the graphics with Claude",
+  "escribiendo el rótulo con Claude": "writing the title with Claude",
+  "eligiendo el B-roll con Claude": "choosing the B-roll with Claude",
+  "preparando el B-roll": "preparing the B-roll",
   "comprobando el estilo": "checking the style",
   // Réplica fiel (Fase 7): motor analisis_reel.
   "midiendo cortes y sonidos": "measuring cuts and sounds",

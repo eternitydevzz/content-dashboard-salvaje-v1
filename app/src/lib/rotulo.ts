@@ -38,6 +38,7 @@ export async function planificarRotulo(
   ids: { marca_id: string; persona_id: string },
   rutaSpec: string | undefined,
   rutaTranscripcion: string | undefined,
+  avisar: (paso: string) => void = () => {},
 ): Promise<string | null> {
   if (!rutaSpec || !rutaTranscripcion) return null;
   let spec: unknown;
@@ -49,6 +50,7 @@ export async function planificarRotulo(
   if (!objeto(spec) || typeof spec.rotulo_frase === "string" || (!objeto(spec.rotulo) && spec.formato !== "texto_musica")) return null;
   const dicho = leerPalabras(rutaTranscripcion).map((p) => p.texto.trim()).join(" ").trim();
   if (!dicho) return null;
+  avisar("escribiendo el rótulo con Claude");
   try {
     const frase = limpiarFraseRotulo((await pedirJsonAClaude(db, ids, "estilos.rotulo", promptRotulo(dicho))).frase, dicho);
     if (frase) {

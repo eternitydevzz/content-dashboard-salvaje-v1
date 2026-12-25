@@ -211,6 +211,7 @@ export async function planificarBroll(
   rutaTranscripcion: string | undefined,
   brutoDelClip: string | null,
   clipId: string | null = null,
+  avisar: (paso: string) => void = () => {},
 ): Promise<{ entradas: Record<string, string>; aviso: string | null }> {
   const nada = { entradas: {}, aviso: null };
   if (!rutaSpec) return nada;
@@ -249,6 +250,7 @@ export async function planificarBroll(
   const minimo = Math.max(1, Math.ceil(objetivo / 2));
   let lista: PlanoBroll[] = [];
   let errores: string[] = [];
+  avisar("eligiendo el B-roll con Claude");
   for (let intento = 0; intento < 2 && lista.length < minimo; intento++) {
     const p = intento === 0 ? prompt : `${prompt}\n\nTu respuesta anterior no valía:\n${errores.map((x) => `- ${x}`).join("\n")}\nDevuelve el JSON completo otra vez.`;
     try {
@@ -262,6 +264,7 @@ export async function planificarBroll(
   }
   if (!lista.length) return { entradas: {}, aviso: "No se pudo elegir el B-roll de este clip: el reel sale sin él." };
 
+  avisar("preparando el B-roll");
   const dir = path.join(path.dirname(rutaSpec), "broll");
   fs.mkdirSync(dir, { recursive: true });
   const usados = new Set<string>();

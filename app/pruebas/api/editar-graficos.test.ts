@@ -1,7 +1,8 @@
 // Diseño 2026-12-14 graficos-animados §4: si el spec del estilo trae `graficos` (la gramática copiada del Reel), al
 // editar cada clip Claude elige los gráficos con la transcripción de esa persona; la app los limpia y los pone en
 // `graficos_clip` del spec de la edición. Si Claude falla, el reel sale sin gráficos (la edición sigue).
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
@@ -130,5 +131,31 @@ describe("validar un estilo no escribe en su spec.json (bug visto en el primer r
     const spec = await specDeLaEdicion(clip, estilo);
     expect(llamadas).toHaveLength(2); // la edición pidió sus propios gráficos
     expect(spec.graficos_clip).toBeDefined();
+  });
+});
+
+// Edición real del 24-dic: la barra pasó el primer minuto en 0 % y sin texto mientras Claude elegía (F2-18).
+describe("la barra mientras Claude prepara la edición", () => {
+  async function avisos(spec: Record<string, unknown>): Promise<{ progreso: number; paso: string }[]> {
+    const emitir = vi.spyOn(EventEmitter.prototype, "emit");
+    const { clip, estilo } = preparar(spec);
+    await specDeLaEdicion(clip, estilo);
+    const vistos = emitir.mock.calls.map((c) => c[1] as { progreso: number; paso: string } | undefined);
+    emitir.mockRestore();
+    return vistos.filter((v) => !!v && typeof v.paso === "string" && v.progreso >= 0) as { progreso: number; paso: string }[];
+  }
+
+  it("dice cada paso, sube con cada uno y no vuelve atrás cuando empieza el motor", async () => {
+    claude({ graficos: [{ tipo: "nota", t: 1.5, dur: 3, titulo: "La clave", texto: "Aprender técnicas de venta", resalta: "técnicas" }], frase: "Aprende técnicas de venta", broll: [{ t: 1.5, dur: 1.5, fuente: "stock", buscar: "city night" }] });
+    const vistos = await avisos({ graficos: GRAFICOS, rotulo: {}, broll: { cada_s: 3, fuentes: ["stock"] } });
+    expect(vistos.slice(0, 4).map((v) => v.paso)).toEqual(["eligiendo los gráficos con Claude", "escribiendo el rótulo con Claude", "eligiendo el B-roll con Claude", "preparando el B-roll"]);
+    expect(vistos[0].progreso).toBeGreaterThan(0);
+    vistos.forEach((v, i) => i && expect(v.progreso, v.paso).toBeGreaterThanOrEqual(vistos[i - 1].progreso));
+    expect(new Set(vistos.slice(0, 4).map((v) => v.progreso)).size).toBe(4);
+  }, 60_000);
+
+  it("un estilo que no pide nada a Claude no dice que esté eligiendo", async () => {
+    claude({});
+    expect((await avisos({})).filter((v) => /Claude|B-roll/.test(v.paso))).toEqual([]);
   });
 });

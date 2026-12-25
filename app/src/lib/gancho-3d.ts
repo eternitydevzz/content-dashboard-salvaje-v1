@@ -15,15 +15,15 @@ const ENTRADA = "obj3d_99";
 type Obj = Record<string, unknown>;
 const objeto = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 
-export async function prepararObjetoGancho(rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ aviso: string | null; entradas: Record<string, string> }> {
+export async function prepararObjetoGancho(rutaSpec: string, ids: { trabajo_id: string; marca_id: string }, avisar: (paso: string) => void = () => {}): Promise<{ aviso: string | null; entradas: Record<string, string> }> {
   try {
-    return await preparar(rutaSpec, ids);
+    return await preparar(rutaSpec, ids, avisar);
   } catch {
     return { aviso: "El gancho sale sin el objeto 3D: no se pudo preparar.", entradas: {} };
   }
 }
 
-async function preparar(rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ aviso: string | null; entradas: Record<string, string> }> {
+async function preparar(rutaSpec: string, ids: { trabajo_id: string; marca_id: string }, avisar: (paso: string) => void): Promise<{ aviso: string | null; entradas: Record<string, string> }> {
   const nada = { aviso: null, entradas: {} };
   let spec: Obj;
   try {
@@ -50,6 +50,7 @@ async function preparar(rutaSpec: string, ids: { trabajo_id: string; marca_id: s
   };
   if (simulando()) return sinObjeto("en simulación no se usa Blender.");
   if (!hayBlender()) return sinObjeto("no está instalado Blender (blender.org).");
+  avisar("modelando en Blender");
   try {
     const hecho = await objeto3d(String(h.objeto), coloresDeMarca(spec), ids);
     if (!hecho) return sinObjeto("Blender no pudo hacerlo.");
