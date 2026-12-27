@@ -64,9 +64,19 @@ export function FormularioMarca({ estado, alCambiar }: { estado: EstadoMarcaCarr
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
-  // Al volver a leer el kit (tras guardar o subir), el formulario se pone al día.
+  // Al volver a leer el kit (tras guardar o subir una foto), el formulario se pone al día… pero solo en los campos que
+  // no se han tocado. F7-34: antes lo pisaba todo, y subir una foto borraba el color, la ropa o el usuario sin guardar.
+  const leido = useRef(campos(estado.marca));
   useEffect(() => {
-    setF(campos(estado.marca));
+    const nuevo = campos(estado.marca);
+    const anterior = leido.current;
+    leido.current = nuevo;
+    setF((actual) => {
+      const tocado = <K extends keyof Campos>(k: K) => actual[k] !== anterior[k];
+      const al_dia = { ...nuevo };
+      for (const k of Object.keys(nuevo) as (keyof Campos)[]) if (tocado(k)) Object.assign(al_dia, { [k]: actual[k] });
+      return al_dia;
+    });
   }, [estado.marca]);
 
   const cuerpo = cuerpoMarca(campos(estado.marca), f);
