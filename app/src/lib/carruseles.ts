@@ -608,6 +608,20 @@ function crearFila(db: Database.Database, ids: Ids, datos: { origen: "guion" | "
   return id;
 }
 
+/**
+ * Crea la fila del carrusel y encola su primer trabajo. F7-22: si no puede entrar en la cola, la fila no se queda: antes
+ * salía un carrusel vacío en la lista, sin ficha y sin trabajo.
+ */
+function crearYEncolar(db: Database.Database, ids: Ids, datos: Parameters<typeof crearFila>[2], pasos: PasoCarrusel[]): { id: string; trabajo_id: string } {
+  const id = crearFila(db, ids, datos);
+  try {
+    return { id, trabajo_id: encolarCarrusel(db, ids, id, pasos) };
+  } catch (e) {
+    db.prepare("UPDATE carrusel SET eliminado_en = ?, actualizado_en = ? WHERE id = ?").run(ahoraIso(), ahoraIso(), id);
+    throw e;
+  }
+}
+
 export const GUION_MAXIMO = 20_000;
 
 /** POST /api/carruseles { modo: "guion", imagenes?: "plantilla" }: crea el carrusel y su ficha (orden `guion`), esperando al motor. */
@@ -624,8 +638,7 @@ export async function crearDesdeGuion(db: Database.Database, ids: Ids, cuerpo: R
   }
   const bloques = guion.match(/^\s*SLIDE\s+\d+/gim)?.length ?? 0;
   if (bloques > 20) throw invalido(`El guion tiene ${bloques} bloques «SLIDE n»: el máximo es 20.`, `The script has ${bloques} "SLIDE n" blocks: the maximum is 20.`, "guion");
-  const id = crearFila(db, ids, { origen: "guion", titulo, enlace_origen: null });
-  const t = encolarCarrusel(db, ids, id, [{ orden: "guion", guion, titulo }]);
+  const { id, trabajo_id: t } = crearYEncolar(db, ids, { origen: "guion", titulo, enlace_origen: null }, [{ orden: "guion", guion, titulo }]);
   await esperarTrabajo(db, t);
   try {
     exigirSinFallo(db, ids.marca_id, t);
@@ -681,8 +694,7 @@ export function enlaceCarrusel(valor: unknown): string {
 
 /** POST /api/carruseles { modo: "instagram", confirmar, token }: crea el carrusel y encola bajar + ficha_ia. */
 export function crearDesdeInstagram(db: Database.Database, ids: Ids, enlace: string): { trabajo_id: string; carrusel_id: string } {
-  const id = crearFila(db, ids, { origen: "instagram", titulo: "", enlace_origen: enlace });
-  const trabajo_id = encolarCarrusel(db, ids, id, [{ orden: "bajar", enlace }, { orden: "ficha_ia" }]);
+  const { id, trabajo_id } = crearYEncolar(db, ids, { origen: "instagram", titulo: "", enlace_origen: enlace }, [{ orden: "bajar", enlace }, { orden: "ficha_ia" }]);
   return { trabajo_id, carrusel_id: id };
 }
 

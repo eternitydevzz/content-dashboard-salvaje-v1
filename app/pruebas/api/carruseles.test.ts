@@ -560,6 +560,24 @@ describe("generar, corregir, elegir, descripción, cerrar y zip", () => {
     expect(actividad("carrusel.generar")).toEqual(["error 400", "ok"]);
   });
 
+  it("F7-22: si el carrusel no puede entrar en la cola al crearlo, no queda un carrusel vacío en la lista", async () => {
+    const vivos = () => (db.prepare("SELECT COUNT(*) AS n FROM carrusel WHERE eliminado_en IS NULL").get() as { n: number }).n;
+    const cola = colaDeLaApp(db);
+    const sinCola = () => vi.spyOn(cola, "encolar").mockImplementationOnce(() => {
+      throw new Error("la cola no admite el trabajo");
+    });
+    // desde un guion
+    sinCola();
+    const r = await carruseles.POST(pedir("POST", "/api/carruseles", { modo: "guion", titulo: "Tres errores", guion: GUION }));
+    expect(r.status).toBeGreaterThanOrEqual(500);
+    expect(vivos()).toBe(0);
+    const lista = await (await carruseles.GET(pedir("GET", "/api/carruseles"))).json();
+    expect(lista.carruseles).toEqual([]);
+    // y cuando la cola vuelve a admitirlo, se crea con normalidad
+    await crearGuion();
+    expect(vivos()).toBe(1);
+  });
+
   describe("F3-6 · tras un corte, generar otra vez pide solo las láminas que faltan", () => {
     const previa = async (id: string) => (await previaGenerar.POST(pedir("POST", `/api/carruseles/${id}/generar/vista-previa`), params({ id }))).json();
     const confirmar = (id: string, token: string) => generar.POST(pedir("POST", `/api/carruseles/${id}/generar`, { confirmar: true, token_confirmacion: token }), params({ id }));
