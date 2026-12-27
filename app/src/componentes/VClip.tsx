@@ -10,6 +10,7 @@ import { useIdioma } from "./Idioma";
 import { useVentanaModal } from "./useVentanaModal";
 import type { ClaveTexto } from "@/i18n/textos";
 import { VMarco } from "./VTarjetaVideo";
+import { BotonJugo } from "./JJugo";
 import { ChipEstado } from "./VGaleria";
 import { enlacePublicar } from "@/lib/publicar-ui";
 import { partirDescripcion } from "@/lib/contenido-ui";
@@ -141,6 +142,8 @@ export function VClipCabecera({
         <Palette aria-hidden="true" />
         {t("v2.editar_otro")}
       </button>
+      {/* F4-5: «Sacar todo el jugo» vuelve aquí; anuncia sus llamadas a Claude antes de gastar (BotonJugo). */}
+      <BotonJugo clipId={clipId} />
     </div>
   );
 }

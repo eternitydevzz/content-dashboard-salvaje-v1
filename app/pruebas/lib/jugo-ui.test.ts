@@ -6,6 +6,7 @@ import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { BotonJugo, FichaJugo, ListaJugos } from "@/componentes/JJugo";
+import { VClipCabecera } from "@/componentes/VClip";
 import { traducir } from "@/i18n/textos";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +67,24 @@ describe("BotonJugo", () => {
     expect(boton(CONFIRMAR)!.disabled).toBe(true);
     expect(caja.textContent).not.toContain("3 llamadas");
     expect(cuerpos.some((c) => c.confirmar)).toBe(false);
+  });
+});
+
+// F4-5 (fase 5.2): «Sacar todo el jugo» vuelve a la pantalla del clip en Editar (el botón ya existía, sin sitio).
+describe("F4-5 · el botón de Jugo en el clip de Editar", () => {
+  it("sale en la cabecera del clip y, al abrirlo, anuncia las 3 llamadas antes de gastar", async () => {
+    const cuerpos: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      cuerpos.push(JSON.parse(String(init?.body ?? "{}")));
+      return json({ gasto: { llamadas_claude: 3, llamadas_claude_max: 6 }, aviso: null, token_confirmacion: "T" });
+    }));
+    const nada = () => {};
+    await pintar(createElement(VClipCabecera, { clipId: "C1", titulo: "Mi clip", tarjeta: null, gancho: null, ediciones: null, bloqueado: false, alIrAClip: nada, alEstudio: nada, alEditarOtro: nada }));
+    expect(boton(traducir("es", "jugo.boton"))).not.toBeNull();
+    await act(async () => boton(traducir("es", "jugo.boton"))!.click());
+    await esperar(() => caja.textContent?.includes("3 llamadas"), "el gasto");
+    expect(cuerpos.length).toBeGreaterThan(0);
+    expect(cuerpos.every((c) => c.clip_id === "C1" && !c.confirmar)).toBe(true); // solo la vista previa: nada gastado
   });
 });
 
