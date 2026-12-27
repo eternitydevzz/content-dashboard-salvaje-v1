@@ -199,6 +199,9 @@ const CODIGOS_CARRUSEL = [
 export function mensajeErrorCarrusel(e: ErrorApi | { codigo: string; mensaje: string } | null | undefined, idioma: IdiomaInterfaz): string {
   if (!e) return traducir(idioma, "trabajo.fallido");
   if (e.codigo === "error_red") return traducir(idioma, "app.error_red");
+  // F3-7: «hay 2 de 4 láminas»: los números vienen en el mensaje del motor.
+  const partes = e.codigo === "carrusel_incompleto" ? /(\d+) de (\d+)/.exec(e.mensaje) : null;
+  if (partes) return traducir(idioma, "car.err.carrusel_incompleto", { hechas: partes[1], total: partes[2] });
   if (CODIGOS_CARRUSEL.includes(e.codigo)) return traducir(idioma, `car.err.${e.codigo}` as ClaveTexto);
   return traducirError(e, idioma).mensaje || traducir(idioma, "trabajo.fallido");
 }

@@ -170,10 +170,10 @@ export async function planificarGraficos(
     }
   }
   if (mejor.length) {
-    const { lista: final, entradas } = await hacerObjetos3d(mejor, spec, rutaSpec, { trabajo_id, marca_id: ids.marca_id });
+    const { lista: final, entradas, aviso } = await hacerObjetos3d(mejor, spec, rutaSpec, { trabajo_id, marca_id: ids.marca_id });
     if (!final.length) return { aviso: "No se pudieron hacer los gráficos de este clip: el reel sale sin ellos.", entradas: {} };
     fs.writeFileSync(rutaSpec, JSON.stringify({ ...spec, graficos_clip: final }, null, 2));
-    return { aviso: null, entradas };
+    return { aviso, entradas };
   }
   // Diseño 2026-12-18 §1: sin gráficos de Claude, los de las reglas (nunca objeto3d: no hace falta Blender).
   const cta = objeto(spec.cta) && typeof spec.cta.keyword === "string" && spec.cta.keyword !== "PALABRA" ? spec.cta.keyword : undefined;
@@ -187,8 +187,8 @@ export async function planificarGraficos(
 
 
 /** Hace con Blender los objeto3d de la lista (con los colores de spec.brand) y los deja junto al spec; quita los que fallen. */
-export async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ lista: GraficoClip[]; entradas: Record<string, string> }> {
-  if (!lista.some((x) => x.tipo === "objeto3d")) return { lista, entradas: {} };
+export async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ lista: GraficoClip[]; entradas: Record<string, string>; aviso: string | null }> {
+  if (!lista.some((x) => x.tipo === "objeto3d")) return { lista, entradas: {}, aviso: null };
   const colores = coloresDeMarca(spec);
   const dir = path.join(path.dirname(rutaSpec), "3d");
   const final: GraficoClip[] = [];
@@ -213,7 +213,9 @@ export async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: 
       // Blender falló con este objeto: se quita y los demás gráficos siguen
     }
   }
-  return { lista: final, entradas };
+  // F2-24: los objetos que Blender no pudo hacer se quitaban sin decirlo.
+  const pedidos = lista.filter((x) => x.tipo === "objeto3d").length;
+  return { lista: final, entradas, aviso: n < pedidos ? `Faltó ${pedidos - n} de ${pedidos} objetos 3D: Blender no pudo hacerlos y el reel sale sin ellos.` : null };
 }
 
 function objetosYaHechos(lista: unknown[]): Record<string, string> {

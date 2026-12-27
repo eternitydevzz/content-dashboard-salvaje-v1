@@ -597,6 +597,24 @@ def test_el_kit_respeta_el_codex_que_va_primero_en_el_path(tmp_path):
     assert ver("/usr/bin:/bin")[-1] == f"{tmp_path}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 
+def test_codex_entrega_menos_laminas_dice_cuantas_hay():
+    """F3-7: antes salía «El motor de carruseles falló», sin decir que hay 2 de 4."""
+    from types import SimpleNamespace
+
+    from carrusel import ejecutar
+
+    kit = SimpleNamespace(codigo=1, salida="INCOMPLETO: 2/4 slides (codex exit 0) · tokens: 1200 · ver /x/codex.log\n")
+    e = ejecutar.error_del_kit(kit, "generar")
+    assert e.codigo == "carrusel_incompleto"
+    assert "2 de 4 láminas" in e.mensaje
+    # ninguna imagen sigue siendo el otro error (cuenta sin generador de imágenes)
+    kit0 = SimpleNamespace(codigo=1, salida="INCOMPLETO: 0/4 slides (codex exit 0)\n")
+    assert ejecutar.error_del_kit(kit0, "generar").codigo == "codex_sin_imagenes"
+    # y el límite de uso manda sobre «incompleto»
+    kit2 = SimpleNamespace(codigo=2, salida="INCOMPLETO: 2/4 slides (codex exit 1)\nLIMITE_DE_USO\n")
+    assert ejecutar.error_del_kit(kit2, "generar").codigo == "codex_limite"
+
+
 def test_codex_sin_generador_de_imagenes_es_codex_sin_imagenes_y_va_sin_conectores(car, tmp_path):
     con_herramientas()
     car.ok("guion", guion=GUION, titulo="Tres pasos")

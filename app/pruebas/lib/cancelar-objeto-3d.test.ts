@@ -66,5 +66,7 @@ describe("F7-10 · los objetos 3D de los gráficos", () => {
     comoFalla = new ErrorMotorApp("blender_fallido", "Blender falló.");
     const r = await hacerObjetos3d(lista, {}, rutaSpec, ids);
     expect(r.lista).toEqual([{ tipo: "cifra", valor: "3" }]);
+    // F2-24: y se dice cuántos faltaron (antes se quitaba sin decirlo)
+    expect(r.aviso).toBe("Faltó 1 de 1 objetos 3D: Blender no pudo hacerlos y el reel sale sin ellos.");
   });
 });

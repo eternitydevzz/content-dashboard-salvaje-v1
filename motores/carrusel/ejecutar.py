@@ -414,6 +414,10 @@ def error_del_kit(kit: Kit, orden: str) -> motor.ErrorMotor:
         return motor.ErrorMotor("codex_sin_imagenes", "Codex no hizo ninguna imagen. Lo más probable es que tu cuenta "
                                 "de Codex no tenga el generador de imágenes: revisa que tu plan de ChatGPT lo incluya y "
                                 "vuelve a entrar en la Terminal con «codex logout» y «codex login».", detalle)
+    if m := re.search(r"^INCOMPLETO: (\d+)/(\d+) slides", s, re.M):
+        # F3-7: Codex entregó parte. Las hechas se conservan y «generar» pide solo las que faltan (F3-6).
+        return motor.ErrorMotor("carrusel_incompleto", f"Codex entregó {m.group(1)} de {m.group(2)} láminas. Las hechas "
+                                "se conservan: vuelve a generar y se piden solo las que faltan.", detalle)
     if "FICHA CON FALLOS" in s:
         fallos = "; ".join(l[3:].strip() for l in s.splitlines() if l.startswith(" - "))
         return motor.ErrorMotor("ficha_con_fallos", "La ficha tiene fallos: corrígelos antes de generar.",

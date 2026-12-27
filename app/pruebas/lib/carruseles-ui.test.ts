@@ -206,6 +206,12 @@ describe("gasto de la vista previa", () => {
 });
 
 describe("errores en el idioma de la interfaz", () => {
+  it("F3-7: si Codex entrega menos láminas, dice cuántas hay de cuántas, en los dos idiomas", () => {
+    const e = { codigo: "carrusel_incompleto", mensaje: "Codex entregó 2 de 4 láminas. Las hechas se conservan: vuelve a generar y se piden solo las que faltan." };
+    expect(mensajeErrorCarrusel(e, "es")).toContain("2 de 4 láminas");
+    expect(mensajeErrorCarrusel(e, "en")).toContain("2 of 4 slides");
+  });
+
   it("los códigos del carrusel tienen su texto en los dos idiomas", () => {
     for (const c of ["codex_limite", "codex_sin_imagenes", "codex_sin_cupo", "marca_incompleta", "no_es_carrusel", "codex_ocupado", "orden_dudoso", "claude_sin_sesion", "ficha_con_fallos", "fallo_carrusel", "carrusel_ocupado", "carrusel_cerrado", "no_cerrado", "guion_sin_slides", "limite_fotos", "sin_confirmacion"]) {
       expect(mensajeErrorCarrusel({ codigo: c, mensaje: "servidor" }, "es"), c).not.toBe("servidor");

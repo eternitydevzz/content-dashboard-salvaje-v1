@@ -296,5 +296,10 @@ export async function planificarBroll(
   }
   if (!broll_clip.length) return { entradas: {}, aviso: "No se pudo bajar ni cortar ningún plano de B-roll: el reel sale sin él." };
   fs.writeFileSync(rutaSpec, JSON.stringify({ ...spec, broll_clip }, null, 2));
-  return { entradas, aviso: null };
+  // F2-24: los planos que no se pudieron bajar o cortar se quitaban sin decirlo (solo se avisaba si fallaban todos).
+  return { entradas, aviso: avisoBrollParcial(broll_clip.length, lista.length) };
+}
+
+export function avisoBrollParcial(hechos: number, pedidos: number): string | null {
+  return hechos < pedidos ? `Faltó ${pedidos - hechos} de ${pedidos} planos de B-roll: no se pudieron bajar o cortar. El reel sale con los demás.` : null;
 }

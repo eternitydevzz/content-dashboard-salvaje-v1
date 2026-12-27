@@ -10,6 +10,7 @@ import * as sesion from "@/app/api/sesion/route";
 import * as editar from "@/app/api/clips/[id]/editar/route";
 import { colaDeLaApp } from "@/lib/trabajos";
 import { fijarEjecutorIA } from "@/lib/ia";
+import { avisoBrollParcial } from "@/lib/broll";
 import type { Ejecutor } from "@/integraciones/comun/ejecutor";
 import { nuevoId } from "@/lib/ulid";
 import { fijarEspacioLibre } from "@/lib/sistema";
@@ -107,6 +108,23 @@ describe("editar con un estilo que trae B-roll", () => {
     expect(prompt).not.toContain(ajeno);
     expect(prompt).not.toContain(yt);
   }, 60_000);
+
+  it("F2-24: si falla 1 plano de 2, el reel sale con el otro y se dice cuántos faltaron («faltó 1 de 3»)", async () => {
+    const { clip, estilo, otro } = preparar({ cada_s: 3, fuentes: ["bruto"] });
+    const roto = bruto(true);
+    const planos = { broll: [{ t: 1.5, dur: 1.5, fuente: "bruto", bruto_id: roto, desde: 1 }, { t: 4, dur: 1.2, fuente: "bruto", bruto_id: otro, desde: 2 }] };
+    fijarEjecutorIA(async (_p, args) => {
+      if (args.includes("--version")) return { codigo: 0, salida: "2.1.337 (Claude Code)" };
+      if (args[0] === "auth") return { codigo: 0, salida: JSON.stringify({ loggedIn: true }) };
+      // El vídeo de ese bruto se estropea después de que Claude lo eligiera: ffmpeg no puede cortarlo.
+      fs.writeFileSync(path.join(datos, "brutos", roto, "original.mp4"), "esto no es un vídeo");
+      return { codigo: 0, salida: JSON.stringify(planos) };
+    });
+    const { spec } = await specDeLaEdicion(clip, estilo);
+    expect(spec.broll_clip.map((b: { t: number }) => b.t)).toEqual([4]); // el roto se quitó, el otro sigue
+    expect(avisoBrollParcial(2, 3)).toBe("Faltó 1 de 3 planos de B-roll: no se pudieron bajar o cortar. El reel sale con los demás.");
+    expect(avisoBrollParcial(3, 3)).toBeNull();
+  }, 120_000);
 
   it("sin nada que valga, el reel sale sin B-roll", async () => {
     const { clip, estilo } = preparar({ cada_s: 3, fuentes: ["stock"] });
