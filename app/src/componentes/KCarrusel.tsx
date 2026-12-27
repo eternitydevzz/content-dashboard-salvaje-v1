@@ -220,7 +220,7 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
                   type="button"
                   className="btn btn-borde min-h-[46px] w-full"
                   data-car-rehacer-ficha
-                  disabled={rehacer.preparando}
+                  disabled={rehacer.preparando || fichaSucia}
                   onClick={() => {
                     setAviso(null);
                     void rehacer.pedir({});
@@ -229,6 +229,8 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
                   <RotateCcw aria-hidden="true" />
                   {rehacer.preparando ? t("car.preparando") : t("car.rehacer_ficha")}
                 </button>
+                {/* F7-42: rehacerla trae una ficha nueva; con cambios sin guardar, al guardar se pisaría. */}
+                {fichaSucia && <p className="sub">{t("car.guardar_antes_rehacer")}</p>}
               </div>
             )}
             {rehacer.previa && <CajaGasto previa={rehacer.previa} enviando={rehacer.enviando} alConfirmar={() => void rehacer.confirmar()} alCancelar={rehacer.cancelar} />}
