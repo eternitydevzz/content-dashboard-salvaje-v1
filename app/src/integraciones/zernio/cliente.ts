@@ -214,14 +214,18 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     return { urlSubida: c.uploadUrl, urlPublica: c.publicUrl, caducaEnSegundos: num(c.expiresIn) };
   }
 
-  async function subirArchivo(a: { urlSubida: string; tipo: string; datos: Uint8Array }) {
-    await peticion({ metodo: 'PUT', urlExterna: a.urlSubida, claveGrabada: 'PUT subida', binario: { datos: a.datos, tipo: a.tipo } });
+  /** `datos`: el archivo ya en memoria. `archivo` (F7-5): su ruta; se lee del disco por trozos (para vídeos). */
+  type Contenido = { datos: Uint8Array } | { archivo: string };
+
+  async function subirArchivo(a: { urlSubida: string; tipo: string } & Contenido) {
+    const binario = 'archivo' in a ? { archivo: a.archivo, tipo: a.tipo } : { datos: a.datos, tipo: a.tipo };
+    await peticion({ metodo: 'PUT', urlExterna: a.urlSubida, claveGrabada: 'PUT subida', binario });
   }
 
   /** presign + PUT. Devuelve la publicUrl para mediaItems. */
-  async function subirVideo(a: { nombre: string; tipo: string; datos: Uint8Array }) {
+  async function subirVideo(a: { nombre: string; tipo: string } & Contenido) {
     const s = await prepararSubida(a);
-    await subirArchivo({ urlSubida: s.urlSubida, tipo: a.tipo, datos: a.datos });
+    await subirArchivo({ ...a, urlSubida: s.urlSubida });
     return s.urlPublica;
   }
 

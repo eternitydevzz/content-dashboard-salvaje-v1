@@ -3,6 +3,11 @@
 // - Con MCLIPS_SIMULAR=1 responde con respuestas grabadas y no sale a internet.
 // - La clave solo viaja en la cabecera; nunca se escribe en un error ni en un log.
 
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import { Readable } from 'node:stream';
+
 export interface Grabada {
   /** De dónde sale la respuesta (documentación, prueba real con fecha, inventada para un caso de error). */
   _origen: string;
@@ -46,7 +51,11 @@ export interface Peticion {
   claveGrabada?: string;
   query?: Record<string, string | number | undefined>;
   json?: unknown;
-  binario?: { datos: Uint8Array; tipo: string };
+  /**
+   * Un archivo en el cuerpo. `datos`: ya en memoria (imágenes, cosas pequeñas). `archivo` (F7-5): la ruta de un archivo
+   * grande, que se lee del disco por trozos con su tamaño declarado, sin cargarlo entero en memoria.
+   */
+  binario?: { datos: Uint8Array; tipo: string } | { archivo: string; tipo: string };
   cabeceras?: Record<string, string>;
 }
 
@@ -70,6 +79,28 @@ export interface OpcionesTransporte {
   tiempoMaximoMs?: number;
   /** Traduce un status de error (y su cuerpo) a código y mensaje en español; en inglés, si lo hay. */
   traducirError: (status: number, cuerpo: unknown) => { codigo: string; mensaje: string; mensaje_en?: string };
+}
+
+/**
+ * F7-5: manda un archivo leyéndolo del disco por trozos, con el http de Node, que espera al servidor antes de leer más.
+ * Con `fetch` el archivo acababa entero en memoria aunque el cuerpo fuera un flujo (medido el 27-dic con 300 MB: 910 MB
+ * cargándolo antes, 301 MB con fetch por trozos, 9 MB así). Los errores salen con los mismos nombres que da fetch.
+ */
+function subirPorTrozos(url: string, metodo: string, cabeceras: Record<string, string>, archivo: string, limiteMs: number, alResponder: () => void): Promise<{ status: number; texto: string }> {
+  return new Promise((bien, mal) => {
+    const u = new URL(url);
+    const peticion = (u.protocol === 'http:' ? http : https).request(u, { method: metodo, headers: cabeceras, signal: AbortSignal.timeout(limiteMs) }, (respuesta) => {
+      alResponder();
+      const trozos: Buffer[] = [];
+      respuesta.on('data', (t: Buffer) => trozos.push(t));
+      respuesta.on('end', () => bien({ status: respuesta.statusCode ?? 0, texto: Buffer.concat(trozos).toString('utf8') }));
+      respuesta.on('error', mal);
+    });
+    peticion.on('error', mal);
+    const origen = fs.createReadStream(archivo);
+    origen.on('error', (e) => peticion.destroy(e));
+    origen.pipe(peticion);
+  });
 }
 
 const MAX_DETALLE = 300;
@@ -113,18 +144,30 @@ export function crearTransporte(o: OpcionesTransporte) {
         body = JSON.stringify(p.json);
       } else if (p.binario) {
         cabeceras['Content-Type'] = p.binario.tipo;
-        body = p.binario.datos as unknown as BodyInit;
+        if ('archivo' in p.binario) {
+          // F7-5: por trozos. El tamaño va declarado: sin él saldría «chunked», que un almacén firmado puede rechazar.
+          cabeceras['Content-Length'] = String(fs.statSync(p.binario.archivo).size);
+          // Con un fetch puesto a mano (las pruebas, que no salen a internet) el archivo va como flujo por ese fetch.
+          if (o.fetch) body = Readable.toWeb(fs.createReadStream(p.binario.archivo)) as unknown as BodyInit;
+        } else {
+          body = p.binario.datos as unknown as BodyInit;
+        }
       }
       const f = o.fetch ?? (globalThis.fetch as Fetch);
       const limite = p.binario ? Math.max(o.tiempoMaximoMs ?? 0, 15 * 60_000) : (o.tiempoMaximoMs ?? 120_000);
       let respondio = false;
       let texto: string;
       try {
-        const r = await f(url, { method: p.metodo, headers: cabeceras, body, signal: AbortSignal.timeout(limite) });
-        respondio = true;
-        status = r.status;
-        // F7-1: la lectura va dentro del try. Si la conexión se corta aquí, el servicio YA recibió la petición.
-        texto = await r.text();
+        if (p.binario && 'archivo' in p.binario && !o.fetch) {
+          ({ status, texto } = await subirPorTrozos(url, p.metodo, cabeceras, p.binario.archivo, limite, () => (respondio = true)));
+        } else {
+          // `duplex: 'half'` lo exige fetch cuando el cuerpo es un flujo.
+          const r = await f(url, { method: p.metodo, headers: cabeceras, body, signal: AbortSignal.timeout(limite), ...(body instanceof ReadableStream ? { duplex: 'half' } : {}) } as RequestInit);
+          respondio = true;
+          status = r.status;
+          // F7-1: la lectura va dentro del try. Si la conexión se corta aquí, el servicio YA recibió la petición.
+          texto = await r.text();
+        }
       } catch (e) {
         if ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError') {
           throw new ErrorIntegracion(o.servicio, 'sin_respuesta', `${o.nombre} no ha respondido a tiempo. No sé si recibió la petición.`);

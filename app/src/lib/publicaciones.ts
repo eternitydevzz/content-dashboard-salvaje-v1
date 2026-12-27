@@ -951,7 +951,8 @@ async function publicarEnZernio(
           medios.imagenes.push(await zernio.subirImagen({ nombre: `${id}-${i + 1}.jpg`, tipo: "image/jpeg", datos: fs.readFileSync(ruta) }));
         }
       } else {
-        medios.videoUrl = await zernio.subirVideo({ nombre: `${id}.mp4`, tipo: "video/mp4", datos: fs.readFileSync(archivo) });
+        // F7-5: el vídeo se lee del disco por trozos; antes se cargaba entero en memoria.
+        medios.videoUrl = await zernio.subirVideo({ nombre: `${id}.mp4`, tipo: "video/mp4", archivo });
       }
       const pedido = {
         cuentaId: p.zernio_cuenta_id,
