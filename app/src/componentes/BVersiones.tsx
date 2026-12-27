@@ -24,7 +24,7 @@ import { useIdioma } from "./Idioma";
 import { AvisoGanchosVersiones } from "./AjGanchos";
 import { useCarga } from "./useCarga";
 import { ArrowLeft, ChevronRight, Copy, Download, Film, Link2, Palette, Send, Sparkles } from "lucide-react";
-import { estilosParaEditar, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
+import { agruparEstilos, estilosParaEditar, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
 import { VGaleria } from "./VGaleria";
 import { VClipCabecera, VMigas, VVersiones, type DistintasDeVerdad } from "./VClip";
 import { VEstudio } from "./VEstudio";
@@ -172,7 +172,8 @@ export function BVersiones() {
     };
   }, [claveEstilos]);
   const menuListo = menu !== null && menu.clave === claveEstilos;
-  const validados = estilos.carga.cargando || estilos.carga.fallo || !menuListo ? [] : estilosParaEditar(estilos.carga.datos.estilos, menu.ids);
+  // F2-21: en el orden de los grupos, «Hablando a cámara» primero.
+  const validados = estilos.carga.cargando || estilos.carga.fallo || !menuListo ? [] : agruparEstilos(estilosParaEditar(estilos.carga.datos.estilos, menu.ids)).flatMap((g) => g.estilos);
   // Mejoras 19-dic: varios estilos a la vez (una edición por estilo). 24-dic: ninguno marcado de serie, para no lanzar 5 sin querer.
   const [marcados, setMarcados] = useState<string[]>([]);
   // Regla 48: la palabra del cierre («Comenta: PALABRA…»); vacía, el estilo usa la suya.
@@ -760,7 +761,7 @@ export function BVersiones() {
                                   <VMarco poster={e.tiene_poster ? `/api/estilos/${encodeURIComponent(e.id)}/poster?gancho=1` : null} video={e.tiene_poster ? `/api/estilos/${encodeURIComponent(e.id)}/video` : null} vivo={estiloVivo === e.id} play={false} respaldo={e.nombre} />
                                   <span className="edi3-pie">
                                     <b>{e.nombre}</b>
-                                    <small>{t("edi3.estilo_listo")}</small>
+                                    <small>{e.grupo ? t(`est.grupo_${e.grupo}`) : t("edi3.estilo_listo")}</small>
                                   </span>
                                 </label>
                               );

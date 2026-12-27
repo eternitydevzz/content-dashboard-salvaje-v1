@@ -7,7 +7,7 @@
 // T10: /estilos?estilo=<id> (Competencia → «Usarlo en mis vídeos») abre la ficha de ese estilo.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { llamar } from "@/lib/llamar";
-import { lineaValidacion, type EstiloLista } from "@/lib/edicion-ui";
+import { agruparEstilos, lineaValidacion, type EstiloLista } from "@/lib/edicion-ui";
 import { palabraEstado } from "@/lib/estilos-pantalla";
 import { AvisoFallo, Vacio, type Fallo } from "./Estados";
 import { VMarco } from "./VTarjetaVideo";
@@ -105,8 +105,13 @@ export function EEstilos() {
             <Vacio className="vidrio tarjeta" icono={<Palette aria-hidden="true" />} texto={t("s2.vacio")} boton={t("s2.vacio_boton")} onClick={() => document.getElementById("enlace-url")?.focus()} />
           </div>
         ) : (
+          // F2-21: «Hablando a cámara» primero, luego los propios y al final «Escena con frase».
+          agruparEstilos(lista).map((g) => (
+          <div key={g.grupo} className="flex min-w-0 flex-col gap-2" data-grupo-estilos={g.grupo}>
+          <h3 className="titulo-seccion">{t(`est.grupo_${g.grupo}`)} <span className="sub font-normal">· {g.estilos.length}</span></h3>
+          <p className="sub">{t(`est.grupo_${g.grupo}_sub`)}</p>
           <ul className="est3-galeria">
-            {lista.map((e) => {
+            {g.estilos.map((e) => {
               const estado = palabraEstado(e.estado);
               const linea = lineaValidacion(e.estado, e.validado_en, idioma);
               return (
@@ -126,6 +131,8 @@ export function EEstilos() {
               );
             })}
           </ul>
+          </div>
+          ))
         )}
       </section>
 

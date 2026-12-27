@@ -375,6 +375,31 @@ export function asegurarEstiloDeSerie(db: Database.Database, ids: { marca_id: st
  * validados, al abrir Estilos; se mira por nombre sin distinguir mayúsculas y los borrados cuentan (uno borrado no vuelve).
  * Uno que no vale (sin estilo.json, sin nombre o con la carpeta rota) se salta y los demás se cargan.
  */
+export const GRUPOS_ESTILO = ["camara", "escena"] as const;
+export type GrupoEstilo = (typeof GRUPOS_ESTILO)[number];
+
+/**
+ * F2-21: el grupo de cada estilo incluido («camara» = hablando a cámara, «escena» = escena con frase), por su nombre en
+ * minúsculas. Sale de `grupo` en estilos-incluidos/<n>/estilo.json; no se guarda en la base.
+ * shortcut: va por nombre, así que un estilo incluido que el cliente renombre pasa a «Mis estilos»; si molesta, guardar el grupo en la tabla estilo.
+ */
+export function gruposDeIncluidos(): Map<string, GrupoEstilo> {
+  const raiz = path.join(raizProyecto(), "estilos-incluidos");
+  const out = new Map<string, GrupoEstilo>();
+  if (!fs.existsSync(raiz)) return out;
+  for (const entrada of fs.readdirSync(raiz, { withFileTypes: true })) {
+    if (!entrada.isDirectory()) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(raiz, entrada.name, "estilo.json"), "utf8")) as { nombre?: unknown; grupo?: unknown };
+      const grupo = GRUPOS_ESTILO.find((g) => g === meta.grupo);
+      if (typeof meta.nombre === "string" && grupo) out.set(meta.nombre.trim().toLocaleLowerCase("es"), grupo);
+    } catch {
+      /* una ficha rota no da grupo */
+    }
+  }
+  return out;
+}
+
 export function importarEstilosIncluidos(db: Database.Database, ids: { marca_id: string; persona_id: string }): void {
   const raiz = path.join(raizProyecto(), "estilos-incluidos");
   if (!fs.existsSync(raiz)) return;

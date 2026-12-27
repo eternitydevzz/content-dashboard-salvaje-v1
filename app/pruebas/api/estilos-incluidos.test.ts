@@ -104,3 +104,26 @@ describe("estilos incluidos en la entrega", () => {
     expect(fs.readdirSync(path.join(carpetaDatos(), "estilos")).filter((n) => !n.startsWith("."))).toHaveLength(1);
   });
 });
+
+// Fase 5.1 (F2-21): dos grupos de estilos, «Hablando a cámara» y «Escena con frase». Los propios, en «Mis estilos».
+describe("F2-21 · grupos de estilos", () => {
+  it("los 23 estilos del repo tienen grupo: 5 «camara» y 18 «escena»", () => {
+    const dir = path.join(__dirname, "..", "..", "..", "estilos-incluidos");
+    const grupos = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, "estilo.json"))).map((d) => JSON.parse(fs.readFileSync(path.join(dir, d, "estilo.json"), "utf8")).grupo);
+    expect(grupos).toHaveLength(23);
+    expect(grupos.filter((g) => g === "camara")).toHaveLength(5);
+    expect(grupos.filter((g) => g === "escena")).toHaveLength(18);
+  });
+
+  it("la lista devuelve el grupo de cada estilo incluido; uno propio (o con un grupo que no existe) va sin grupo", async () => {
+    paquete("01", { nombre: "A cámara", grupo: "camara" });
+    paquete("02", { nombre: "De escena", grupo: "escena" });
+    paquete("03", { nombre: "Raro", grupo: "otro" });
+    await estilos.GET(peticion("GET", "/api/estilos", { cookie }));
+    const ids = db.prepare("SELECT marca_id, persona_id FROM estilo LIMIT 1").get() as { marca_id: string; persona_id: string };
+    db.prepare("INSERT INTO estilo (id, marca_id, persona_id, nombre, carpeta, motor, estado, creado_en, actualizado_en, carpeta_menu) VALUES ('PROPIO', ?, ?, 'El mío', 'estilos/PROPIO', 'reelkit', 'borrador', '2026-12-27', '2026-12-27', 'Viral')").run(ids.marca_id, ids.persona_id);
+    const { estilos: lista } = await (await estilos.GET(peticion("GET", "/api/estilos", { cookie }))).json();
+    const grupo = (nombre: string) => lista.find((e: { nombre: string }) => e.nombre === nombre).grupo;
+    expect([grupo("A cámara"), grupo("De escena"), grupo("Raro"), grupo("El mío")]).toEqual(["camara", "escena", null, null]);
+  });
+});

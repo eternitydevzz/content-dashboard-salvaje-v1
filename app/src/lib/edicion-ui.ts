@@ -7,9 +7,18 @@ import type { Resultado } from "./llamar";
 import type { ErrorApi } from "./errores-ui";
 import type { TrabajoVisto } from "./seguir-trabajo";
 
+export type GrupoDeLista = "camara" | "mios" | "escena";
+/** F2-21: «Hablando a cámara» primero, luego los propios y al final «Escena con frase». Los grupos vacíos no salen. */
+export function agruparEstilos<T extends { grupo?: "camara" | "escena" | null }>(estilos: T[]): { grupo: GrupoDeLista; estilos: T[] }[] {
+  const de = (g: GrupoDeLista) => estilos.filter((e) => (e.grupo ?? "mios") === g);
+  return (["camara", "mios", "escena"] as const).map((grupo) => ({ grupo, estilos: de(grupo) })).filter((g) => g.estilos.length > 0);
+}
+
 export interface EstiloLista {
   id: string;
   nombre: string;
+  /** F2-21: «camara» o «escena» en los estilos incluidos; null o nada en los propios. */
+  grupo?: "camara" | "escena" | null;
   motor: string;
   estado: string;
   validado_en: string | null;

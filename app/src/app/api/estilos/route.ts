@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, ErrorApiLocal } from "@/lib/api";
-import { crearEstilo, deshacerEstilo, importarEstilosIncluidos, tieneMuestra, fotoGanchoOriginal, SPEC_MAXIMO_BYTES, MUESTRA_MAXIMA_BYTES, CAPTURAS_MAXIMAS, CAPTURA_MAXIMA_BYTES } from "@/lib/estilos";
+import { crearEstilo, deshacerEstilo, gruposDeIncluidos, importarEstilosIncluidos, tieneMuestra, fotoGanchoOriginal, SPEC_MAXIMO_BYTES, MUESTRA_MAXIMA_BYTES, CAPTURAS_MAXIMAS, CAPTURA_MAXIMA_BYTES } from "@/lib/estilos";
 import { colaDeLaApp } from "@/lib/trabajos";
 import { huecosDeEstilo } from "@/lib/capturas";
 import { aparienciaDeEstilo } from "@/lib/apariencia";
@@ -32,7 +32,9 @@ export const GET = conSesion("estilo.listar", async (_req, ctx) => {
   const filas = ctx.db
     .prepare("SELECT e.id, e.nombre, e.motor, e.estado, e.validado_en, e.creado_en, e.carpeta, e.cancion_original, p.id AS pista_id FROM estilo e LEFT JOIN pista_musica p ON p.id = e.pista_id AND p.eliminado_en IS NULL WHERE e.marca_id = ? AND e.eliminado_en IS NULL ORDER BY e.id")
     .all(ctx.marca_id) as { carpeta: string | null; pista_id: string | null }[];
-  return ok({ estilos: filas.map(({ carpeta, ...e }) => ({ ...e, pista_id: e.pista_id ?? pistaDelSpec(rutaEnDatos(carpeta)), musica_quita_voz: musicaQuitaVozEn(rutaEnDatos(carpeta)), bpm_original: bpmDelSpec(rutaEnDatos(carpeta)), energia_original: energiaDelSpec(rutaEnDatos(carpeta)), tiene_poster: tienePoster(rutaEnDatos(carpeta)), tiene_video: tieneVideo(rutaEnDatos(carpeta)), huecos: huecosDeEstilo(rutaEnDatos(carpeta)), apariencia: aparienciaDeEstilo(rutaEnDatos(carpeta)), tiene_muestra: tieneMuestra(carpeta), origen: origenDeEstilo(rutaEnDatos(carpeta)) })) });
+  const grupos = gruposDeIncluidos();
+  // `grupo` (F2-21): «camara» o «escena» en los estilos incluidos; null en los propios («Mis estilos»).
+  return ok({ estilos: filas.map(({ carpeta, ...e }) => ({ ...e, grupo: grupos.get(String((e as { nombre?: unknown }).nombre ?? "").toLocaleLowerCase("es")) ?? null, pista_id: e.pista_id ?? pistaDelSpec(rutaEnDatos(carpeta)), musica_quita_voz: musicaQuitaVozEn(rutaEnDatos(carpeta)), bpm_original: bpmDelSpec(rutaEnDatos(carpeta)), energia_original: energiaDelSpec(rutaEnDatos(carpeta)), tiene_poster: tienePoster(rutaEnDatos(carpeta)), tiene_video: tieneVideo(rutaEnDatos(carpeta)), huecos: huecosDeEstilo(rutaEnDatos(carpeta)), apariencia: aparienciaDeEstilo(rutaEnDatos(carpeta)), tiene_muestra: tieneMuestra(carpeta), origen: origenDeEstilo(rutaEnDatos(carpeta)) })) });
 });
 
 function pistaDelSpec(carpeta: string | null): string | null {
