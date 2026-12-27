@@ -668,18 +668,28 @@ function comprobarReglas(
   for (const p of previas) {
     const d = new Date(p.cuando).getTime();
     const hueco = Math.abs(t - d) / MIN;
+    // F7-3: la otra subida puede ir DESPUÉS de esta (las dos programadas). El texto dice de qué lado está.
+    const despues = d > t;
     if (hueco < MINUTOS_MINIMOS) {
       const hasta = new Date(Math.max(t, d + MINUTOS_MINIMOS * MIN));
+      const ideal = `lo ideal son ${MINUTOS_MINIMOS} a ${MINUTOS_RECOMENDADOS} minutos entre subidas`;
+      const ideal_en = `ideally ${MINUTOS_MINIMOS} to ${MINUTOS_RECOMENDADOS} minutes between uploads`;
       throw new ErrorApiLocal(
         "regla_30_minutos",
-        `La última subida a @${a.cuenta.usuario} fue hace menos de ${MINUTOS_MINIMOS} minutos. Espera hasta las ${fechaLarga(hasta)} (lo ideal son ${MINUTOS_MINIMOS} a ${MINUTOS_RECOMENDADOS} minutos entre subidas).`,
+        despues
+          ? `Hay otra subida a @${a.cuenta.usuario} menos de ${MINUTOS_MINIMOS} minutos después de esta. Ponla a partir de las ${fechaLarga(hasta)} (${ideal}).`
+          : `La última subida a @${a.cuenta.usuario} fue hace menos de ${MINUTOS_MINIMOS} minutos. Espera hasta las ${fechaLarga(hasta)} (${ideal}).`,
         409,
-        { mensaje_en: `The last upload to @${a.cuenta.usuario} was less than ${MINUTOS_MINIMOS} minutes ago. Wait until ${fechaLarga(hasta, "en")} (ideally ${MINUTOS_MINIMOS} to ${MINUTOS_RECOMENDADOS} minutes between uploads).` },
+        {
+          mensaje_en: despues
+            ? `There is another upload to @${a.cuenta.usuario} less than ${MINUTOS_MINIMOS} minutes after this one. Set it from ${fechaLarga(hasta, "en")} on (${ideal_en}).`
+            : `The last upload to @${a.cuenta.usuario} was less than ${MINUTOS_MINIMOS} minutes ago. Wait until ${fechaLarga(hasta, "en")} (${ideal_en}).`,
+        },
       );
     }
     if (hueco < MINUTOS_RECOMENDADOS && !avisos.length) {
-      avisos.push(`Hay otra subida a @${a.cuenta.usuario} hace menos de ${MINUTOS_RECOMENDADOS} minutos: lo recomendable es dejar de ${MINUTOS_MINIMOS} a ${MINUTOS_RECOMENDADOS} minutos entre subidas.`);
-      avisos_en.push(`There is another upload to @${a.cuenta.usuario} less than ${MINUTOS_RECOMENDADOS} minutes away: it is best to leave ${MINUTOS_MINIMOS} to ${MINUTOS_RECOMENDADOS} minutes between uploads.`);
+      avisos.push(`Hay otra subida a @${a.cuenta.usuario} menos de ${MINUTOS_RECOMENDADOS} minutos ${despues ? "después" : "antes"} de esta: lo recomendable es dejar de ${MINUTOS_MINIMOS} a ${MINUTOS_RECOMENDADOS} minutos entre subidas.`);
+      avisos_en.push(`There is another upload to @${a.cuenta.usuario} less than ${MINUTOS_RECOMENDADOS} minutes ${despues ? "after" : "before"} this one: it is best to leave ${MINUTOS_MINIMOS} to ${MINUTOS_RECOMENDADOS} minutes between uploads.`);
     }
   }
   if (a.tipo === "trial" && a.version) {

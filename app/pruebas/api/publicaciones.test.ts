@@ -265,6 +265,49 @@ describe("POST /api/publicaciones (confirmar)", () => {
   });
 });
 
+describe("F7-3 · el aviso de subidas cercanas dice si la otra va antes o después", () => {
+  const en = (min: number) => iso(new Date(Date.now() + min * 60_000));
+  const preparar = (programada_para: string) => prepararPublicacion(db, ids.marca_id, { version_id: crearVersion(), cuenta_social_id: cuenta, tipo: "trial", programada_para });
+  const fallo = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return e as { codigo: string; message: string; extra?: { mensaje_en?: string } };
+    }
+    throw new Error("no falló");
+  };
+
+  it("otra subida 20 min DESPUÉS: el error no dice «fue hace», dice que va después, en los dos idiomas", () => {
+    publicacionPrevia(cuenta, crearVersion(), { creado_en: en(140), estado: "pendiente" });
+    const e = fallo(() => preparar(en(120)));
+    expect(e.codigo).toBe("regla_30_minutos");
+    expect(e.message).not.toMatch(/hace menos|fue hace/);
+    expect(e.message).toMatch(/menos de 30 minutos después/);
+    expect(JSON.stringify(e)).not.toMatch(/minutes ago/);
+  });
+
+  it("otra subida 40 min DESPUÉS: el aviso dice «después de esta», no «hace»", () => {
+    publicacionPrevia(cuenta, crearVersion(), { creado_en: en(160), estado: "pendiente" });
+    const p = preparar(en(120));
+    expect(p.avisos.join(" ")).toMatch(/menos de 45 minutos después de esta/);
+    expect(p.avisos.join(" ")).not.toMatch(/hace menos/);
+    expect(p.avisos_en.join(" ")).toMatch(/less than 45 minutes after this one/);
+  });
+
+  it("otra subida 40 min ANTES: el aviso sigue diciendo «hace menos de»", () => {
+    publicacionPrevia(cuenta, crearVersion(), { creado_en: en(80), estado: "pendiente" });
+    const p = preparar(en(120));
+    expect(p.avisos.join(" ")).toMatch(/menos de 45 minutos antes de esta/);
+  });
+
+  it("publicando ahora con una subida de hace 20 min: el error de siempre", () => {
+    publicacionPrevia(cuenta, crearVersion(), { creado_en: hace(20) });
+    const e = fallo(() => prepararPublicacion(db, ids.marca_id, { version_id: crearVersion(), cuenta_social_id: cuenta, tipo: "trial" }));
+    expect(e.codigo).toBe("regla_30_minutos");
+    expect(e.message).toMatch(/fue hace menos de 30 minutos/);
+  });
+});
+
 describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => {
   const CLAVE = "zk_clave_secreta_de_prueba_1234";
   const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
