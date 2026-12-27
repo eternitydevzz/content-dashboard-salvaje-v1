@@ -307,8 +307,8 @@ describe("GET /api/clips/:id/ediciones", () => {
       expect(status).toBe(200);
       expect(cuerpo.clip_origen_id).toBe(c);
       expect(cuerpo.ediciones).toEqual([
-        { id: ed1.id, numero: 1, padre_id: null, origen: "estilo", pedido: null, estado: "hecha", clip_id: ed1.clip_id, estilo: { id: e, nombre: "Directo" }, trabajo_id: ed1.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null },
-        { id: ed2.id, numero: 2, padre_id: ed1.id, origen: "chat", pedido: null, estado: "fallida", clip_id: null, estilo: null, trabajo_id: ed2.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null },
+        { id: ed1.id, numero: 1, padre_id: null, origen: "estilo", pedido: null, estado: "hecha", clip_id: ed1.clip_id, estilo: { id: e, nombre: "Directo" }, trabajo_id: ed1.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null, compuesta: false },
+        { id: ed2.id, numero: 2, padre_id: ed1.id, origen: "chat", pedido: null, estado: "fallida", clip_id: null, estilo: null, trabajo_id: ed2.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null, compuesta: false },
       ]);
       expect(cuerpo.chat).toEqual([
         { id: m1, rol: "persona", texto: "Quita el silencio", resultado: null, edicion_base_id: ed1.id, edicion_nueva_id: null, no_se_puede: [], creado_en: expect.any(String) },

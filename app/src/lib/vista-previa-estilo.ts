@@ -54,9 +54,9 @@ function componer(estilo_id: string, args: string[]): Promise<void> {
   });
 }
 const CLAVE = /^[0-9A-Z]{26}$/; // nuevoId: ordena por fecha, así «la más nueva» es la mayor
-const SEGMENTO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/; // ni «..», ni «/», ni nada raro: lo que escribe el kit
+export const SEGMENTO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/; // ni «..», ni «/», ni nada raro: lo que escribe el kit
 /** Lo que se sirve del repo (motores/comun/vendor/hyperframes-player) en lugar de la carpeta. */
-const VENDOR = new Set(["hyperframes-player.global.js", "hyperframe.runtime.iife.js"]);
+export const VENDOR = new Set(["hyperframes-player.global.js", "hyperframe.runtime.iife.js"]);
 
 type Obj = Record<string, unknown>;
 const objeto = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);

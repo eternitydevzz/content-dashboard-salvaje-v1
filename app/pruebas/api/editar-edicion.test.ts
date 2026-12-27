@@ -11,6 +11,12 @@ import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as editar from "@/app/api/clips/[id]/editar/route";
 import { colaDeLaApp } from "@/lib/trabajos";
+import * as renderizar from "@/app/api/ediciones/[id]/renderizar/route";
+import * as descartar from "@/app/api/ediciones/[id]/descartar/route";
+import * as vista from "@/app/api/ediciones/[id]/vista/[...ruta]/route";
+import * as edicionesClip from "@/app/api/clips/[id]/ediciones/route";
+import { fijarEjecutorIA } from "@/lib/ia";
+import { recuperarTrasCierre } from "@/lib/cola";
 import { gancho } from "@/lib/pipeline";
 import { crearEdicion } from "@/lib/ediciones";
 import { nuevoId } from "@/lib/ulid";
@@ -27,6 +33,8 @@ if __name__ == "__main__":
     if a[0] == "init":
         os.makedirs(os.path.join(a[1], "assets"), exist_ok=True)
         open(os.path.join(a[1], "index.html"), "w").write("<html></html>")
+    elif a[0] == "build":
+        open("index.html", "w").write("<html><head></head><body>montado</body></html>")
     elif a[0] == "render":
         import json
         if json.load(open("spec.json")).get("romper"):
@@ -310,5 +318,111 @@ describe("mejoras 19-dic: varias ediciones de un clip, una por estilo", () => {
     await colaDeLaApp(db).esperarVacia();
     expect((db.prepare("SELECT COUNT(*) n FROM edicion").get() as { n: number }).n).toBe(1);
     for (const estilos of [[], [3], "x"]) expect((await pedirEditar(clip, { estilos })).status).toBe(400);
+  });
+});
+
+// Fase 5.4 · Vista rápida: montar el reel sin renderizar, verlo, y renderizar (o descartar) después.
+describe("vista rápida antes de renderizar", () => {
+  let llamadasClaude = 0;
+  beforeEach(() => {
+    llamadasClaude = 0;
+    fijarEjecutorIA(async (_p, args) => {
+      if (args.includes("--version")) return { codigo: 0, salida: "2.1.337 (Claude Code)" };
+      if (args[0] === "auth") return { codigo: 0, salida: JSON.stringify({ loggedIn: true }) };
+      llamadasClaude += 1;
+      return { codigo: 0, salida: JSON.stringify({ frase: "Hola a todos" }) };
+    });
+  });
+  afterEach(() => fijarEjecutorIA(null));
+
+  /** Estilo con rótulo: su frase la escribe Claude al editar (1 llamada). */
+  function estiloConRotulo(): string {
+    const id = estilo("Con rótulo");
+    fs.writeFileSync(path.join(datos, "estilos", id, "spec.json"), JSON.stringify({ scenes: [], rotulo: { texto: "gancho" } }));
+    return id;
+  }
+  const pedir = (ruta: { POST: (r: Request, c: { params: Promise<{ id: string }> }) => Promise<Response> }, nombre: string, id: string) => ruta.POST(peticion("POST", `/api/ediciones/${id}/${nombre}`, { cookie }), params({ id }));
+  const archivo = (id: string, ...ruta: string[]) => vista.GET(peticion("GET", `/api/ediciones/${id}/vista/${ruta.join("/")}`, { cookie }), { params: Promise.resolve({ id, ruta }) });
+  const enLista = async (clip: string, id: string) => (await (await edicionesClip.GET(peticion("GET", `/api/clips/${clip}/ediciones`, { cookie }), params({ id: clip }))).json()).ediciones.find((e: { id: string }) => e.id === id);
+  const trabajos = () => (db.prepare("SELECT COUNT(*) AS n FROM trabajo WHERE tipo = 'reelkit'").get() as { n: number }).n;
+
+  async function montada(): Promise<{ clip: string; trabajo_id: string; edicion_id: string }> {
+    const clip = clipConBruto();
+    const r = await pedirEditar(clip, { estilo_id: estiloConRotulo(), vista_rapida: true });
+    expect(r.status, await r.clone().text()).toBe(202);
+    const { trabajo_id, edicion_id } = await r.json();
+    await colaDeLaApp(db).esperarVacia();
+    return { clip, trabajo_id, edicion_id };
+  }
+
+  it("con la casilla no se lanza ningún render: queda montada, sin clip, y se ve en la lista como «compuesta»", async () => {
+    const { clip, trabajo_id, edicion_id } = await montada();
+    expect(resultadoDe(trabajo_id).datos).toMatchObject({ compuesto: true });
+    expect(resultadoDe(trabajo_id).datos.clip_id).toBeUndefined();
+    expect(fs.existsSync(path.join(datos, "trabajos", trabajo_id, "salida", "reel.mp4"))).toBe(false); // nada renderizado
+    const e = edicion(edicion_id)!;
+    expect(e).toMatchObject({ estado: "hecha", clip_id: null });
+    expect(e.compuesta_en).toBeTruthy();
+    expect(await enLista(clip, edicion_id)).toMatchObject({ estado: "hecha", clip_id: null, compuesta: true });
+    // el reproductor recibe lo montado y el player del repo; nada de fuera de su carpeta
+    const index = await archivo(edicion_id, "index.html");
+    expect(index.status).toBe(200);
+    expect(await index.text()).toContain("montado");
+    expect((await archivo(edicion_id, "hyperframes-player.global.js")).status).toBe(200);
+    expect((await archivo(edicion_id, "..", "entrada.json")).status).toBe(404);
+    // no bloquea el clip: se puede lanzar otra edición
+    const otra = await pedirEditar(clip, { estilo_id: estilo("Otro") });
+    expect(otra.status).toBe(202);
+    await colaDeLaApp(db).esperarVacia();
+  });
+
+  it("si se cierra la app, la vista rápida sigue ahí al volver", async () => {
+    const { clip, edicion_id } = await montada();
+    recuperarTrasCierre(db); // lo que hace la app al arrancar
+    expect(await enLista(clip, edicion_id)).toMatchObject({ compuesta: true });
+    expect((await archivo(edicion_id, "index.html")).status).toBe(200);
+  });
+
+  it("«Renderizar» sigue desde lo montado: 0 llamadas nuevas a Claude, y con doble clic sale 1 solo trabajo", async () => {
+    const { clip, trabajo_id, edicion_id } = await montada();
+    expect(llamadasClaude).toBe(1); // la frase del rótulo, al montar
+    const antes = trabajos();
+    const [a, b] = await Promise.all([pedir(renderizar, "renderizar", edicion_id), pedir(renderizar, "renderizar", edicion_id)]);
+    expect([a.status, b.status]).toEqual([202, 202]);
+    const [ta, tb] = [(await a.json()).trabajo_id, (await b.json()).trabajo_id];
+    expect(ta).toBe(tb);
+    expect(ta).not.toBe(trabajo_id);
+    expect(trabajos()).toBe(antes + 1);
+    const entrada = JSON.parse((db.prepare("SELECT entrada_json FROM trabajo WHERE id = ?").get(ta) as { entrada_json: string }).entrada_json);
+    expect(entrada.opciones.solo_componer).toBeUndefined();
+    await colaDeLaApp(db).esperarVacia();
+    expect(llamadasClaude).toBe(1); // ni una más
+    const clipNuevo = resultadoDe(ta).datos.clip_id;
+    expect(clipNuevo).toBeTruthy();
+    expect(edicion(edicion_id)).toMatchObject({ estado: "hecha", clip_id: clipNuevo, compuesta_en: null });
+    expect(await enLista(clip, edicion_id)).toMatchObject({ compuesta: false, clip_id: clipNuevo });
+    expect(fs.existsSync(path.join(datos, "trabajos", trabajo_id))).toBe(false); // lo montado se borró
+    // ya renderizada: ni se renderiza otra vez ni se puede descartar
+    expect((await pedir(renderizar, "renderizar", edicion_id)).status).toBe(409);
+    expect((await pedir(descartar, "descartar", edicion_id)).status).toBe(409);
+  });
+
+  it("«Descartar» borra solo lo montado: la edición sale de la lista y el clip sigue", async () => {
+    const { clip, trabajo_id, edicion_id } = await montada();
+    const r = await pedir(descartar, "descartar", edicion_id);
+    expect(r.status).toBe(200);
+    expect(await enLista(clip, edicion_id)).toBeUndefined();
+    expect(fs.existsSync(path.join(datos, "trabajos", trabajo_id))).toBe(false);
+    expect(db.prepare("SELECT eliminado_en FROM clip WHERE id = ?").get(clip)).toEqual({ eliminado_en: null });
+    expect((await pedir(renderizar, "renderizar", edicion_id)).status).toBe(404);
+    expect((await archivo(edicion_id, "index.html")).status).toBe(404);
+  });
+
+  it("una edición normal (sin vista rápida) no se puede renderizar ni descartar por aquí; sin sesión, 401", async () => {
+    const clip = clipConBruto();
+    const { edicion_id } = await (await pedirEditar(clip, { estilo_id: estilo() })).json();
+    await colaDeLaApp(db).esperarVacia();
+    expect((await pedir(descartar, "descartar", edicion_id)).status).toBe(409);
+    expect((await renderizar.POST(peticion("POST", `/api/ediciones/${edicion_id}/renderizar`, {}), params({ id: edicion_id }))).status).toBe(401);
   });
 });

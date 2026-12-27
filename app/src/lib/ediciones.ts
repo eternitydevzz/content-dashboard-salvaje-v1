@@ -27,6 +27,8 @@ export interface Edicion {
   clip_id: string | null;
   estado: EstadoEdicion;
   calidad_json: string | null;
+  /** Fase 5.4 (vista rápida): cuándo quedó montada sin renderizar. Con fecha y sin clip_id, espera «Renderizar». */
+  compuesta_en?: string | null;
   creado_en: string;
   actualizado_en: string;
   eliminado_en: string | null;
@@ -116,10 +118,10 @@ export function estadoReal(estado: EstadoEdicion, estadoTrabajo: string | null |
 }
 
 /** Cambia el estado de la edición y, si se dan, el clip editado que salió y la salida del control de calidad (JSON). */
-export function marcarEdicion(db: Database.Database, id: string, c: { estado: EstadoEdicion; clip_id?: string; calidad?: unknown }): void {
+export function marcarEdicion(db: Database.Database, id: string, c: { estado: EstadoEdicion; clip_id?: string; calidad?: unknown; compuesta_en?: string }): void {
   db.prepare(
-    `UPDATE edicion SET estado = ?, clip_id = COALESCE(?, clip_id), calidad_json = COALESCE(?, calidad_json), actualizado_en = ? WHERE id = ?`,
-  ).run(c.estado, c.clip_id ?? null, c.calidad === undefined ? null : JSON.stringify(c.calidad), ahoraIso(), id);
+    `UPDATE edicion SET estado = ?, clip_id = COALESCE(?, clip_id), calidad_json = COALESCE(?, calidad_json), compuesta_en = COALESCE(?, compuesta_en), actualizado_en = ? WHERE id = ?`,
+  ).run(c.estado, c.clip_id ?? null, c.calidad === undefined ? null : JSON.stringify(c.calidad), c.compuesta_en ?? null, ahoraIso(), id);
 }
 
 /** La edición (no borrada) de la que salió el clip editado `clip_id`, o null si el clip no salió de ninguna. */
@@ -189,6 +191,8 @@ export interface EdicionPublica {
   cambios: unknown[] | null;
   /** F2-23: en una edición fallida, el resultado de su trabajo (`{ error, codigo… }`) para decir por qué; si no, null. */
   fallo: unknown;
+  /** Fase 5.4: montada sin renderizar, esperando «Renderizar» o «Descartar» (se ve en /api/ediciones/:id/vista/index.html). */
+  compuesta: boolean;
 }
 
 export interface MensajePublico {
@@ -233,12 +237,12 @@ function listaJson(texto: string | null): unknown[] {
 
 /** Las ediciones (no borradas, por número) y el chat (en orden) de un clip original, para GET /api/clips/:id/ediciones. */
 export function historialDeClip(db: Database.Database, marca_id: string, clip_origen_id: string): { ediciones: EdicionPublica[]; chat: MensajePublico[] } {
-  type Fila = Omit<EdicionPublica, "estilo" | "cambios" | "fallo"> & { estado_trabajo: string | null; estilo_id: string | null; estilo_nombre: string | null; cambios_json: string | null; resultado_json: string | null };
+  type Fila = Omit<EdicionPublica, "estilo" | "cambios" | "fallo" | "compuesta"> & { compuesta_en: string | null } & { estado_trabajo: string | null; estilo_id: string | null; estilo_nombre: string | null; cambios_json: string | null; resultado_json: string | null };
   const ediciones = (
     db
       .prepare(
         `SELECT e.id, e.numero, e.padre_id, e.origen, e.pedido, e.estado, t.estado AS estado_trabajo, e.clip_id, e.estilo_id, s.nombre AS estilo_nombre,
-                e.trabajo_id, e.creado_en, e.cambios_json, t.resultado_json
+                e.trabajo_id, e.creado_en, e.cambios_json, t.resultado_json, e.compuesta_en
            FROM edicion e
            LEFT JOIN trabajo t ON t.id = e.trabajo_id AND t.eliminado_en IS NULL
            LEFT JOIN estilo s ON s.id = e.estilo_id
@@ -246,7 +250,7 @@ export function historialDeClip(db: Database.Database, marca_id: string, clip_or
           ORDER BY e.numero`,
       )
       .all(clip_origen_id, marca_id) as Fila[]
-  ).map(({ estado_trabajo, estilo_id, estilo_nombre, cambios_json, resultado_json, ...e }) => ({
+  ).map(({ estado_trabajo, estilo_id, estilo_nombre, cambios_json, resultado_json, compuesta_en, ...e }) => ({
     id: e.id,
     numero: e.numero,
     padre_id: e.padre_id,
@@ -259,6 +263,7 @@ export function historialDeClip(db: Database.Database, marca_id: string, clip_or
     creado_en: e.creado_en,
     cambios: listaJsonONull(cambios_json),
     fallo: estadoReal(e.estado, estado_trabajo) === "fallida" ? jsonONull(resultado_json) : null,
+    compuesta: !!compuesta_en && !e.clip_id && estadoReal(e.estado, estado_trabajo) === "hecha",
   }));
   type FilaMensaje = Omit<MensajePublico, "no_se_puede"> & { no_se_puede_json: string | null };
   const chat = (

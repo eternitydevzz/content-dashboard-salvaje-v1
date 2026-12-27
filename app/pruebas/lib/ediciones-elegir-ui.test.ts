@@ -79,6 +79,37 @@ describe("VEdiciones · F2-23: una edición fallida dice por qué y deja reinten
   });
 });
 
+describe("VEdiciones · fase 5.4: una edición montada (vista rápida) se ve, se renderiza o se descarta", () => {
+  const montada: EdicionVista = { ...ed("E4", 4, "hecha", null, "Motion"), compuesta: true };
+
+  it("pinta el reproductor con lo montado, los saltos al 10, 50 y 90 % y los dos botones; no ofrece «Elegir esta»", async () => {
+    await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(VEdiciones, { ediciones: [montada], bloqueado: false, alElegir: vi.fn() }))));
+    expect(caja.querySelector("hyperframes-player")!.getAttribute("src")).toBe("/api/ediciones/E4/vista/index.html");
+    for (const p of [10, 50, 90]) expect(boton(ES("v2.vista_ir", { p }))).not.toBeNull();
+    expect(boton(ES("v2.vista_renderizar"))).not.toBeNull();
+    expect(boton(ES("v2.vista_descartar"))).not.toBeNull();
+    expect(boton(ES("v2.elegir_esta"))).toBeNull();
+    expect(caja.textContent).toContain(ES("v2.vista_renderizar_ayuda"));
+  });
+
+  it("«Renderizar» y «Descartar» llaman a su ruta una vez y avisan para volver a leer la lista", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => {
+      urls.push(String(url));
+      return json({ trabajo_id: "T1" }, 202);
+    }));
+    const alCambiar = vi.fn();
+    await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(VEdiciones, { ediciones: [montada], bloqueado: false, alElegir: vi.fn(), alCambiar }))));
+    await act(async () => boton(ES("v2.vista_renderizar"))!.click());
+    for (let i = 0; i < 50 && !alCambiar.mock.calls.length; i++) await act(async () => new Promise((r) => setTimeout(r, 10)));
+    expect(urls).toEqual(["/api/ediciones/E4/renderizar"]);
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+    await act(async () => boton(ES("v2.vista_descartar"))!.click());
+    for (let i = 0; i < 50 && alCambiar.mock.calls.length < 2; i++) await act(async () => new Promise((r) => setTimeout(r, 10)));
+    expect(urls[1]).toBe("/api/ediciones/E4/descartar");
+  });
+});
+
 describe("VEdiciones", () => {
   it("cada edición con su estilo; «Elegir esta» solo en las hechas y devuelve su clip; «Guardar como estilo» manda el nombre por defecto", async () => {
     const alElegir = vi.fn();

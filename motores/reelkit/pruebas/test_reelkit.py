@@ -25,6 +25,9 @@ a = sys.argv[1:]
 if a[0] == "init":
     os.makedirs(os.path.join(a[1], "assets"), exist_ok=True)
     open(os.path.join(a[1], "index.html"), "w").write("<html></html>")
+elif a[0] == "build":
+    open("index.html", "w").write("<html><head></head><body>montado</body></html>")
+    open("montado.txt", "w").write("build")
 elif a[0] == "render":
     spec = json.load(open("spec.json"))
     assert os.path.exists("assets/talk_tight.mp4") and os.path.exists("transcript.json") and os.path.exists("segments.json")
@@ -63,6 +66,23 @@ def archivos(tmp_path, clip_sintetico):
     captura = tmp_path / "producto.jpg"
     captura.write_bytes(b"\xff\xd8\xff")
     return {"video": clip_sintetico, "transcripcion": tr, "spec": spec, "captura_producto": captura}
+
+
+def test_solo_componer_monta_el_reel_y_para_antes_del_render(crear_trabajo, archivos, kit):
+    """Fase 5.4 (vista rápida): con opciones.solo_componer el motor monta el proyecto (`build`) y no renderiza."""
+    hace_falta("ffmpeg")
+    entrada = crear_trabajo("reelkit", archivos, {"solo_componer": True})
+    proc, res = ejecutar_motor("reelkit", entrada, {"MCLIPS_REELKIT": str(kit)})
+    assert proc.returncode == 0, (proc.stderr, res)
+    assert res["estado"] == "ok" and res["datos"]["compuesto"] is True
+    assert not [a for a in res["archivos"] if a["tipo"] == "video"]  # ningún reel
+    proyecto = entrada.parent / "salida" / "proyecto"
+    assert (proyecto / "montado.txt").read_text() == "build"
+    assert not (proyecto / "renders").exists() and not (entrada.parent / "salida" / "reel.mp4").exists()
+    # lo montado se queda entero para verlo (no se borran los intermedios) y lleva el runtime local para el reproductor
+    assert (proyecto / "assets" / "talk_tight.mp4").is_file()
+    assert '<script src="hyperframe.runtime.iife.js"></script>' in (proyecto / "index.html").read_text()
+    assert "calidad" not in res["datos"]  # la calidad se mide sobre el reel renderizado
 
 
 def test_reelkit_con_su_entrada_de_ejemplo(crear_trabajo, archivos, kit):

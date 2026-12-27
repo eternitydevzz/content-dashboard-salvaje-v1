@@ -190,6 +190,12 @@ const alTerminar: Record<string, Gancho> = {
     // Versiones v2 (diseño 2026-12-13 §6): la edición con nombre de este trabajo (si la hay) se cierra aquí: hecha con su clip,
     // o fallida si lo que devolvió el motor no vale (los fallos del propio motor los cierra alFallar).
     const edicion = edicionDeTrabajo(db, ctx.marca_id, ctx.trabajo_id);
+    // Fase 5.4 (vista rápida): el motor solo montó el reel (opciones.solo_componer): no hay vídeo ni clip todavía. La
+    // edición queda «hecha» y sin clip, con `compuesta_en`: espera «Renderizar» o «Descartar» sin ocupar la cola.
+    if (r.datos.compuesto === true) {
+      if (edicion) marcarEdicion(db, edicion.id, { estado: "hecha", compuesta_en: ahora });
+      return;
+    }
     try {
       const video = r.archivos.find((a) => a.tipo === "video");
       if (!video) throw new ErrorMotorApp("resultado_invalido", "El motor de edición no devolvió el vídeo.");

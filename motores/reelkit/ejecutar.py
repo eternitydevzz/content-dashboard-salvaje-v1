@@ -807,6 +807,7 @@ def cara_del_reel(spec: dict, montado: Path) -> dict:
     return {**spec, "cara": [round(v * 1920) for v in cara]} if cara else spec
 
 
+RUNTIME_LOCAL = '<script src="hyperframe.runtime.iife.js"></script>'  # el mismo que vista_previa.py
 BRILLO_CLARO = 170  # de 255: por encima, un texto blanco sin sombra se pierde
 ZONA_ROTULO, ZONA_SUBTITULOS = (300, 64), (1012, 86)  # (y, tamaño) de serie, como el kit
 
@@ -999,6 +1000,19 @@ def trabajo(ctx: motor.Contexto) -> None:
     preparar_efectos(spec, proyecto)
     preparar_letras(spec, proyecto)
     ctx.medir("preparar", inicio)
+
+    if ctx.opciones.get("solo_componer") is True:
+        # Fase 5.4 (vista rápida): se monta el reel (`build`, tarda poco) y se para antes del render. Lo montado se queda
+        # entero en salida/proyecto para verlo en <hyperframes-player>; el runtime va como <script> local (regla 2: sin
+        # él, el reproductor lo pediría a un CDN). El render se pide después con un trabajo normal.
+        inicio = time.monotonic()
+        ctx.progreso(0.5, "montando la vista rápida")
+        correr_kit(kit, ["build"], proyecto, "reelkit_fallido", "No se pudo montar la vista rápida del reel.")
+        index = proyecto / "index.html"
+        index.write_text(index.read_text(encoding="utf-8").replace("<head>", f"<head>\n    {RUNTIME_LOCAL}", 1), encoding="utf-8")
+        ctx.medir("montar", inicio)
+        ctx.datos.update({"compuesto": True, "segmentos_voz": segmentos, "velocidad": velocidad})
+        return
 
     inicio = time.monotonic()
     ctx.progreso(0.3, "renderizando el reel")

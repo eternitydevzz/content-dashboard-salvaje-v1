@@ -317,6 +317,8 @@ export interface EdicionVista {
   creado_en: string;
   /** F2-23: el resultado del trabajo de una edición fallida (para `errorDeResultado`); null en las demás. */
   fallo: unknown;
+  /** Fase 5.4: montada sin renderizar, esperando «Renderizar» o «Descartar». */
+  compuesta?: boolean;
 }
 
 /**
@@ -352,6 +354,7 @@ export function leerEdiciones(datos: unknown): EdicionVista[] | null {
       estilo: leerEstilo(o.estilo),
       creado_en: texto(o.creado_en) ?? "",
       fallo: o.fallo ?? null,
+      compuesta: o.compuesta === true,
     });
   }
   return salida.sort((a, b) => b.numero - a.numero);

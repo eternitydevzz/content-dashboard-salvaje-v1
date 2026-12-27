@@ -27,7 +27,8 @@ const MAX_ESTILOS = 10;
 
 export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { id }) => {
   exigirEditar(ctx);
-  const { estilo_id, spec: specPedido, paginas, palabra, estilos } = await leerJson(req);
+  const { estilo_id, spec: specPedido, paginas, palabra, estilos, vista_rapida: pideVista } = await leerJson(req);
+  const vista_rapida = pideVista === true; // fase 5.4: montar para ver antes de renderizar
   // Mejoras 19-dic: { estilos: [id…] } lanza una edición con cada estilo (en cola, una tras otra) y devuelve { ediciones }.
   if (estilos !== undefined) {
     if (!Array.isArray(estilos) || !estilos.length || estilos.length > MAX_ESTILOS || !estilos.every((e) => typeof e === "string" && e.trim()) || new Set(estilos).size !== estilos.length) {
@@ -41,7 +42,7 @@ export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { 
     let aviso: string | null = null;
     for (const e of estilos as string[]) {
       try {
-        const r = editarConEstilo({ db: ctx.db, marca_id: ctx.marca_id, persona_id: ctx.persona_id, clip, estilo_id: e.trim(), paginas, palabra, enLote: true });
+        const r = editarConEstilo({ db: ctx.db, marca_id: ctx.marca_id, persona_id: ctx.persona_id, clip, estilo_id: e.trim(), paginas, palabra, enLote: true, vista_rapida });
         if ("trabajo_id" in r) ediciones.push({ estilo_id: e.trim(), trabajo_id: r.trabajo_id, edicion_id: r.edicion_id });
       } catch (err) {
         if (!ediciones.length) throw err; // la primera falla: nada encolado, el error tal cual
@@ -58,7 +59,7 @@ export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { 
   // H45: se mira antes (para no leer ni escribir nada en balde) y otra vez dentro de la transacción que encola.
   const yaVa = enCursoDelClip(ctx.db, ctx.marca_id, clip.id);
   if (yaVa) return respuestaEnCurso(yaVa);
-  const resultado = editarConEstilo({ db: ctx.db, marca_id: ctx.marca_id, persona_id: ctx.persona_id, clip, estilo_id: estilo_id.trim(), spec: specPedido, paginas, palabra });
+  const resultado = editarConEstilo({ db: ctx.db, marca_id: ctx.marca_id, persona_id: ctx.persona_id, clip, estilo_id: estilo_id.trim(), spec: specPedido, paginas, palabra, vista_rapida });
   if ("en_curso" in resultado) return respuestaEnCurso(resultado.en_curso);
   return ok({ trabajo_id: resultado.trabajo_id, edicion_id: resultado.edicion_id }, 202);
 });

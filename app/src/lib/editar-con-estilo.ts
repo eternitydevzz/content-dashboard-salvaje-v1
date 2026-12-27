@@ -91,6 +91,8 @@ export interface PedidoEditar {
   palabra?: unknown;
   /** Mejoras 19-dic: una edición más de un lote (una por estilo) que ya pasó el H45 al empezar; no mira la que va delante. */
   enLote?: boolean;
+  /** Fase 5.4: solo montar el reel para verlo (no renderiza). Se renderiza después con POST /api/ediciones/:id/renderizar. */
+  vista_rapida?: boolean;
 }
 
 /**
@@ -183,7 +185,7 @@ export function editarConEstilo(o: PedidoEditar): { en_curso: string } | { traba
         marca_id: o.marca_id,
         persona_id: o.persona_id,
         tipo: "reelkit",
-        entrada: { entradas: { video, transcripcion: path.join(carpeta, "transcripcion.json"), spec: path.join(carpeta, "spec.json"), ...capturas, ...(logo ? { logo } : {}), ...(musica ? { musica } : {}) }, opciones: esVideoCompleto(clip, bruto?.duracion_s) ? { video_completo: true } : {}, dominio: { clip_id: clip.id, estilo_id: o.estilo_id } },
+        entrada: { entradas: { video, transcripcion: path.join(carpeta, "transcripcion.json"), spec: path.join(carpeta, "spec.json"), ...capturas, ...(logo ? { logo } : {}), ...(musica ? { musica } : {}) }, opciones: { ...(esVideoCompleto(clip, bruto?.duracion_s) ? { video_completo: true } : {}), ...(o.vista_rapida ? { solo_componer: true } : {}) }, dominio: { clip_id: clip.id, estilo_id: o.estilo_id } },
       });
       crearEdicion(o.db, {
         id: edicion_id,

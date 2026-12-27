@@ -219,6 +219,7 @@ export function BVersiones() {
   const [paginasClip, setPaginasClip] = useState<PaginaVista[]>([]);
   const [eleccion, setEleccion] = useState<EleccionHuecos>({});
   const [confirmando, setConfirmando] = useState(false);
+  const [vistaRapida, setVistaRapida] = useState(false);
   const huecos = [...new Set(estilosElegidos.flatMap((e) => e.huecos ?? []))];
   // H39 (reglas 48 y 50): algún estilo deja la palabra del cierre por elegir; sin ella la API rechazaría la edición.
   const exigePalabra = estilosElegidos.some((e) => e.apariencia?.cierre?.palabra === null);
@@ -363,7 +364,8 @@ export function BVersiones() {
     setEnviandoEd(true);
     setAvisoLote(null);
     clipAlEditar.current = clipId;
-    const conPalabra = palabra.trim() ? { palabra: palabra.trim() } : {};
+    // Fase 5.4: con la casilla, cada edición se monta para verla y espera «Renderizar» abajo.
+    const conPalabra = { ...(palabra.trim() ? { palabra: palabra.trim() } : {}), ...(vistaRapida ? { vista_rapida: true } : {}) };
     if (elegidos.length > 1) {
       // Mejoras 19-dic: una edición por estilo marcado, en cola; al terminar se eligen abajo («Elige una edición»).
       const { estilo_id: _uno, ...paginas } = cuerpoEditar(elegidos[0], eleccion, huecos, paginasClip);
@@ -427,7 +429,10 @@ export function BVersiones() {
     if (edicionesCerradas.current.has(f.id)) return;
     edicionesCerradas.current.add(f.id);
     const nuevo = f.estado === "hecho" ? clipDeEdicion(f.resultado) : null;
-    if (!nuevo) return;
+    if (!nuevo) {
+      if (f.estado === "hecho") setVuelta((v) => v + 1); // fase 5.4: quedó montada (vista rápida): aparece abajo para verla
+      return;
+    }
     // El clip editado es un clip nuevo: se vuelve a leer la lista. Queda elegido para crear sus versiones solo si la
     // persona sigue en el clip donde empezó la edición (M6); si se fue a otro, no se le cambia la pantalla.
     setFin(null);
@@ -794,6 +799,13 @@ export function BVersiones() {
                                 />
                               </div>
                             </details>
+                            <label className="mt-4 flex items-start gap-2">
+                              <input type="checkbox" className="mt-1" checked={vistaRapida} disabled={ocupadoEd} onChange={(e) => setVistaRapida(e.target.checked)} aria-describedby="edi-vista-ayuda" />
+                              <span>
+                                <span className="font-semibold">{t("v2.vista_rapida")}</span>
+                                <span id="edi-vista-ayuda" className="sub block">{t("v2.vista_rapida_ayuda")}</span>
+                              </span>
+                            </label>
                             <div className="fila mt-4">
                               <span className="sp" />
                               <button ref={botonEditar} className="btn btn-primario btn-grande" disabled={ocupadoEd || confirmando || !clipExiste || !elegidos.length || faltaPalabra}>
@@ -833,7 +845,7 @@ export function BVersiones() {
               </div>
             )}
 
-            {historial && <VEdiciones ediciones={historial} bloqueado={bloqueado || ocupadoEd} alElegir={elegirEdicion} alReintentar={reintentarEdicion} />}
+            {historial && <VEdiciones ediciones={historial} bloqueado={bloqueado || ocupadoEd} alElegir={elegirEdicion} alReintentar={reintentarEdicion} alCambiar={() => setVuelta((v) => v + 1)} />}
 
             {versiones.length > 0 ? (
               <VVersiones clipId={clipId} versiones={versiones} etiquetaFormato={etiquetaFormato} distintas={distintas} />

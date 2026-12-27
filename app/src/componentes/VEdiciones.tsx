@@ -1,7 +1,7 @@
 "use client";
 // Mejoras 19-dic (decisiones 3 y 4 del dueño): las ediciones de un clip, cada una con su estilo, para elegir la favorita
 // («Elegir esta» crea sus 5 versiones) o guardarla como estilo nuevo (POST /api/ediciones/:id/guardar-estilo).
-import { useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Palette, RotateCcw, Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
@@ -96,8 +96,68 @@ function Fallida({ e, bloqueado, alReintentar }: { e: EdicionVista; bloqueado: b
   );
 }
 
+/** El <hyperframes-player> del repo (motores/comun/vendor), una sola vez por página. */
+function cargarPlayer(edicionId: string) {
+  if (customElements.get("hyperframes-player") || document.querySelector("script[data-hf-player]")) return;
+  const s = document.createElement("script");
+  s.src = `/api/ediciones/${encodeURIComponent(edicionId)}/vista/hyperframes-player.global.js`;
+  s.dataset.hfPlayer = "";
+  document.head.appendChild(s);
+}
+
+/**
+ * Fase 5.4 · Vista rápida: la edición montada sin renderizar, en el reproductor, con saltos al 10 %, 50 % y 90 %.
+ * «Renderizar» sigue desde lo montado (sin Claude); «Descartar» la quita. `alCambiar` vuelve a leer la lista.
+ */
+function Montada({ e, bloqueado, alCambiar }: { e: EdicionVista; bloqueado: boolean; alCambiar?: () => void }) {
+  const { t } = useIdioma();
+  const [ocupado, setOcupado] = useState<"renderizar" | "descartar" | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const id = encodeURIComponent(e.id);
+  useEffect(() => cargarPlayer(e.id), [e.id]);
+
+  function ir(fraccion: number) {
+    const p = caja.current?.querySelector("hyperframes-player") as (HTMLElement & { duration?: number; seek?: (s: number) => void; pause?: () => void }) | null;
+    if (!p || typeof p.seek !== "function" || !p.duration) return;
+    p.pause?.();
+    p.seek(p.duration * fraccion);
+  }
+
+  async function pedir(que: "renderizar" | "descartar") {
+    setFallo(null);
+    setOcupado(que);
+    const r = await llamar(`/api/ediciones/${id}/${que}`, { metodo: "POST" });
+    setOcupado(null);
+    if (r.error) return setFallo(r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
+    alCambiar?.();
+  }
+
+  return (
+    <>
+      <div ref={caja} data-vista-rapida={e.id}>
+        {createElement("hyperframes-player", { src: `/api/ediciones/${id}/vista/index.html`, controls: true, className: "block aspect-[9/16] w-full overflow-hidden rounded-xl bg-black" })}
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("v2.vista_titulo")}>
+        {[10, 50, 90].map((p) => (
+          <button key={p} type="button" className="btn btn-borde btn-peq" onClick={() => ir(p / 100)}>{t("v2.vista_ir", { p })}</button>
+        ))}
+      </div>
+      <p className="sub">{t("v2.vista_difiere")}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primario btn-peq" disabled={bloqueado || ocupado !== null} onClick={() => void pedir("renderizar")}>
+          {ocupado === "renderizar" ? t("v2.vista_renderizando") : t("v2.vista_renderizar")}
+        </button>
+        <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void pedir("descartar")}>{t("v2.vista_descartar")}</button>
+      </div>
+      <p className="sub">{t("v2.vista_renderizar_ayuda")}</p>
+      {fallo && <p role="alert" className="aviso-caja w-full [overflow-wrap:anywhere]">{fallo}</p>}
+    </>
+  );
+}
+
 /** Las ediciones hechas (o en marcha) del clip. `alElegir` recibe el clip editado de la elegida. */
-export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar }: { ediciones: EdicionVista[]; bloqueado: boolean; alElegir: (clip_id: string) => void; alReintentar?: (estilo_id: string) => Promise<string | null> }) {
+export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar, alCambiar }: { ediciones: EdicionVista[]; bloqueado: boolean; alElegir: (clip_id: string) => void; alReintentar?: (estilo_id: string) => Promise<string | null>; alCambiar?: () => void }) {
   const { t } = useIdioma();
   if (!ediciones.length) return null;
   return (
@@ -112,7 +172,7 @@ export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar }: { e
             <li key={e.id} className="flex flex-col gap-2 rounded-2xl border border-[var(--borde)] bg-[var(--solido)] p-2.5">
               {hecha ? (
                 <video src={`/api/clips/${id}/video`} poster={`/api/clips/${id}/poster`} controls playsInline preload="metadata" className="aspect-[9/16] w-full rounded-xl bg-black object-cover" aria-label={t("v2.historial_n", { n: e.numero })} />
-              ) : (
+              ) : e.compuesta ? null : (
                 <div className="esqueleto aspect-[9/16] w-full !rounded-xl" aria-hidden="true" />
               )}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -132,6 +192,8 @@ export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar }: { e
                   </button>
                   <GuardarEstilo e={e} />
                 </div>
+              ) : e.compuesta ? (
+                <Montada e={e} bloqueado={bloqueado} alCambiar={alCambiar} />
               ) : e.estado === "fallida" ? (
                 <Fallida e={e} bloqueado={bloqueado} alReintentar={alReintentar} />
               ) : (
