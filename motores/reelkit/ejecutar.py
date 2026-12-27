@@ -964,7 +964,7 @@ def trabajo(ctx: motor.Contexto) -> None:
                       "hyperframes": version.group(1) if version else ""})
     # Q1: control de calidad. Avisa, no bloquea (calidad.calcular no lanza).
     ctx.progreso(0.95, "revisando la calidad")
-    informe = calidad.calcular(destino, proyecto)
+    informe = calidad.calcular(destino, proyecto, ctx.opciones.get("video_completo") is True)
     ruta_calidad = ctx.salida / "calidad.json"
     ruta_calidad.write_text(json.dumps(informe, ensure_ascii=False, indent=1), encoding="utf-8")
     ctx.anadir_archivo(ruta_calidad, "json")

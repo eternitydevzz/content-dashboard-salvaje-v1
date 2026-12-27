@@ -243,3 +243,10 @@ def test_render_real_corto_da_calidad_json(crear_trabajo, tmp_path):
     assert por_id["resaltadas"]["valor"] >= 1               # Q2
     assert por_id["cierre"]["estado"] == "verde", por_id["cierre"]
     assert all(m["estado"] != "sin_medir" for m in calidad["medidas"]), calidad
+
+
+def test_f7_31_un_video_completo_de_61_a_90_s_no_sale_en_rojo_solo_por_durar():
+    assert q.estado_duracion(75) == q.ROJO  # un clip normal de 75 s, sí
+    assert q.estado_duracion(75, completo=True) != q.ROJO
+    assert q.estado_duracion(95, completo=True) == q.ROJO  # pasado el tope del vídeo completo, también
+    assert q.estado_duracion(30, completo=True) == q.VERDE

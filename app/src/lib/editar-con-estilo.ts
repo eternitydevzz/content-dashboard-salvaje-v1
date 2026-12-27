@@ -108,6 +108,11 @@ function ponerPistaDelEstilo(db: Database.Database, marca_id: string, estilo_id:
   return { ...spec, music: { pista: id, src: ARCHIVO_MUSICA, bed: v, intro: v, media_start: 0 } };
 }
 
+/** F7-31: ¿el clip es el «Vídeo completo» (todo el bruto, de 0 al final)? El control de calidad le deja durar hasta 90 s. */
+export function esVideoCompleto(clip: { inicio_s: number; fin_s: number }, duracionBruto: number | null | undefined): boolean {
+  return clip.inicio_s === 0 && !!duracionBruto && clip.fin_s >= duracionBruto - 0.5;
+}
+
 export function editarConEstilo(o: PedidoEditar): { en_curso: string } | { trabajo_id: string; edicion_id: string } {
   const clip = o.clip;
   const capturasDelClip = capturasDePaginas(clip.id, o.paginas);
@@ -178,7 +183,7 @@ export function editarConEstilo(o: PedidoEditar): { en_curso: string } | { traba
         marca_id: o.marca_id,
         persona_id: o.persona_id,
         tipo: "reelkit",
-        entrada: { entradas: { video, transcripcion: path.join(carpeta, "transcripcion.json"), spec: path.join(carpeta, "spec.json"), ...capturas, ...(logo ? { logo } : {}), ...(musica ? { musica } : {}) }, opciones: {}, dominio: { clip_id: clip.id, estilo_id: o.estilo_id } },
+        entrada: { entradas: { video, transcripcion: path.join(carpeta, "transcripcion.json"), spec: path.join(carpeta, "spec.json"), ...capturas, ...(logo ? { logo } : {}), ...(musica ? { musica } : {}) }, opciones: esVideoCompleto(clip, bruto?.duracion_s) ? { video_completo: true } : {}, dominio: { clip_id: clip.id, estilo_id: o.estilo_id } },
       });
       crearEdicion(o.db, {
         id: edicion_id,

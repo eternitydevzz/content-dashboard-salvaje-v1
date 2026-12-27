@@ -597,6 +597,19 @@ def test_el_kit_respeta_el_codex_que_va_primero_en_el_path(tmp_path):
     assert ver("/usr/bin:/bin")[-1] == f"{tmp_path}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 
+def test_f7_28_sin_texto_leido_no_dice_orden_comprobado(tmp_path):
+    """Sin lector de texto (Mac sin herramientas de Xcode) el kit decía «Orden comprobado» sin comprobar nada."""
+    import subprocess
+    import sys
+
+    for entrada in ("", "/x/1.png\t\n/x/2.png\t\n"):
+        r = subprocess.run([sys.executable, str(FICHA_PY), "orden", str(tmp_path / "no-hace-falta.txt"), "0"],
+                           input=entrada, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        assert "No se pudo comprobar el orden" in r.stdout
+        assert "Orden comprobado" not in r.stdout
+
+
 def test_codex_entrega_menos_laminas_dice_cuantas_hay():
     """F3-7: antes salía «El motor de carruseles falló», sin decir que hay 2 de 4."""
     from types import SimpleNamespace

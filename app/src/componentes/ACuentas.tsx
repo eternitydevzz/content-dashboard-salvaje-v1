@@ -730,7 +730,7 @@ function CuentasCentral({
                   {central.ubicacion_modo === "global" ? (
                     <p className="sub" data-ubicacion-global>{t("v2.f3a.ubi_global")}</p>
                   ) : editable(c) ? (
-                    selectorUbicacion(c, (v) => void cambiar(c, { ubicacion_id: ubicacionElegida(v) }, t("a.cue_ubi_titulo")))
+                    selectorUbicacion(c, (v) => void cambiar(c, { ubicacion_id: ubicacionElegida(v) }, t("a.cue_ubi_cambiada", { usuario: c.usuario })))
                   ) : (
                     <p className="sub">{textoDe(c.ubicacion_id) ?? t("a.cue_ubi_usar_marca")}</p>
                   )}

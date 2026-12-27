@@ -50,7 +50,10 @@ export function textoProximaLectura(iso: string | null | undefined, ahora: Date,
 }
 
 /** FR-034: «Resubir» y cómo pasarla al feed (siempre a mano: la app nunca lo hace sola). */
-export function PublicadasVista({ pubs, nombre }: { pubs: Pub[]; nombre: (id: string) => string }) {
+const SIGLA_RED: Record<string, string> = { instagram: "ig", tiktok: "tt", youtube: "yt", facebook: "fb" };
+
+/** F7-46: `red` dice la red de cada publicación (antes todas salían como «IG» y con el consejo de Instagram). */
+export function PublicadasVista({ pubs, nombre, red }: { pubs: Pub[]; nombre: (id: string) => string; red?: (id: string) => string | null }) {
   const { t } = useIdioma();
   const lista = publicadasParaResubir(pubs);
   if (!lista.length) return null;
@@ -58,19 +61,22 @@ export function PublicadasVista({ pubs, nombre }: { pubs: Pub[]; nombre: (id: st
     <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-publicadas">
       <h2 id="titulo-publicadas" className="text-base font-bold">{t("n2.publicadas_titulo")}</h2>
       <ul className="mt-2 flex flex-col">
-        {lista.map((p) => (
+        {lista.map((p) => {
+          const sigla = SIGLA_RED[red?.(p.id) ?? "instagram"] ?? "ig";
+          return (
           <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-[var(--borde)] py-3 last:border-b-0">
-            <span className="red ig flex-none" aria-hidden="true">IG</span>
+            <span className={`red ${sigla} flex-none`} aria-hidden="true">{sigla.toUpperCase()}</span>
             <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{nombre(p.id)}</span>
             {p.enlace && <Link className="btn btn-borde btn-peq" href={p.enlace} aria-label={t("n2.resubir_aria", { nombre: nombre(p.id) })}><Repeat className="i14" />{t("n2.resubir")}</Link>}
-            <p className="sub basis-full [overflow-wrap:anywhere]">{t("n2.feed")}</p>
+            {sigla === "ig" && <p className="sub basis-full [overflow-wrap:anywhere]">{t("n2.feed")}</p>}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );
 }
-interface Cuenta { id: string; usuario: string }
+interface Cuenta { id: string; usuario: string; red?: string }
 
 /** Tarjeta KPI de la maqueta (`.kpi .rotulo .ico`). `valor` null mientras carga (esqueleto) y «—» si la lectura falló. */
 /**
@@ -359,6 +365,10 @@ export function CMetricas() {
   const fechas = useMemo(() => (listaPubs ? fechasDe(listaPubs) : undefined), [listaPubs]);
   const publicadas = useMemo(() => (listaPubs ?? []).filter((p) => p.estado === "publicada"), [listaPubs]);
 
+  const redPub = (id: string): string | null => {
+    const cuenta = pubs.carga.cargando ? undefined : pubs.carga.datos?.publicaciones.find((p) => p.id === id)?.cuenta_social_id;
+    return (cuentas.carga.cargando ? undefined : cuentas.carga.datos?.cuentas.find((c) => c.id === cuenta)?.red) ?? null;
+  };
   const nombrePub = (id: string): string => {
     const p = pubPorId.get(id);
     if (!p) return id;
@@ -506,7 +516,7 @@ export function CMetricas() {
       {/* Decisión 3.6 (diseño 2026-12-16-ganchos-que-aprenden §6): «Tus ganchos», el mismo bloque que Ajustes. Solo lee. */}
       <TarjetaTusGanchos />
 
-      {!pubs.carga.cargando && pubs.carga.datos && <PublicadasVista pubs={pubs.carga.datos.publicaciones} nombre={nombrePub} />}
+      {!pubs.carga.cargando && pubs.carga.datos && <PublicadasVista pubs={pubs.carga.datos.publicaciones} nombre={nombrePub} red={redPub} />}
 
       <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-lecturas">
         <h2 id="titulo-lecturas" className="flex items-center gap-2 text-base font-bold"><ChartColumn />{t("c.met_tabla_titulo")}</h2>

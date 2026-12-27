@@ -32,7 +32,7 @@ export function ayuda(): string {
     ...HERRAMIENTAS.map((h) => `  ${h.uso.padEnd(ancho)}  ${h.descripcion.split('. ')[0].replace(/\.$/, '')}`),
     '',
     'Opciones: --json (salida para máquinas) · --url <http://127.0.0.1:4317> (o MCLIPS_URL / MCLIPS_PUERTO)',
-    'La clave va en la variable MCLIPS_CLAVE (créala en la app: Sistema → Claves de mclips y del MCP).',
+    'La clave va en la variable MCLIPS_CLAVE (créala en la app: Claude CLI y MCP → Claves de mclips y del MCP).',
     'Publicar va siempre en dos pasos: «mclips publicar --vista-previa --version <id> --cuenta <id>» y luego «mclips publicar --confirmar <token>».',
     'Limpiar lo publicado, igual: «mclips limpiar --vista-previa» y luego «mclips limpiar --confirmar <token>».',
     'Los restos (ediciones huérfanas, trabajos fallidos), igual: «mclips restos --vista-previa» y luego «mclips restos --confirmar <token>».',

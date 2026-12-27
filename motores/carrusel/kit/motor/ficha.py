@@ -401,6 +401,11 @@ def orden(path, p0, lineas):
     """Avisa si Codex devolvió los slides desordenados (pasó en ig_Dgda6SUgkIh, 03-12-2026).
     lineas: '<ruta>\\t<texto leído>' por imagen, en el orden colocado (slides p0+1..N)."""
     import unicodedata
+    # PARCHE Maestria Clips (F7-28): sin texto leído (Mac sin las herramientas de Xcode: leer_texto.swift no corre) no hay
+    # nada que comparar. Antes decía «Orden comprobado» sin haber comprobado nada.
+    if not any(l.split("\t", 1)[-1].strip() for l in lineas if "\t" in l):
+        print("AVISO: No se pudo comprobar el orden de las láminas: no se pudo leer el texto de las imágenes. Míralas una a una antes de publicar.")
+        return 0
     _, sl = leer_ficha(path)
     pal = lambda t: {w for w in re.findall(r"\w{4,}", unicodedata.normalize("NFKD", t.lower()).encode("ascii", "ignore").decode())}
     ficha = {k: pal(" ".join(sl[k].get(c, "") for c in ("arriba", "titular", "debajo", "pastillas"))) for k in sl if k > p0}

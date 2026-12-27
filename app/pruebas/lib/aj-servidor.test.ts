@@ -31,6 +31,8 @@ describe("pasoServidor", () => {
     const activo = { ...BASE, modo: "central" as const, origen: "ajustes" as const, activo: true, token_guardado: true };
     expect(pasoServidor(activo, { al_dia: false })).toBe("actualizar");
     expect(pasoServidor(activo, { al_dia: true })).toBe("listo");
+    // F7-46: sin haber leído la vista previa no se dice «está al día»
+    expect(pasoServidor(activo, null)).toBe("sin_comprobar");
   });
 
   it("en uso sin token guardado: listo (para actualizar hará falta pegar otro)", () => {

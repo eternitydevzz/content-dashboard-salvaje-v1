@@ -203,7 +203,7 @@ describe('MCP por stdio sin clave', () => {
     const sin = new ClienteStdio({ MCLIPS_URL: 'http://127.0.0.1:4400' });
     const codigo = await sin.codigoSalida;
     expect(codigo).toBe(1);
-    expect(sin.errores).toMatch(/Sistema → Claves de mclips y del MCP/);
+    expect(sin.errores).toMatch(/Claude CLI y MCP → Claves de mclips y del MCP/);
     expect(sin.salidaCruda).toBe('');
   }, 15_000);
 });

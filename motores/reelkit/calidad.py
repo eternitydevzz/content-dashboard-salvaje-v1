@@ -32,8 +32,9 @@ def _por_tramos(bien: bool, mal: bool) -> str:
     return ROJO if mal else VERDE if bien else AMBAR
 
 
-def estado_duracion(s: float) -> str:
-    return _por_tramos(15 <= s <= 45, s > 60 or s < 10)
+def estado_duracion(s: float, completo: bool = False) -> str:
+    # F7-31: un «vídeo completo» admite hasta 90 s (el tope del recorte); no sale en rojo solo por durar 61–90 s.
+    return _por_tramos(15 <= s <= 45, s > (90 if completo else 60) or s < 10)
 
 
 def estado_silencios(n: int, total_s: float, dur_s: float) -> str:
@@ -423,7 +424,7 @@ def momento_del_gancho(index_html: str) -> float | None:
     return round(float(entra.group(1)) + float(entra.group(2)), 2) if entra else None
 
 
-def calcular(reel: Path, proyecto: Path) -> dict:
+def calcular(reel: Path, proyecto: Path, completo: bool = False) -> dict:
     """Todas las medidas de la tabla Q1. No lanza nunca."""
     medidas: list[dict] = []
 
@@ -469,7 +470,7 @@ def calcular(reel: Path, proyecto: Path) -> dict:
             return None
         return m(c["t"]) if isinstance(c, dict) and c.get("t") is not None else None
 
-    medir("duracion", lambda: (round(dur(), 2), estado_duracion(dur())))
+    medir("duracion", lambda: (round(dur(), 2), estado_duracion(dur(), completo)))
 
     def f_silencios():
         s = silencios()

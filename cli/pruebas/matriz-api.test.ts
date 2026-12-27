@@ -150,7 +150,7 @@ describe('textos que no prometen lo que la app no hace', () => {
 
   it('sin clave remite a Sistema (donde la app crea las claves), no a Ajustes', async () => {
     const r = await correr(['marca', 'ver'], undefined, { MCLIPS_URL: ENTORNO.MCLIPS_URL });
-    expect(r.errores).toMatch(/Sistema → Claves de mclips y del MCP/);
+    expect(r.errores).toMatch(/Claude CLI y MCP → Claves de mclips y del MCP/);
     expect(r.errores).not.toMatch(/Ajustes/);
   });
 });

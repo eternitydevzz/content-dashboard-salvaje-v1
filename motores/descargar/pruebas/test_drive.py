@@ -39,6 +39,9 @@ def drive_local(clip_sintetico):
             ident = q.get("id", "")
             if partes.path != "/download" or ident == "NOEXISTE":
                 return self.responder(404, "text/html", b"<html>Not Found</html>")
+            if ident in ("CUPO", "CUPO403"):  # F7-32: Drive agotó el cupo de descargas de ese archivo
+                pagina = b"<html><title>Google Drive - Quota exceeded</title>Sorry, you can't view or download this file at this time. Too many users have viewed or downloaded this file recently.</html>"
+                return self.responder(200 if ident == "CUPO" else 403, "text/html; charset=utf-8", pagina)
             if ident == "PRIVADO":
                 return self.responder(200, "text/html; charset=utf-8", (GRABADO / "drive_no_publico.html").read_bytes())
             if ident == "GRANDE" and "uuid" not in q:
@@ -171,6 +174,16 @@ def test_f7_24_sin_tamano_anunciado_se_acepta_lo_que_llega(crear_trabajo, tmp_pa
     entrada, proc, res, _ = lanzar(crear_trabajo, tmp_path, "https://drive.google.com/file/d/SINLARGO/view", base)
     assert proc.returncode == 0, res
     assert (entrada.parent / "salida" / "video.mp4").read_bytes() == clip_sintetico.read_bytes()
+
+
+@pytest.mark.parametrize("ident", ["CUPO", "CUPO403"])
+def test_f7_32_drive_sin_cupo_no_dice_que_no_es_publico(crear_trabajo, tmp_path, drive_local, ident):
+    base, _ = drive_local
+    entrada, proc, res, _ = lanzar(crear_trabajo, tmp_path, f"https://drive.google.com/file/d/{ident}/view", base)
+    assert proc.returncode == 1 and res["error"]["codigo"] == "drive_cupo", res
+    assert "Cualquier persona con el enlace" not in res["error"]["mensaje"]
+    assert "en unas horas" in res["error"]["mensaje"]
+    assert not list((entrada.parent / "salida").glob("video.*"))
 
 
 @pytest.mark.parametrize("ident", ["PRIVADO", "NOEXISTE"])

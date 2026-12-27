@@ -43,7 +43,7 @@ interface Previa {
   al_dia: boolean;
 }
 
-export type PasoServidor = "entorno" | "token" | "preparar" | "primera_cuenta" | "actualizar" | "actualizar_sin_token" | "listo" | "listo_sin_token";
+export type PasoServidor = "entorno" | "token" | "preparar" | "primera_cuenta" | "actualizar" | "actualizar_sin_token" | "listo" | "listo_sin_token" | "sin_comprobar";
 
 /** Qué enseña la sección según el estado guardado y (si se leyó) la vista previa. */
 export function pasoServidor(e: EstadoServidor, previa: { al_dia: boolean } | null): PasoServidor {
@@ -51,7 +51,9 @@ export function pasoServidor(e: EstadoServidor, previa: { al_dia: boolean } | nu
   if (e.primera_cuenta_pendiente) return "primera_cuenta";
   if (e.activo) {
     if (!e.token_guardado) return e.esquema?.viejo ? "actualizar_sin_token" : "listo_sin_token";
-    return previa && !previa.al_dia ? "actualizar" : "listo";
+    // F7-46: «está al día» solo se dice con la vista previa leída; antes salía mientras se comprobaba (o si fallaba).
+    if (!previa) return "sin_comprobar";
+    return previa.al_dia ? "listo" : "actualizar";
   }
   return e.token_guardado ? "preparar" : "token";
 }
@@ -411,6 +413,7 @@ export function AjServidor() {
           )}
 
           {paso === "listo" && <p role="status" className="aviso-caja info">{t("v2.f1b.al_dia")}</p>}
+          {paso === "sin_comprobar" && <p role="status" className="sub">{t(ocupado === "previa" ? "v2.f1b.cargando_previa" : "v2.f1b.sin_comprobar")}</p>}
 
           {estado.token_guardado && estado.origen !== "entorno" && (
             <div className="fila">

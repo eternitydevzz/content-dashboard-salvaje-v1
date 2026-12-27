@@ -80,6 +80,19 @@ BASE_DRIVE = "https://drive.usercontent.google.com"
 ID_DRIVE = re.compile(r"^[A-Za-z0-9_-]{2,200}$")
 NO_PUBLICO = ("Ese archivo de Google Drive no es público. En Drive, pulsa Compartir → Acceso general → «Cualquier persona "
               "con el enlace» y vuelve a pegar el enlace.")
+# F7-32: Drive corta las descargas de un archivo muy pedido («Too many users have viewed or downloaded this file recently»,
+# «Quota exceeded»). El archivo puede ser público: decir «no es público» mandaba a cambiar un permiso que ya estaba bien.
+CUPO = re.compile(r"quota exceeded|too many users|download quota|cuota de descarga|demasiados usuarios", re.IGNORECASE)
+SIN_CUPO = ("Google Drive ha cortado por hoy las descargas de ese archivo (demasiada gente lo ha bajado). El enlace está bien: "
+            "vuelve a intentarlo en unas horas, o sube el vídeo desde tu ordenador.")
+
+
+def error_de_pagina(pagina: str, detalle: str) -> motor.ErrorMotor:
+    if CUPO.search(pagina):
+        return motor.ErrorMotor("drive_cupo", SIN_CUPO, detalle)
+    return motor.ErrorMotor("drive_no_publico", NO_PUBLICO, detalle)
+
+
 CAMPO_OCULTO = re.compile(r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"', re.IGNORECASE)
 ACCION_FORM = re.compile(r'<form[^>]*id="download-form"[^>]*action="([^"]+)"', re.IGNORECASE)
 TROZO = 1024 * 1024
@@ -124,7 +137,11 @@ def _pedir(url: str):
         return urllib.request.urlopen(peticion, timeout=30)  # noqa: S310 (solo http(s): base fija o local)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
-            raise motor.ErrorMotor("drive_no_publico", NO_PUBLICO, f"Drive respondió {e.code} a {url}")
+            try:
+                cuerpo = e.read(512 * 1024).decode("utf-8", errors="replace")
+            except Exception:  # noqa: BLE001 - sin cuerpo, el mensaje de siempre
+                cuerpo = ""
+            raise error_de_pagina(cuerpo, f"Drive respondió {e.code} a {url}")
         raise motor.ErrorMotor("descarga_fallida", "No se pudo descargar el vídeo de Google Drive. Vuelve a intentarlo.",
                                f"Drive respondió {e.code} a {url}")
     except (urllib.error.URLError, OSError) as e:
@@ -167,7 +184,7 @@ def descargar_de_drive(ctx: motor.Contexto, url: str, ident: str) -> None:
         pagina = respuesta.read(512 * 1024).decode("utf-8", errors="replace")
         siguiente = _formulario_de_aviso(pagina, base)
         if siguiente is None:
-            raise motor.ErrorMotor("drive_no_publico", NO_PUBLICO, f"Drive devolvió una página ({tipo}) para el id {ident}")
+            raise error_de_pagina(pagina, f"Drive devolvió una página ({tipo}) para el id {ident}")
         direccion = siguiente
     else:
         raise motor.ErrorMotor("drive_no_publico", NO_PUBLICO, f"Drive repitió el aviso para el id {ident}")

@@ -98,7 +98,7 @@ export interface Api {
 
 export function crearApi(o: { base: string; clave: string | undefined; quien: QuienCli; fetch?: Fetch; tiempoMaxLecturaMs?: number }): Api {
   const clave = o.clave?.trim();
-  if (!clave) throw new ErrorMclips('sin_clave', 'Falta la clave de mclips. Créala en la app (Sistema → Claves de mclips y del MCP) y pásala en la variable MCLIPS_CLAVE.');
+  if (!clave) throw new ErrorMclips('sin_clave', 'Falta la clave de mclips. Créala en la app (Claude CLI y MCP → Claves de mclips y del MCP) y pásala en la variable MCLIPS_CLAVE.');
   let base: URL;
   try {
     base = new URL(o.base);

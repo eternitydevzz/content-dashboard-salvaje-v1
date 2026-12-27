@@ -149,7 +149,7 @@ claude mcp add --scope user maestria-clips -e MCLIPS_CLAVE=PEGA_AQUI_TU_CLAVE --
 ### Cambiar o quitar la conexión
 
 - Para cambiar la clave: `claude mcp remove maestria-clips --scope user` y vuelve a hacer el paso 2 con la clave nueva.
-- Para cortar el acceso de Claude Code al momento: en la app, **Sistema → Claves de mclips y del MCP**, pulsa **Revocar** en esa clave.
+- Para cortar el acceso de Claude Code al momento: en la app, **Claude CLI y MCP → Claves de mclips y del MCP**, pulsa **Revocar** en esa clave.
 - Si cambiaste el puerto de la app con `MCLIPS_PUERTO`, añade también `-e MCLIPS_PUERTO=<puerto>` al comando del paso 2.
 
 ## 5. El comando mclips (opcional)

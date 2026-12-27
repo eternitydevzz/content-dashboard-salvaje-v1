@@ -37,6 +37,14 @@ describe("PublicadasVista", () => {
     expect(html.split("hazlo a mano en Instagram (la app nunca lo hace sola)").length - 1).toBe(2);
   });
 
+  it("F7-46: cada publicada lleva la marca de SU red, y el consejo del feed solo sale en las de Instagram", () => {
+    const red = (id: string) => (id === "P1" ? "tiktok" : "instagram");
+    const html = renderToStaticMarkup(createElement(ProveedorIdioma, null, createElement(PublicadasVista, { pubs, nombre: (id: string) => `pub ${id}`, red })));
+    expect(html).toContain('class="red tt flex-none"');
+    expect(html).toContain(">TT<");
+    expect(html.split("hazlo a mano en Instagram").length - 1).toBe(1); // solo la de Instagram
+  });
+
   it("sin publicadas no pinta nada", () => {
     const html = renderToStaticMarkup(createElement(ProveedorIdioma, null, createElement(PublicadasVista, { pubs: [pubs[1]], nombre: (id: string) => id })));
     expect(html).toBe("");
