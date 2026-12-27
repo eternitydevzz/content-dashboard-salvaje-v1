@@ -1,5 +1,5 @@
 // F7-1: qué error da el transporte según DÓNDE se corta la conexión. De eso depende que publicar deje el envío «en duda».
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { crearTransporte, ErrorIntegracion, type Fetch } from "./http";
 
 const transporte = (fetch?: Fetch) =>
@@ -38,8 +38,17 @@ describe("transporte: dónde se corta la conexión", () => {
 });
 
 // F7-5: un vídeo grande se sube leyéndolo del disco por trozos, con su tamaño declarado, no cargado entero en memoria.
+// El fetch de Node, guardado antes de que nadie lo cambie. La suite de cli/ (que también pasa estas pruebas) lo
+// sustituye en cada prueba por uno que bloquea la red (cli/pruebas/sin-red.ts).
+const fetchDeNode = globalThis.fetch;
+
 describe("transporte: subir un archivo grande", () => {
   const MB = 1024 * 1024;
+  // Estas pruebas hablan con un servidor que levanta la propia prueba en 127.0.0.1 (nunca internet), por el camino de
+  // verdad: para eso el fetch global tiene que ser el de Node.
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchDeNode);
+  });
 
   it("300 MB salen del disco por trozos: tamaño declarado, sin «chunked», y la memoria no sube más de 50 MB", async () => {
     const { spawn } = await import("node:child_process");
