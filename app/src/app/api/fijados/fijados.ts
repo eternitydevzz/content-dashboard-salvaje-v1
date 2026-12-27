@@ -7,7 +7,9 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import { ErrorApiLocal, type Contexto } from "@/lib/api";
 import { carpetaDatos } from "@/lib/base";
-import { ejecutarMotor, ErrorMotorApp, carpetaTrabajo } from "@/lib/motores";
+import { ErrorMotorApp, carpetaTrabajo } from "@/lib/motores";
+import { colaDeLaApp } from "@/lib/trabajos";
+import { esperarTrabajo } from "@/lib/carruseles";
 import { formatoLogo, leerMarca } from "@/lib/marca";
 import { rutaEnDatos } from "@/lib/brutos";
 import { nuevoId } from "@/lib/ulid";
@@ -123,7 +125,7 @@ export async function generarFijados(ctx: Contexto, form: FormData): Promise<{ t
   const canal = (typeof canalCrudo === "string" ? canalCrudo.replace(/\s+/g, " ").trim() : "") || leerMarca(db, marca_id).nombre;
   if (canal.length > MAX_CANAL) throw invalido(`El canal tiene como máximo ${MAX_CANAL} caracteres.`, `The channel has at most ${MAX_CANAL} characters.`, "canal");
 
-  const trabajo_id = nuevoId();
+  const marca_frame = nuevoId();
   const entradas: Record<string, string> = {};
   // Las cifras («visualizaciones · hace N días») salen en el idioma de los textos de la marca, no en el de la interfaz.
   const idioma = (db.prepare("SELECT idioma_textos FROM marca WHERE id = ?").get(marca_id) as { idioma_textos?: string } | undefined)?.idioma_textos === "en" ? "en" : "es";
@@ -152,7 +154,7 @@ export async function generarFijados(ctx: Contexto, form: FormData): Promise<{ t
     const bytes = new Uint8Array(await archivo.arrayBuffer());
     const formato = formatoLogo(bytes);
     if (!formato) throw invalido("La foto tiene que ser JPG, PNG o WebP.", "The photo must be JPG, PNG or WebP.", "archivo");
-    temporal = path.join(carpetaDatos(), "fijados", "frames", `${trabajo_id}.${formato.ext}`);
+    temporal = path.join(carpetaDatos(), "fijados", "frames", `${marca_frame}.${formato.ext}`);
     fs.mkdirSync(path.dirname(temporal), { recursive: true });
     fs.writeFileSync(temporal, bytes);
     entradas.frame = temporal;
@@ -169,7 +171,16 @@ export async function generarFijados(ctx: Contexto, form: FormData): Promise<{ t
   }
 
   try {
-    const r = await ejecutarMotor({ motor: MOTOR_FIJADOS, trabajo_id, marca_id, entradas, opciones });
+    // F7-19: por la cola (trabajo pesado): espera su turno detrás de un render y, sin disco libre, 507 sin_espacio sin
+    // lanzar nada. Antes el motor se lanzaba aparte, a la vez que cualquier otro trabajo.
+    const cola = colaDeLaApp(db);
+    const t = cola.encolar({ marca_id, persona_id, tipo: MOTOR_FIJADOS, entrada: { entradas, opciones } });
+    await esperarTrabajo(db, t.id);
+    const fin = db.prepare("SELECT estado, resultado_json FROM trabajo WHERE id = ?").get(t.id) as { estado: string; resultado_json: string | null };
+    const res = (fin.resultado_json ? JSON.parse(fin.resultado_json) : {}) as { datos?: Record<string, unknown>; error?: unknown; codigo?: unknown };
+    if (fin.estado !== "hecho") throw new ErrorMotorApp(typeof res.codigo === "string" ? res.codigo : "fallo_motor", typeof res.error === "string" ? res.error : "No se pudieron hacer las imágenes de los fijados.");
+    const trabajo_id = t.id;
+    const r = { datos: res.datos ?? {}, carpeta: carpetaTrabajo(t.id) };
     const lista = Array.isArray(r.datos.fijados) ? (r.datos.fijados as { n: number; frase: string; ruta: string }[]) : [];
     if (lista.length !== frases.length) {
       throw new ErrorApiLocal("resultado_invalido", "El motor de fijados no devolvió una imagen por frase.", 502, { mensaje_en: "The pin engine did not return one image per phrase." });
@@ -244,13 +255,28 @@ export async function vistaPreviaFijados(ctx: Contexto, cuerpo: Record<string, u
   const { ids, cuenta } = prepararPedido(ctx.db, ctx.marca_id, cuerpo);
   const pedido: PedidoFijados = { ids, cuenta_social_id: cuenta.id };
   const { token, caduca_en } = emitirToken(ACCION_PUBLICAR, ctx.marca_id, pedido);
-  const n = ids.length;
+  // F7-18: los ya publicados o ya en Zernio no se vuelven a enviar (publicarFijados los salta): no se cuentan.
+  const yaFuera = ids.filter((id) => ["publicada", "en_zernio"].includes((ctx.db.prepare("SELECT estado FROM fijado WHERE id = ?").get(id) as { estado: string }).estado)).length;
+  const n = ids.length - yaFuera;
+  const avisos = yaFuera ? [`${yaFuera} ya está${yaFuera === 1 ? "" : "n"} publicado${yaFuera === 1 ? "" : "s"} o en Zernio y no se vuelve${yaFuera === 1 ? "" : "n"} a enviar.`] : [];
+  const avisos_en = yaFuera ? [`${yaFuera} ${yaFuera === 1 ? "is" : "are"} already published or in Zernio and will not be sent again.`] : [];
+  if (n === 0) {
+    return {
+      que_pasara: `No se publicará nada: esos fijados ya están publicados o en Zernio.`,
+      que_pasara_en: `Nothing will be published: those pins are already published or in Zernio.`,
+      coste_creditos: null,
+      avisos,
+      avisos_en,
+      token_confirmacion: token,
+      caduca_en,
+    };
+  }
   return {
-    que_pasara: `Se publicará${n === 1 ? "" : "n"} ${n} imagen${n === 1 ? "" : "es"} suelta${n === 1 ? "" : "s"} en el feed de @${cuenta.usuario} por Zernio${n === 1 ? "" : ", con 30–45 min entre subidas"}. Fijarlas en el perfil es a mano.`,
+    que_pasara: `Se publicará${n === 1 ? "" : "n"} ${n} ${n === 1 ? "imagen" : "imágenes"} suelta${n === 1 ? "" : "s"} en el feed de @${cuenta.usuario} por Zernio${n === 1 ? "" : ", con 30–45 min entre subidas"}. Fijarlas en el perfil es a mano.`,
     que_pasara_en: `${n} single image${n === 1 ? "" : "s"} will be published to @${cuenta.usuario}'s feed through Zernio${n === 1 ? "" : ", 30–45 min apart"}. Pinning them to the profile is done by hand.`,
     coste_creditos: null,
-    avisos: [] as string[],
-    avisos_en: [] as string[],
+    avisos,
+    avisos_en,
     token_confirmacion: token,
     caduca_en,
   };

@@ -44,6 +44,7 @@ const MOTORES: { tipo: string; pesado: boolean }[] = [
   { tipo: "descargar", pesado: false }, // solo espera a la red: no bloquea a los pesados
   { tipo: "limpiar", pesado: false },
   { tipo: "huella", pesado: false },
+  { tipo: "fijado_youtube", pesado: true }, // F7-19: las imágenes de Fijados esperan su turno y miran el disco como los demás
   { tipo: "parecido", pesado: false }, // R8: compara la prueba de un estilo con el reel copiado (lib/parecido.ts)
 ];
 

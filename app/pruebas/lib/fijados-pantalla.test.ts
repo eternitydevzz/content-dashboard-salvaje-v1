@@ -15,7 +15,7 @@ vi.mock("@/componentes/Idioma", async (original) => {
 });
 
 import { FijBloc, lineasDelBloc, problemaDelBloc, MAX_FRASES } from "@/componentes/FijBloc";
-import { FijPantalla, publicarConVistaPrevia } from "@/componentes/FijPantalla";
+import { FijPantalla, publicarConVistaPrevia, tandasDe, SelectorTanda } from "@/componentes/FijPantalla";
 import { FijVersiones, porEnviar } from "@/componentes/FijVersiones";
 import PaginaFijados from "@/app/fijados/page";
 
@@ -125,6 +125,29 @@ describe("versiones", () => {
     const html = pintar(createElement(FijVersiones, { ...base, cuentas: [], cuenta: "", fijados: [fijado(1)] }));
     expect(html).toContain(esc(es("v2.f8.sin_cuentas")));
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*<svg|<button[^>]*disabled=""/);
+  });
+});
+
+// F7-43: antes solo se enseñaba la última tanda; las anteriores quedaban guardadas sin forma de verlas.
+describe("F7-43 · tandas anteriores", () => {
+  const lista = [
+    fijado(1, { id: "B1", trabajo_id: "02TANDA", creado_en: "2026-12-20T09:00:00Z" }),
+    fijado(2, { id: "B2", trabajo_id: "02TANDA", creado_en: "2026-12-20T09:00:00Z" }),
+    fijado(1, { id: "A1", trabajo_id: "01TANDA" }),
+  ];
+
+  it("con 2 tandas guardadas salen las 2, la más nueva primero, cada una con sus imágenes en orden", () => {
+    const t = tandasDe(lista);
+    expect(t.map((x) => [x.trabajo_id, x.fijados.map((f) => f.id)])).toEqual([["02TANDA", ["B1", "B2"]], ["01TANDA", ["A1"]]]);
+    expect(tandasDe([])).toEqual([]);
+  });
+
+  it("el selector enseña las dos con su número de imágenes; con una sola tanda no sale", () => {
+    const html = pintar(createElement(SelectorTanda, { tandas: tandasDe(lista), elegida: "02TANDA", alElegir: () => {}, t: es, idioma: "es" }));
+    expect(html.split("<option").length - 1).toBe(2);
+    expect(html).toContain(esc(es("v2.f8.tanda_n", { n: 2 })));
+    expect(html).toContain(esc(es("v2.f8.tanda_n", { n: 1 })));
+    expect(pintar(createElement(SelectorTanda, { tandas: tandasDe(lista.slice(0, 2)), elegida: "02TANDA", alElegir: () => {}, t: es, idioma: "es" }))).toBe("");
   });
 });
 

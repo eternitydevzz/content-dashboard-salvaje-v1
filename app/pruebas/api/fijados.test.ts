@@ -18,6 +18,7 @@ import * as fijados from "@/app/api/fijados/route";
 import * as imagen from "@/app/api/fijados/[id]/imagen/route";
 import * as publicar from "@/app/api/fijados/publicar/route";
 import * as vistaPublicar from "@/app/api/fijados/publicar/vista-previa/route";
+import { fijarEspacioLibre } from "@/lib/sistema";
 import { emitirToken } from "@/lib/confirmacion";
 import { ejecutarMotor, ErrorMotorApp, type PedidoMotor } from "@/lib/motores";
 import { vaciarBandeja } from "@/lib/central/bandeja";
@@ -210,6 +211,38 @@ describe("modo local", () => {
     expect(r.status).toBe(422);
     expect((await r.json()).error.codigo).toBe("segundo_fuera");
     expect(db.prepare("SELECT COUNT(*) AS n FROM fijado").get()).toEqual({ n: 0 });
+  });
+
+  it("F7-19: generar pasa por la cola como trabajo pesado (espera su turno) y, sin disco, responde «no cabe» sin lanzar el motor", async () => {
+    const { tanda } = await (await generar("Uno\nDos")).json();
+    const t = db.prepare("SELECT tipo, pesado, estado FROM trabajo WHERE id = ?").get(tanda.trabajo_id) as { tipo: string; pesado: number; estado: string };
+    expect(t).toEqual({ tipo: "fijado_youtube", pesado: 1, estado: "hecho" }); // pesado: la cola los hace de uno en uno
+    pedidos = [];
+    fijarEspacioLibre(() => 0);
+    try {
+      const r = await generar("Tres");
+      expect(r.status).toBe(507);
+      expect((await r.json()).error.codigo).toBe("sin_espacio");
+    } finally {
+      fijarEspacioLibre(null);
+    }
+    expect(pedidos).toHaveLength(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM fijado").get()).toEqual({ n: 2 });
+  });
+
+  it("F7-18: la vista previa de publicar descuenta los que ya están publicados o en Zernio", async () => {
+    const cuenta = crearCuenta(db, { marca_id, persona_id }, "john_ig");
+    const { tanda } = await (await generar("Uno\nDos\nTres")).json();
+    const ids = tanda.fijados.map((f: { id: string }) => f.id);
+    db.prepare("UPDATE fijado SET estado = 'publicada' WHERE id = ?").run(ids[0]);
+    const v = await (await vistaPublicar.POST(peticion("POST", "/api/fijados/publicar/vista-previa", { cookie, cuerpo: { ids, cuenta_social_id: cuenta } }))).json();
+    expect(v.que_pasara).toMatch(/^Se publicarán 2 imágenes/);
+    expect(v.que_pasara_en).toMatch(/^2 single images/);
+    expect(v.avisos.join(" ")).toMatch(/1 ya está publicado/);
+    // todos publicados: lo dice y no promete nada
+    db.prepare("UPDATE fijado SET estado = 'en_zernio' WHERE id IN (?, ?)").run(ids[1], ids[2]);
+    const nada = await (await vistaPublicar.POST(peticion("POST", "/api/fijados/publicar/vista-previa", { cookie, cuerpo: { ids, cuenta_social_id: cuenta } }))).json();
+    expect(nada.que_pasara).toMatch(/No se publicará nada/);
   });
 
   it("publica en simulación: una imagen suelta por fijado, guarda el post y avisa de que fijarlo es a mano", async () => {

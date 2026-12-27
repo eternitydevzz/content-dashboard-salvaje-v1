@@ -8,6 +8,7 @@ import {
   Film,
   FlaskConical,
   GalleryHorizontal,
+  Pin,
   KeyRound,
   LayoutDashboard,
   Link2,
@@ -50,6 +51,8 @@ export const GRUPOS_NAVEGACION: { id: IdGrupoNav; clave: ClaveTexto; enlaces: En
       { href: "/estilos", clave: "f1.estilos", icono: Palette },
       // C5 (decisión del dueño del 14-dic): los carruseles vuelven a la v1; icono de la maqueta v2.
       { href: "/carruseles", clave: "nav.carruseles", icono: GalleryHorizontal },
+      // Fase 5.3: Fijados (imágenes estilo YouTube para fijar en el perfil) entra en el menú.
+      { href: "/fijados", clave: "v2.nav.fijados", icono: Pin },
       // «Sacar todo el jugo» (tanda 3 §16) fuera del menú por decisión del dueño (22-dic); /jugo sigue existiendo.
     ],
   },

@@ -11,6 +11,7 @@ import { FijVersiones, porEnviar } from "./FijVersiones";
 import { llamar, type Resultado } from "@/lib/llamar";
 import { idiomaGuardado, traducirError } from "@/lib/errores-ui";
 import type { FijadoPublico } from "@/app/api/fijados/fijados";
+import type { ClaveTexto } from "@/i18n/textos";
 
 interface CuentaLista {
   id: string;
@@ -25,11 +26,31 @@ interface BrutoLista {
   creado_en?: string;
 }
 
-/** La última tanda (las de un mismo trabajo), en orden de frase. */
-function ultimaTanda(lista: FijadoPublico[]): FijadoPublico[] {
-  if (!lista.length) return [];
-  const t = lista[0].trabajo_id;
-  return lista.filter((f) => f.trabajo_id === t).sort((a, b) => a.n - b.n);
+export interface Tanda { trabajo_id: string; creado_en: string; fijados: FijadoPublico[] }
+
+/** F7-43: todas las tandas (las de un mismo trabajo), la más nueva primero; dentro, en orden de frase. */
+export function tandasDe(lista: FijadoPublico[]): Tanda[] {
+  const porTrabajo = new Map<string, FijadoPublico[]>();
+  for (const f of lista) porTrabajo.set(f.trabajo_id, [...(porTrabajo.get(f.trabajo_id) ?? []), f]);
+  return [...porTrabajo.entries()]
+    .map(([trabajo_id, fijados]) => ({ trabajo_id, creado_en: fijados[0].creado_en, fijados: [...fijados].sort((a, b) => a.n - b.n) }))
+    .sort((a, b) => b.creado_en.localeCompare(a.creado_en) || b.trabajo_id.localeCompare(a.trabajo_id));
+}
+
+/** F7-43: elegir qué tanda se ve. Con una sola (o ninguna) no pinta nada. */
+export function SelectorTanda({ tandas, elegida, alElegir, t, idioma }: { tandas: Tanda[]; elegida: string | null; alElegir: (trabajo_id: string) => void; t: (c: ClaveTexto, v?: Record<string, string | number>) => string; idioma: string }) {
+  if (tandas.length < 2) return null;
+  const fecha = (iso: string) => new Date(iso).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="vidrio tarjeta !py-3">
+      <label className="et !mt-0" htmlFor="fij-tanda">{t("v2.f8.tanda")}</label>
+      <select id="fij-tanda" className="max-w-full" value={elegida ?? tandas[0].trabajo_id} onChange={(e) => alElegir(e.target.value)}>
+        {tandas.map((x) => (
+          <option key={x.trabajo_id} value={x.trabajo_id}>{fecha(x.creado_en)} · {t("v2.f8.tanda_n", { n: x.fijados.length })}</option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 type Llamar = <T>(ruta: string, opciones?: { metodo?: string; cuerpo?: unknown }) => Promise<Resultado<T>>;
@@ -42,7 +63,7 @@ export async function publicarConVistaPrevia(llamar: Llamar, ids: string[], cuen
 }
 
 export function FijPantalla() {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   const [modo, setModo] = useState<"foto" | "video">("foto");
   const [foto, setFoto] = useState<File | null>(null);
   const [brutos, setBrutos] = useState<BrutoLista[]>([]);
@@ -52,7 +73,10 @@ export function FijPantalla() {
   const [canal, setCanal] = useState("");
   const [vistas, setVistas] = useState("");
   const [dias, setDias] = useState("");
-  const [tanda, setTanda] = useState<FijadoPublico[]>([]);
+  const [todos, setTodos] = useState<FijadoPublico[]>([]);
+  const [tandaId, setTandaId] = useState<string | null>(null);
+  const tandas = tandasDe(todos);
+  const tanda = (tandas.find((x) => x.trabajo_id === tandaId) ?? tandas[0])?.fijados ?? [];
   const [cuentas, setCuentas] = useState<CuentaLista[]>([]);
   const [cuenta, setCuenta] = useState("");
   const [ocupado, setOcupado] = useState<"generar" | "publicar" | null>(null);
@@ -68,7 +92,7 @@ export function FijPantalla() {
       llamar<{ cuentas: CuentaLista[] }>("/api/cuentas"),
       llamar<{ brutos: BrutoLista[] }>("/api/brutos"),
     ]);
-    if (f.datos) setTanda(ultimaTanda(f.datos.fijados));
+    if (f.datos) setTodos(f.datos.fijados);
     if (c.datos) {
       const activas = c.datos.cuentas.filter((x) => x.estado === "activa");
       setCuentas(activas);
@@ -112,7 +136,8 @@ export function FijPantalla() {
         return;
       }
       const nuevos = (json as { tanda: { fijados: FijadoPublico[] } }).tanda.fijados;
-      setTanda(nuevos);
+      setTodos((antes) => [...nuevos, ...antes.filter((f) => !nuevos.some((n) => n.id === f.id))]);
+      setTandaId(nuevos[0]?.trabajo_id ?? null);
       setHecho(t("v2.f8.generados", { n: nuevos.length }));
     } catch {
       setFallo(traducirError({ codigo: "error_red", mensaje: "" }, idiomaGuardado()).mensaje);
@@ -132,7 +157,7 @@ export function FijPantalla() {
     setOcupado(null);
     if (r.error) return setFallo(r.error.mensaje);
     const porId = new Map(r.datos.fijados.map((f) => [f.id, f]));
-    setTanda((actual) => actual.map((f) => porId.get(f.id) ?? f));
+    setTodos((actual) => actual.map((f) => porId.get(f.id) ?? f));
     if (r.datos.fijados.some((f) => f.estado === "publicada")) setAviso("fijar_a_mano");
     const malos = r.datos.fijados.filter((f) => f.estado === "fallida" || f.estado === "dudoso");
     if (malos.length) setFallo(malos.map((f) => `${f.n}. ${f.error ?? ""}`).join(" · "));
@@ -243,6 +268,7 @@ export function FijPantalla() {
           </button>
         </div>
         <div className="flex flex-col gap-3">
+          <SelectorTanda tandas={tandas} elegida={tandaId} alElegir={setTandaId} t={t} idioma={idioma} />
           <FijVersiones
             fijados={tanda}
             cuentas={cuentas}
