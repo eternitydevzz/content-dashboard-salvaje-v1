@@ -29,7 +29,8 @@ BRUTO = os.environ.get("MCLIPS_BRUTO_REAL")
 ESTILOS = ["albert-explosivo", "animationviral", "minecraft", "viral2", "edicion-claude-v2"]
 SEGUNDOS = 35.0
 
-pytestmark = pytest.mark.skipif(not BRUTO, reason="prueba real: pon MCLIPS_BRUTO_REAL=<carpeta de un bruto>")
+pytestmark = [pytest.mark.render,
+              pytest.mark.skipif(not BRUTO, reason="prueba real: pon MCLIPS_BRUTO_REAL=<carpeta de un bruto>")]
 
 
 def _trabajo(carpeta: Path, motor: str, entradas: dict[str, Path], opciones: dict) -> Path:

@@ -155,6 +155,7 @@ def test_versiones_con_titulo_que_falla_no_sigue_sin_titulo(crear_trabajo, clip,
     assert proc.returncode == 1 and res["error"]["codigo"] == "titulo_fallido"
 
 
+@pytest.mark.render
 @pytest.mark.lento
 def test_titulo_de_verdad_con_hyperframes(tmp_path):
     """HyperFrames real (sin red: su caché de npx y su Chromium ya deben estar)."""
@@ -237,6 +238,7 @@ def test_el_titulo_lleva_contorno_oscuro_para_leerse_sobre_un_cielo_claro():
     assert "-webkit-text-stroke" in html and "paint-order:stroke fill" in html
 
 
+@pytest.mark.render
 @pytest.mark.lento
 def test_titulo_de_verdad_se_lee_sobre_blanco(tmp_path):
     """Sobre blanco puro, el título tiene que tener un borde oscuro de verdad (no solo un gris claro de sombra)."""

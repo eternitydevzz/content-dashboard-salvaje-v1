@@ -372,6 +372,7 @@ def test_punta_a_punta_todas_las_claves_con_y_sin_marca(tmp_path):
         assert informe["ok"] and not any(errores.values()), (caso, errores)
 
 
+@pytest.mark.render
 @pytest.mark.lento
 def test_punta_a_punta_render_de_verdad_con_todas_las_claves(crear_trabajo, tmp_path):
     """T3 (§6 «render hecho»): el spec sin marca de la fixtura por trabajo() entero (motor reelkit, kit de verdad, mejoras

@@ -205,6 +205,7 @@ def test_volumen_medido_con_ebur128(tmp_path):
     assert abs((l0 - l1) - 20) < 1.5 and abs((p0 - p1) - 20) < 1.5
 
 
+@pytest.mark.render
 @pytest.mark.lento
 def test_render_real_corto_da_calidad_json(crear_trabajo, tmp_path):
     """F9 «hecho cuando»: render de verdad (kit copiado + HyperFrames, ~30 s) de un vídeo sintético de ~12 s con voz de

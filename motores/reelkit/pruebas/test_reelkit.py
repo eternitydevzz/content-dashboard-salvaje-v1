@@ -189,6 +189,7 @@ def test_reelkit_clip_sin_audio_da_sin_audio(crear_trabajo, archivos, kit, clip_
     assert proc.returncode == 1 and res["error"]["codigo"] == "sin_audio", res["error"]
 
 
+@pytest.mark.render
 @pytest.mark.lento
 def test_reelkit_de_verdad_con_voz_corta_y_la_plantilla_sin_tocar(crear_trabajo, tmp_path):
     """Flujo real (kit copiado + HyperFrames con `check` + render): voz sintética de ~7 s, plantilla SIN editar

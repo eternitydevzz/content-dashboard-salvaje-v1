@@ -54,6 +54,7 @@ def test_un_blender_que_tarda_demasiado_da_blender_fallido(tmp_path):
     assert "tardó" in r["error"]["detalle"]
 
 
+@pytest.mark.render
 @pytest.mark.skipif(not Path(BLENDER).exists(), reason="sin Blender en este equipo")
 def test_hace_un_webm_con_alfa(tmp_path):
     hace_falta("ffmpeg", "ffprobe")

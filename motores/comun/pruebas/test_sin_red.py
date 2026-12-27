@@ -94,6 +94,7 @@ def hyperframes():
         pytest.skip("HyperFrames 0.10.10 no está en la caché de npx (sin red no se descarga)")
 
 
+@pytest.mark.render
 def test_el_vigia_ve_la_peticion_de_hoy(hyperframes, tmp_path):
     """La prueba de la prueba: un HTML con Oswald 900 sin archivo propio tiene que registrar fonts.googleapis.com."""
     proyecto = tmp_path / "proyecto"
@@ -117,6 +118,7 @@ ARMADAS = {
 }
 
 
+@pytest.mark.render
 @pytest.mark.parametrize("como", ARMADAS)
 def test_el_vigia_ve_una_url_que_arma_el_js_de_la_pagina(hyperframes, tmp_path, como):
     proyecto = tmp_path / "proyecto"
@@ -133,6 +135,7 @@ def test_el_vigia_ve_una_url_que_arma_el_js_de_la_pagina(hyperframes, tmp_path, 
     assert any("armada.example" in d for d in destinos), destinos
 
 
+@pytest.mark.render
 def test_reel_con_letra_de_marca_oswald_no_abre_red(hyperframes, tmp_path, clip_sintetico):
     proyecto = tmp_path / "proyecto"
     (proyecto / "assets").mkdir(parents=True)
@@ -154,6 +157,7 @@ def test_reel_con_letra_de_marca_oswald_no_abre_red(hyperframes, tmp_path, clip_
     assert destinos + red_hyperframes.urls_externas(proyecto) == []
 
 
+@pytest.mark.render
 def test_titulo_de_versiones_con_letra_league_gothic_no_abre_red(hyperframes, tmp_path, monkeypatch):
     for k, v in red_hyperframes.variables(tmp_path / "vigia").items():
         monkeypatch.setenv(k, v)
@@ -164,6 +168,7 @@ def test_titulo_de_versiones_con_letra_league_gothic_no_abre_red(hyperframes, tm
     assert destinos == []
 
 
+@pytest.mark.render
 def test_reel_con_las_piezas_de_a4_no_abre_red(hyperframes, tmp_path, clip_sintetico):
     """A4 (21-dic): gancho «prisma», versus en pantalla partida y cierre «sting», renderizados enteros (a 5 fps)."""
     proyecto = tmp_path / "proyecto"

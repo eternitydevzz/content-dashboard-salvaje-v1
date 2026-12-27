@@ -6,9 +6,11 @@ vídeo al repositorio ni se usa material de terceros.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -20,9 +22,99 @@ if str(MOTORES) not in sys.path:
 ID_TRABAJO = "01JZ0000000000000000000001"
 ID_MARCA = "01JZ0000000000000000000002"
 
+# Regla del dueño (2026-12-26): las pruebas no renderizan (ni HyperFrames ni Blender) salvo con MCLIPS_CON_RENDER=1.
+SIN_RENDER = os.environ.get("MCLIPS_CON_RENDER") != "1"
+SALIDA_BLOQUEADO = 97
+AVISO_BLOQUEADO = ("Render bloqueado en las pruebas. Si esta prueba tiene que renderizar de verdad, ponle "
+                   "@pytest.mark.render y lánzala con MCLIPS_CON_RENDER=1.")
+# De pega, delante en el PATH: deja pasar todo menos `render` (init, check, snapshot… siguen yendo al programa de verdad).
+PEGA_HYPERFRAMES = """#!/bin/sh
+for a in "$@"; do
+  if [ "$a" = render ]; then
+    echo "{nombre} $*" >> "$MCLIPS_RENDER_INTENTOS"
+    echo "{aviso}" >&2
+    exit {salida}
+  fi
+done
+exec "{real}" "$@"
+"""
+PEGA_BLENDER = """#!/bin/sh
+echo "blender $*" >> "$MCLIPS_RENDER_INTENTOS"
+echo "{aviso}" >&2
+exit {salida}
+"""
+_carpeta_barrera: str | None = None
+
+
+def cerrar_renders() -> None:
+    """Segunda barrera: un `hyperframes … render` o un Blender lanzado por una prueba sin la marca `render` no arranca,
+    y queda apuntado en MCLIPS_RENDER_INTENTOS para que esa prueba falle (_sin_renders). Vale también para los motores
+    que la prueba lanza como proceso aparte: heredan el PATH y MCLIPS_BLENDER.
+    shortcut: no cubre un HyperFrames llamado por su ruta completa ni un MCLIPS_HYPERFRAMES puesto por la propia prueba;
+    esas pruebas llevan la marca `render`. Solo macOS y Linux (en Windows queda la marca)."""
+    global _carpeta_barrera
+    if os.name == "nt" or _carpeta_barrera:
+        return
+    _carpeta_barrera = tempfile.mkdtemp(prefix="mclips-sin-render-")
+    carpeta = Path(_carpeta_barrera)
+    os.environ["MCLIPS_RENDER_INTENTOS"] = str(carpeta / "intentos.txt")  # uno por proceso: con xdist, uno por worker
+    (carpeta / "intentos.txt").touch()
+    for nombre in ("npx", "hyperframes"):
+        # El de verdad se busca una sola vez: un worker de xdist hereda el PATH con la pega del proceso principal.
+        real = os.environ.get(f"MCLIPS_{nombre.upper()}_REAL") or shutil.which(nombre)
+        if not real:
+            continue  # sin el programa, `hace_falta` tiene que seguir saltando la prueba
+        os.environ[f"MCLIPS_{nombre.upper()}_REAL"] = real
+        pega = carpeta / nombre
+        pega.write_text(PEGA_HYPERFRAMES.format(nombre=nombre, aviso=AVISO_BLOQUEADO, salida=SALIDA_BLOQUEADO, real=real),
+                        encoding="utf-8")
+        pega.chmod(0o755)
+    blender = carpeta / "blender-bloqueado"
+    blender.write_text(PEGA_BLENDER.format(aviso=AVISO_BLOQUEADO, salida=SALIDA_BLOQUEADO), encoding="utf-8")
+    blender.chmod(0o755)
+    os.environ["MCLIPS_BLENDER"] = str(blender)
+    os.environ["PATH"] = f"{carpeta}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
+def renders_intentados() -> int:
+    """Tamaño del registro de intentos de render de este proceso (0 si no hay barrera)."""
+    registro = os.environ.get("MCLIPS_RENDER_INTENTOS")
+    return os.path.getsize(registro) if registro and os.path.exists(registro) else 0
+
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "lento: usa Whisper con un modelo real (se salta si no hay modelo)")
+    config.addinivalue_line("markers", "render: renderiza de verdad con HyperFrames o Blender (solo con MCLIPS_CON_RENDER=1)")
+    if SIN_RENDER:
+        cerrar_renders()
+
+
+def pytest_unconfigure(config):
+    global _carpeta_barrera
+    if _carpeta_barrera:
+        shutil.rmtree(_carpeta_barrera, ignore_errors=True)
+        _carpeta_barrera = None
+
+
+def pytest_collection_modifyitems(config, items):
+    """Primera barrera: la prueba marcada `render` se salta si no se ha pedido renderizar."""
+    if not SIN_RENDER:
+        return
+    saltar = pytest.mark.skip(reason="renderiza de verdad: solo con MCLIPS_CON_RENDER=1")
+    for item in items:
+        if "render" in item.keywords:
+            item.add_marker(saltar)
+
+
+@pytest.fixture(autouse=True)
+def _sin_renders():
+    antes = renders_intentados()
+    yield
+    if renders_intentados() > antes:
+        with open(os.environ["MCLIPS_RENDER_INTENTOS"], encoding="utf-8") as f:
+            f.seek(antes)
+            intento = f.read().strip().splitlines()[-1]
+        pytest.fail(f"Esta prueba intentó renderizar de verdad ({intento[:200]}). {AVISO_BLOQUEADO}", pytrace=False)
 
 
 def hace_falta(*programas: str) -> None:
