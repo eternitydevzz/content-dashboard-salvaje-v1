@@ -2,7 +2,7 @@
 // B4 · «Escribir descripciones» en Versiones (contrato, regla 24; FR-024): Claude escribe el gancho y la descripción
 // de cada versión del clip elegido, con los mismos 5 hashtags. Solo a petición; no se editan a mano en la v1.
 // P7 · Al volver al clip enseña las ya guardadas (regla 28: GET /api/clips/:id/versiones trae gancho y descripcion).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { llamar } from "@/lib/llamar";
 import { claveErrorClaude, partirDescripcion } from "@/lib/contenido-ui";
@@ -43,8 +43,13 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
   // U6-3: si la lectura de las guardadas falla se dice, con Reintentar (antes parecía que no había ninguna).
   const [falloLectura, setFalloLectura] = useState(false);
   const [vuelta, setVuelta] = useState(0);
+  // F7-38: el número de la última petición de «escribir» que cuenta. Al abrir otro clip sube, y lo que llegue de una
+  // petición anterior (del clip de antes) se tira: no sale bajo el clip nuevo.
+  const turno = useRef(0);
   // Otro clip (o versiones nuevas, M7): lo escrito para las anteriores deja de valer; se leen las que ya tiene guardadas.
   useEffect(() => {
+    turno.current++;
+    setEnviando(false);
     setHechas(null);
     setFallo(null);
     setFalloLectura(false);
@@ -69,10 +74,12 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
     // Las guardadas siguen valiendo hasta que lleguen las nuevas (si Claude falla, no se guarda nada).
     setHechas((h) => (h?.origen === "guardadas" ? h : null));
     setEnviando(true);
+    const pedido = ++turno.current;
     const r = await llamar<{ versiones: VersionDescrita[]; hashtags: string[] }>(`/api/clips/${encodeURIComponent(clipId)}/descripciones`, {
       metodo: "POST",
       cuerpo: tema.trim() ? { tema: tema.trim() } : {},
     });
+    if (turno.current !== pedido) return; // F7-38: ya se abrió otro clip (o se pidió otra vez): esta respuesta no cuenta
     setEnviando(false);
     if (r.error) {
       const clave = claveErrorClaude(r.error.codigo);
