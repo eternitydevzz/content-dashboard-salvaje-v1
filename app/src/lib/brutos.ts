@@ -348,13 +348,21 @@ export function borrarBruto(db: Database.Database, marca_id: string, id: string)
       mensaje_en: "This video has a job running. Wait for it to finish before deleting it.",
     });
   }
-  const ahora = ahoraIso();
-  db.prepare("UPDATE bruto SET eliminado_en = ?, actualizado_en = ? WHERE id = ? AND marca_id = ?").run(ahora, ahora, id, marca_id);
+  // F7-23: primero se aparta el archivo y solo después se marca como borrado. Antes era al revés: si el disco no dejaba
+  // mover el archivo, el vídeo desaparecía de la lista con su archivo todavía en su sitio y sin estar en la papelera.
   if (original && fs.existsSync(original)) {
     const destino = enPapelera(id, original);
-    fs.mkdirSync(path.dirname(destino), { recursive: true });
-    fs.renameSync(original, destino);
+    try {
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      fs.renameSync(original, destino);
+    } catch (e) {
+      throw new ErrorApiLocal("no_se_pudo_borrar", `Este vídeo no se pudo mover a la papelera (${(e as NodeJS.ErrnoException)?.code ?? "fallo del disco"}). No se ha borrado nada: comprueba que el disco deja escribir y vuelve a intentarlo.`, 500, {
+        mensaje_en: "This video could not be moved to the bin. Nothing was deleted: check that the disk allows writing and try again.",
+      });
+    }
   }
+  const ahora = ahoraIso();
+  db.prepare("UPDATE bruto SET eliminado_en = ?, actualizado_en = ? WHERE id = ? AND marca_id = ?").run(ahora, ahora, id, marca_id);
   purgarPapelera(db);
   return b;
 }

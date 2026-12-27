@@ -124,15 +124,19 @@ export function describirLimpieza(archivos: ArchivoLimpiable[]): string {
   return `Se borrarán ${n} (${mb.toFixed(1)} MB). Sus métricas y los ganadores se conservan, pero esas versiones no se podrán volver a publicar. Los brutos y los clips no se tocan.`;
 }
 
-/** Borra los archivos de las versiones que siguen siendo limpiables y las marca como borradas. */
+/**
+ * Borra los archivos de las versiones que siguen siendo limpiables y las marca como borradas. `no_borrados` (F7-23): las
+ * que el disco no dejó borrar; esas NO se marcan (siguen en la lista y se puede volver a intentar) y el motivo va a Logs.
+ */
 export function limpiarPublicado(
   db: Database.Database,
   ids: { marca_id: string; persona_id: string },
   version_ids: string[],
-): { borrados: number; liberados_bytes: number } {
+): { borrados: number; liberados_bytes: number; no_borrados: number } {
   const pedidas = new Set(version_ids);
   let borrados = 0;
   let liberados = 0;
+  let noBorrados = 0;
   for (const a of archivosLimpiables(db, ids.marca_id)) {
     if (!pedidas.has(a.version_id)) continue;
     const absoluta = rutaEnDatos(a.ruta)!;
@@ -140,7 +144,14 @@ export function limpiarPublicado(
     try {
       bytes = fs.statSync(absoluta).size;
       fs.rmSync(absoluta);
-    } catch {
+    } catch (e) {
+      // F7-23: solo «no existe» significa que ya no estaba. Cualquier otro fallo del disco (sin permiso, ocupado, solo
+      // lectura…) es que NO se ha borrado: antes se decía «ya no estaba» y la versión se daba por borrada con su archivo ahí.
+      if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") {
+        registrarError(db, { ...ids, sitio: "sistema.limpiar", texto: `No se pudo borrar el archivo de la versión ${a.version_id} (${a.ruta}): ${(e as Error)?.message ?? e}. Sigue en el disco y en la lista.` });
+        noBorrados += 1;
+        continue;
+      }
       registrarError(db, { ...ids, sitio: "sistema.limpiar", texto: `El archivo de la versión ${a.version_id} ya no estaba (${a.ruta}); se marca como limpiada.` });
       bytes = 0;
     }
@@ -149,5 +160,5 @@ export function limpiarPublicado(
     borrados += 1;
     liberados += bytes;
   }
-  return { borrados, liberados_bytes: liberados };
+  return { borrados, liberados_bytes: liberados, no_borrados: noBorrados };
 }

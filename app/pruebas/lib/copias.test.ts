@@ -84,6 +84,36 @@ describe("papelera de vídeos", () => {
   });
 });
 
+describe("F7-23 · borrar un vídeo cuando el disco no deja", () => {
+  it("si el archivo no se puede mover a la papelera, se dice y el vídeo NO se marca como borrado", () => {
+    const carpeta = path.dirname(video());
+    fs.chmodSync(carpeta, 0o555); // el disco no deja mover el archivo
+    let fallo: { codigo?: string; message?: string } = {};
+    try {
+      borrarBruto(db, ids.marca_id, "b1");
+    } catch (e) {
+      fallo = e as typeof fallo;
+    } finally {
+      fs.chmodSync(carpeta, 0o755);
+    }
+    expect(fallo.codigo).toBe("no_se_pudo_borrar");
+    expect(fallo.message).toMatch(/no se pudo mover a la papelera/i);
+    expect(listarBrutos(db, ids.marca_id)).toHaveLength(1); // sigue en la lista
+    expect(fs.readFileSync(video(), "utf8")).toBe("video"); // y su archivo, entero
+    expect(listarPapelera(db, ids.marca_id)).toHaveLength(0);
+    // sin el problema, se borra con normalidad
+    borrarBruto(db, ids.marca_id, "b1");
+    expect(listarBrutos(db, ids.marca_id)).toHaveLength(0);
+    expect(listarPapelera(db, ids.marca_id)).toHaveLength(1);
+  });
+
+  it("un vídeo cuyo archivo ya no existe se sigue pudiendo borrar de la lista", () => {
+    fs.rmSync(video());
+    borrarBruto(db, ids.marca_id, "b1");
+    expect(listarBrutos(db, ids.marca_id)).toHaveLength(0);
+  });
+});
+
 describe("otros arreglos de la fase 6", () => {
   it("la clave de recuperación nueva pide la contraseña y sirve para entrar", async () => {
     const pedir = (contrasena: string) => claveRec.POST(peticion("POST", "/api/sesion/clave-recuperacion", { cookie, cuerpo: { contrasena } }));

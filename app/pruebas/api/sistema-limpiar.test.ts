@@ -90,7 +90,7 @@ describe("regla 21 · limpiar lo publicado", () => {
 
     const r = await confirmar({ confirmar: true, token_confirmacion });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 2048 });
+    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 2048, no_borrados: 0 });
     expect(fs.existsSync(v.archivo)).toBe(false);
     expect(eliminado(v.version)).not.toBeNull();
     expect(fs.existsSync(otra.archivo)).toBe(true);
@@ -113,10 +113,37 @@ describe("regla 21 · limpiar lo publicado", () => {
     const { token_confirmacion } = await (await pedirVista()).json();
     fs.rmSync(v.archivo);
     const r = await confirmar({ confirmar: true, token_confirmacion });
-    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 0 });
+    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 0, no_borrados: 0 });
     expect(eliminado(v.version)).not.toBeNull();
     const e = db.prepare("SELECT sitio, texto FROM error_app").all() as { sitio: string; texto: string }[];
     expect(e).toEqual([{ sitio: "sistema.limpiar", texto: expect.stringContaining(v.version) }]);
+  });
+
+  it("F7-23: si el disco no deja borrar un archivo, se dice y la versión NO se marca como borrada", async () => {
+    const bien = version({ estados: ["publicada"], bytes: 500, ruta: `versiones/bien-${nuevoId()}.mp4` });
+    const bloqueada = version({ estados: ["publicada"], bytes: 700, ruta: `versiones/protegida/${nuevoId()}.mp4` });
+    const { token_confirmacion } = await (await pedirVista()).json();
+    const carpeta = path.dirname(bloqueada.archivo);
+    fs.chmodSync(carpeta, 0o555); // el disco no deja borrar ahí (sin permiso de escritura en la carpeta)
+    try {
+      const r = await confirmar({ confirmar: true, token_confirmacion });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 500, no_borrados: 1 });
+    } finally {
+      fs.chmodSync(carpeta, 0o755);
+    }
+    // la que se pudo borrar, borrada; la otra sigue entera y sigue viva en la base
+    expect(eliminado(bien.version)).not.toBeNull();
+    expect(fs.existsSync(bloqueada.archivo)).toBe(true);
+    expect(eliminado(bloqueada.version)).toBeNull();
+    const e = db.prepare("SELECT sitio, texto FROM error_app").all() as { sitio: string; texto: string }[];
+    expect(e).toHaveLength(1);
+    expect(e[0].sitio).toBe("sistema.limpiar");
+    expect(e[0].texto).toContain("No se pudo borrar");
+    expect(e[0].texto).not.toContain("ya no estaba");
+    // y sigue saliendo en la siguiente vista previa: se puede volver a intentar
+    const otra = await (await pedirVista()).json();
+    expect(otra.archivos.map((a: { version_id: string }) => a.version_id)).toEqual([bloqueada.version]);
   });
 
   it("las métricas de la publicación siguen saliendo después de limpiar", async () => {
@@ -148,7 +175,7 @@ describe("regla 21 · limpiar lo publicado", () => {
 
     const { token_confirmacion } = await (await pedirVista()).json();
     const r = await confirmar({ confirmar: true, token_confirmacion });
-    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 1000 });
+    expect(await r.json()).toEqual({ borrados: 1, liberados_bytes: 1000, no_borrados: 0 });
     expect(fs.existsSync(publicada.archivo)).toBe(false);
     for (const v of [sinPublicar, soloFallida, programada]) {
       expect(fs.existsSync(v.archivo), v.version).toBe(true);
@@ -165,7 +192,7 @@ describe("regla 21 · limpiar lo publicado", () => {
     db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, zernio_post_id, publicada_en, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'trial', 'pendiente', 'zp_prog', '2099-01-01T10:00:00Z', ?, ?)").run(
       nuevoId(), ids.marca_id, ids.persona_id, v.version, cuenta, T, T,
     );
-    expect(await (await confirmar({ confirmar: true, token_confirmacion })).json()).toEqual({ borrados: 0, liberados_bytes: 0 });
+    expect(await (await confirmar({ confirmar: true, token_confirmacion })).json()).toEqual({ borrados: 0, liberados_bytes: 0, no_borrados: 0 });
     expect(fs.existsSync(v.archivo)).toBe(true);
     expect(eliminado(v.version)).toBeNull();
   });

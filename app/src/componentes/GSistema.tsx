@@ -135,7 +135,7 @@ function LimpiarPublicado({ alLimpiar }: { alLimpiar: () => void }) {
   const { t, idioma } = useIdioma();
   const [vista, setVista] = useState<VistaLimpieza | null>(null);
   const [ocupado, setOcupado] = useState<"viendo" | "borrando" | null>(null);
-  const [hecho, setHecho] = useState<{ borrados: number; liberados_bytes: number } | null>(null);
+  const [hecho, setHecho] = useState<{ borrados: number; liberados_bytes: number; no_borrados?: number } | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
 
   async function verVista() {
@@ -152,7 +152,7 @@ function LimpiarPublicado({ alLimpiar }: { alLimpiar: () => void }) {
     if (!vista) return;
     setOcupado("borrando");
     setFallo(null);
-    const r = await llamar<{ borrados: number; liberados_bytes: number }>("/api/sistema/limpiar", { metodo: "POST", cuerpo: cuerpoConfirmarLimpieza(vista) });
+    const r = await llamar<{ borrados: number; liberados_bytes: number; no_borrados?: number }>("/api/sistema/limpiar", { metodo: "POST", cuerpo: cuerpoConfirmarLimpieza(vista) });
     setOcupado(null);
     setVista(null);
     if (r.error) return setFallo(textoFalloLimpieza(r.error, t));
@@ -199,6 +199,8 @@ function LimpiarPublicado({ alLimpiar }: { alLimpiar: () => void }) {
         <div><button type="button" className="btn btn-borde" onClick={() => setVista(null)}>{t("g.lim_cancelar")}</button></div>
       )}
       {hecho && <p role="status" className="aviso-caja info">{t("g.lim_hecho", { n: String(hecho.borrados), tamano: formatoBytes(hecho.liberados_bytes, idioma) })}</p>}
+      {/* F7-23: lo que el disco no dejó borrar se dice aparte; no cuenta como borrado. */}
+      {hecho && (hecho.no_borrados ?? 0) > 0 && <p role="alert" className="aviso-caja">{t("g.lim_no_borrados", { n: String(hecho.no_borrados) })}</p>}
       {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
       <h3 className="titulo-seccion mt-3 border-t border-[var(--borde)] pt-4">{t("g.lim_mover_titulo")}</h3>
       <p className="sub">{t("g.lim_mover_sub")}</p>
