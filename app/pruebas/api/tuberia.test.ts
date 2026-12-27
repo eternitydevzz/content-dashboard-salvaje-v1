@@ -1,5 +1,5 @@
 // Bruto → transcribir → recortar → versiones por la API, con motores reales (ffmpeg, python) y vídeos sintéticos.
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -23,10 +23,27 @@ let cookie: string;
 let carpeta: string;
 let largo: string;
 
+// Las pruebas no renderizan (regla del dueño, 26-dic): el título de las versiones lo dibuja este HyperFrames de pega,
+// el mismo truco que motores/versiones/pruebas/test_titulo.py. Deja un fotograma transparente con un bloque blanco.
+const HYPERFRAMES_DE_PEGA = `#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = "-o" ] && destino="$2"; shift; done
+mkdir -p "$destino" && ffmpeg -v error -y -f lavfi -i "color=c=white:size=300x100,format=rgba" \\
+  -vf "pad=864:864:282:382:color=black@0.0" -frames:v 1 -pix_fmt rgba "$destino/frame_000001.png"
+`;
+const hyperframesAntes = process.env.MCLIPS_HYPERFRAMES;
+
 beforeAll(() => {
   carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "mclips-tub-"));
+  const pega = path.join(carpeta, "hyperframes-de-pega");
+  fs.writeFileSync(pega, HYPERFRAMES_DE_PEGA, { mode: 0o755 });
+  process.env.MCLIPS_HYPERFRAMES = pega;
   largo = videoDePrueba(["-f", "lavfi", "-i", "mandelbrot=size=320x180:rate=15", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "130", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"]);
 }, 60_000); // codificar 130 s usa ~4 núcleos: con otros ficheros de prueba en paralelo pasaba de los 10 s por defecto (fallo intermitente del fichero entero)
+
+afterAll(() => {
+  if (hyperframesAntes === undefined) delete process.env.MCLIPS_HYPERFRAMES;
+  else process.env.MCLIPS_HYPERFRAMES = hyperframesAntes;
+});
 
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
