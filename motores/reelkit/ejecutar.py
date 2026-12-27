@@ -746,6 +746,15 @@ def caja_de_caras(detecciones: list, ancho: int, alto: int) -> list[int] | None:
             round(max(f[0] + f[2] for f in grandes) * ancho), round(max((f[1] + f[3]) for f in grandes) * alto)]
 
 
+def avisar_sin_detector(ctx) -> None:
+    """F2-20: sin el modelo de caras no se sabe dónde está la cara y los textos van a la altura del estilo. Se dice."""
+    from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
+
+    if buscar_yunet() is None:
+        ctx.aviso("No está el detector de caras: los textos y el cierre van a la altura del estilo y pueden tapar la cara. "
+                  "Revisa el reel.")
+
+
 def cara_del_cierre(spec: dict, video: Path, fin: float) -> dict:
     """Diseño 2026-12-19-cierre-sin-tapar-la-cara: dónde está la cara durante el cierre (3 fotogramas entre `cta.t` y `fin`,
     reloj del original) en `cta.cara`, para que el kit no ponga encima el logo ni el texto. Sin detector, sin cara, con un
@@ -926,6 +935,7 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.aviso("Este estilo es de texto y música y no tiene canción elegida: el reel sale con tu voz y subtítulos. "
                   "Si lo quieres solo con música, elige la canción en la ficha del estilo.")
     spec = preparar_logo(ctx, spec, proyecto)
+    avisar_sin_detector(ctx)
     spec = cara_del_cierre(spec, video, fin_voz)
     spec = cara_del_reel(spec, proyecto / "assets" / "talk_tight.mp4")
     (proyecto / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")

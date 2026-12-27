@@ -360,6 +360,14 @@ def sitio_del_titulo(formato: str, titulo: tuple[int, int], cara: tuple[float, f
     return (w, h), int(arriba if y is None else y), True
 
 
+def avisar_sin_detector(ctx) -> None:
+    """F2-20: sin el modelo de caras el título va donde siempre aunque tape la cara. Se dice."""
+    from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
+
+    if buscar_yunet() is None:
+        ctx.aviso("No está el detector de caras: el título va donde siempre y puede tapar la cara. Revisa las versiones.")
+
+
 def cara_del_clip(video: Path) -> tuple[float, float] | None:
     try:
         from recortar.ejecutar import buscar_yunet  # noqa: PLC0415
@@ -871,6 +879,8 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.medir("titulo", inicio_t)
     if pngs[0] is None:
         ctx.aviso("No llegó el título dibujado (entradas.titulo): las versiones con título salen sin él.")
+    if pngs[0] is not None:
+        avisar_sin_detector(ctx)
     cara = cara_del_clip(video) if pngs[0] is not None else None
     total = time.monotonic()
     versiones = []
