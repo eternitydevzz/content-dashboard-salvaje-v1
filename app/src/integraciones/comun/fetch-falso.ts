@@ -24,6 +24,8 @@ export function fetchFalso(responder: (metodo: string, url: URL) => Grabada) {
         /* se queda como texto */
       }
     }
+    // F7-5: un archivo que llega por trozos se lee entero aquí, como haría el servidor de verdad, y queda en bytes.
+    if (cuerpo instanceof ReadableStream) cuerpo = new Uint8Array(await new Response(cuerpo).arrayBuffer());
     llamadas.push({ metodo, url, cabeceras, cuerpo });
     const g = responder(metodo, url);
     const texto = g.cuerpo === null ? null : JSON.stringify(g.cuerpo);

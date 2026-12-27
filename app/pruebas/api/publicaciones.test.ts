@@ -342,8 +342,8 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
     expect((post.cuerpo as any).platforms[0].accountId).toBe("66b2e19d8c3f5a7e9d0b1c2d");
     const subida = f.llamadas.find((l) => l.metodo === "PUT")!;
     expect(subida.cabeceras.authorization).toBeUndefined(); // al almacén firmado nunca se le manda la clave
-    // F7-5: el vídeo no se carga entero en memoria: va como flujo leído del disco, con su tamaño declarado
-    expect(subida.cuerpo).toBeInstanceOf(ReadableStream);
+    // F7-5: el vídeo llega entero al almacén, leído del disco por trozos y con su tamaño declarado
+    expect(Buffer.from(subida.cuerpo as Uint8Array).toString()).toBe("video de prueba");
     expect(subida.cabeceras["content-length"]).toBe(String("video de prueba".length));
     expect(subida.cabeceras["content-type"]).toBe("video/mp4");
     expect(JSON.stringify(db.prepare("SELECT * FROM actividad").all()) + JSON.stringify(db.prepare("SELECT * FROM error_app").all())).not.toContain(CLAVE);

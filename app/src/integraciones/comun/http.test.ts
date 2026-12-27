@@ -42,7 +42,7 @@ describe("transporte: subir un archivo grande", () => {
   const MB = 1024 * 1024;
 
   it("300 MB salen del disco por trozos: tamaño declarado, sin «chunked», y la memoria no sube más de 50 MB", async () => {
-    const http = await import("node:http");
+    const { spawn } = await import("node:child_process");
     const fs = await import("node:fs");
     const os = await import("node:os");
     const path = await import("node:path");
@@ -51,49 +51,49 @@ describe("transporte: subir un archivo grande", () => {
     fs.closeSync(fs.openSync(archivo, "w"));
     fs.truncateSync(archivo, 300 * MB); // archivo hueco: ocupa 300 MB «de nombre», casi nada en disco
 
+    // El almacén de pega va en OTRO proceso: así la memoria que se mide aquí es solo la de quien envía. Cuenta lo que
+    // recibe y devuelve las cabeceras que vio.
+    const almacen = spawn(process.execPath, ["-e", `
+      const http = require("node:http");
+      const s = http.createServer((req, res) => {
+        let n = 0;
+        req.on("data", (t) => { n += t.length; });
+        req.on("end", () => res.end(JSON.stringify({ recibidos: n, cabeceras: req.headers })));
+      });
+      s.listen(0, "127.0.0.1", () => console.log(s.address().port));
+    `], { stdio: ["ignore", "pipe", "inherit"] });
+    const puerto = await new Promise<number>((listo) => almacen.stdout.once("data", (d: Buffer) => listo(Number(String(d).trim()))));
+
     // Memoria VIVA: se pide al recolector que limpie antes de medir. Sin eso se contaban los trozos ya usados y aún sin
-    // recoger (600 MB de basura en medio segundo), que no dicen nada de lo que la subida necesita de verdad.
+    // recoger, que no dicen nada de lo que la subida necesita de verdad.
     const v8 = await import("node:v8");
     const vm = await import("node:vm");
     v8.setFlagsFromString("--expose_gc");
     const recoger = vm.runInNewContext("gc") as () => void;
     const memoria = () => {
       recoger();
-      return process.memoryUsage().arrayBuffers; // lo que ocupan los trozos del archivo (va dentro de «external»)
+      return process.memoryUsage().arrayBuffers; // lo que ocupan los trozos del archivo
     };
     const base = memoria();
     let pico = base;
-    let recibidos = 0;
-    let proximaMedida = 32 * MB;
-    let cabeceras: Record<string, string | string[] | undefined> = {};
-    const servidor = http.createServer((req, res) => {
-      cabeceras = req.headers;
-      req.on("data", (trozo: Buffer) => {
-        recibidos += trozo.length;
-        if (recibidos >= proximaMedida) {
-          proximaMedida += 32 * MB; // unas 9 medidas a lo largo de la subida
-          pico = Math.max(pico, memoria());
-        }
-      });
-      req.on("end", () => res.end());
-    });
-    await new Promise<void>((listo) => servidor.listen(0, "127.0.0.1", listo));
+    const reloj = setInterval(() => (pico = Math.max(pico, memoria())), 10);
     try {
-      const puerto = (servidor.address() as { port: number }).port;
       const r = await transporte()({ // sin fetch puesto a mano: el camino de verdad
         metodo: "PUT",
         urlExterna: `http://127.0.0.1:${puerto}/sube`,
         binario: { archivo, tipo: "video/mp4" },
       });
+      const visto = r.cuerpo as { recibidos: number; cabeceras: Record<string, string | undefined> };
       expect(r.status).toBe(200);
-      expect(recibidos).toBe(300 * MB);
-      expect(cabeceras["content-length"]).toBe(String(300 * MB));
-      expect(cabeceras["transfer-encoding"]).toBeUndefined();
-      expect(cabeceras["content-type"]).toBe("video/mp4");
-      expect(cabeceras.authorization).toBeUndefined(); // al almacén firmado nunca se le manda la clave
+      expect(visto.recibidos).toBe(300 * MB);
+      expect(visto.cabeceras["content-length"]).toBe(String(300 * MB));
+      expect(visto.cabeceras["transfer-encoding"]).toBeUndefined();
+      expect(visto.cabeceras["content-type"]).toBe("video/mp4");
+      expect(visto.cabeceras.authorization).toBeUndefined(); // al almacén firmado nunca se le manda la clave
       expect((pico - base) / MB).toBeLessThan(50);
     } finally {
-      servidor.close();
+      clearInterval(reloj);
+      almacen.kill();
       fs.rmSync(carpeta, { recursive: true, force: true });
     }
   }, 60_000);
@@ -134,6 +134,28 @@ describe("transporte: subir un archivo grande", () => {
       const e = await transporte()({ metodo: "PUT", urlExterna: "http://127.0.0.1:9/sube", binario: { archivo, tipo: "video/mp4" } }).catch((x) => x);
       expect(e.codigo).toBe("sin_conexion");
     } finally {
+      fs.rmSync(carpeta, { recursive: true, force: true });
+    }
+  });
+
+  it("si alguien cambia el fetch global (las pruebas), el archivo también va por ese fetch y no sale a internet", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "mclips-subida-"));
+    const archivo = path.join(carpeta, "v.mp4");
+    fs.writeFileSync(archivo, "video de prueba");
+    const original = globalThis.fetch;
+    const vistas: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      vistas.push(url);
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch;
+    try {
+      await transporte()({ metodo: "PUT", urlExterna: "https://almacen.invalid/sube", binario: { archivo, tipo: "video/mp4" } });
+      expect(vistas).toEqual(["https://almacen.invalid/sube"]);
+    } finally {
+      globalThis.fetch = original;
       fs.rmSync(carpeta, { recursive: true, force: true });
     }
   });

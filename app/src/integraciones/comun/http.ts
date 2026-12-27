@@ -103,6 +103,15 @@ function subirPorTrozos(url: string, metodo: string, cabeceras: Record<string, s
   });
 }
 
+/** El fetch de Node, tal como estaba al cargar este archivo. Si alguien lo cambia después (las pruebas), se nota. */
+const FETCH_DE_NODE = globalThis.fetch;
+
+/**
+ * ¿La subida por trozos puede ir por el http de Node? Solo si nadie ha puesto otro fetch: ni en las opciones ni cambiando
+ * el global. Las pruebas ponen uno falso para no salir a internet, y ese fetch tiene que seguir viendo todas las llamadas.
+ */
+const sinFetchPuestoAMano = (o: OpcionesTransporte): boolean => !o.fetch && globalThis.fetch === FETCH_DE_NODE;
+
 const MAX_DETALLE = 300;
 
 function tapar(texto: string, clave: string | undefined): string {
@@ -148,7 +157,7 @@ export function crearTransporte(o: OpcionesTransporte) {
           // F7-5: por trozos. El tamaño va declarado: sin él saldría «chunked», que un almacén firmado puede rechazar.
           cabeceras['Content-Length'] = String(fs.statSync(p.binario.archivo).size);
           // Con un fetch puesto a mano (las pruebas, que no salen a internet) el archivo va como flujo por ese fetch.
-          if (o.fetch) body = Readable.toWeb(fs.createReadStream(p.binario.archivo)) as unknown as BodyInit;
+          if (!sinFetchPuestoAMano(o)) body = Readable.toWeb(fs.createReadStream(p.binario.archivo)) as unknown as BodyInit;
         } else {
           body = p.binario.datos as unknown as BodyInit;
         }
@@ -158,7 +167,7 @@ export function crearTransporte(o: OpcionesTransporte) {
       let respondio = false;
       let texto: string;
       try {
-        if (p.binario && 'archivo' in p.binario && !o.fetch) {
+        if (p.binario && 'archivo' in p.binario && sinFetchPuestoAMano(o)) {
           ({ status, texto } = await subirPorTrozos(url, p.metodo, cabeceras, p.binario.archivo, limite, () => (respondio = true)));
         } else {
           // `duplex: 'half'` lo exige fetch cuando el cuerpo es un flujo.
