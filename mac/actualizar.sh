@@ -84,6 +84,25 @@ NO_FORZAR="No se pudo actualizar sin forzar. No se ha cambiado nada de la app."
 # funciona también si la app vive en un disco externo; git no lo ve (no sale en «cambios locales» ni hace falta
 # .gitignore, que en una versión vieja no lo tendría) y nunca puede quedar dentro de datos/. Si todo va bien (o se vuelve
 # atrás sin fallos), se borra: ver apartar_respaldo.
+# El respaldo ya no hace falta: se borra (informe 32 §6, sí del dueño el 14-dic), pero SOLO si es de verdad la carpeta que
+# creó este script: no vacía, carpeta y no enlace, justo dentro de $DIR_GIT con el nombre mclips-respaldo.XXXXXX (ruta real,
+# sin «..» ni enlaces) y nunca /, $HOME ni $RAIZ. Si alguna guarda falla, no se toca nada (ni se mueve: una ruta rara no
+# se lleva a ningún sitio). Si las guardas pasan y el borrado no acaba, se aparta a la carpeta temporal (macOS la vacía
+# sola) y, si tampoco se puede, se queda en .git/. Cuando falla la vuelta atrás no se llama: el respaldo sigue ahí para
+# recuperarlo a mano.
+apartar_respaldo() {
+  [ -n "$RESPALDO" ] && [ -d "$RESPALDO" ] || return 0
+  local real="${RESPALDO:A}" padre="${DIR_GIT:-}"
+  [ -n "$padre" ] && padre="${padre:A}"
+  if [ -n "$padre" ] && [ ! -L "$RESPALDO" ] && [ -d "$real" ] \
+    && [[ "${real:h}" == "$padre" && "${real:t}" == mclips-respaldo.?* ]] \
+    && [ "$real" != "/" ] && [ "$real" != "${${HOME:-/}:A}" ] && [ "$real" != "${RAIZ:A}" ]; then
+    rm -rf -- "$real" 2>/dev/null && return 0
+    [ -d "$real" ] && mv "$real" "${TMPDIR:-/tmp}/" 2>/dev/null
+  fi
+  return 0
+}
+# F7-51: si se para antes de cambiar nada de la app, el respaldo no sirve y no se deja dentro de .git/.
 ANTES="$(git -C "$RAIZ" rev-parse HEAD 2>/dev/null)"
 INSTALADO=(app/node_modules app/.next cli/node_modules)
 RESPALDO=""
@@ -98,7 +117,7 @@ if (( ! SIMULAR )); then
     # («/.» : si el clon dejó la carpeta creada, cp -R sin él la copiaría anidada, node_modules/node_modules).
     if ! cp -cR "$RAIZ/$d" "$RESPALDO/antes/$d" 2>/dev/null; then
       mkdir -p "$RESPALDO/antes/$d" && cp -R "$RAIZ/$d/." "$RESPALDO/antes/$d" \
-        || { echo "No pude guardar una copia de $d. No se ha cambiado nada de la app."; exit 1; }
+        || { echo "No pude guardar una copia de $d. No se ha cambiado nada de la app."; apartar_respaldo; exit 1; }
     fi
   done
 fi
@@ -137,39 +156,21 @@ volver_a_la_de_antes() {
   echo "Revisa la conexión a internet y vuelve a actualizar. Si vuelve a fallar, mándanos los mensajes de arriba."
   exit 1
 }
-# El respaldo ya no hace falta: se borra (informe 32 §6, sí del dueño el 14-dic), pero SOLO si es de verdad la carpeta que
-# creó este script: no vacía, carpeta y no enlace, justo dentro de $DIR_GIT con el nombre mclips-respaldo.XXXXXX (ruta real,
-# sin «..» ni enlaces) y nunca /, $HOME ni $RAIZ. Si alguna guarda falla, no se toca nada (ni se mueve: una ruta rara no
-# se lleva a ningún sitio). Si las guardas pasan y el borrado no acaba, se aparta a la carpeta temporal (macOS la vacía
-# sola) y, si tampoco se puede, se queda en .git/. Cuando falla la vuelta atrás no se llama: el respaldo sigue ahí para
-# recuperarlo a mano.
-apartar_respaldo() {
-  [ -n "$RESPALDO" ] && [ -d "$RESPALDO" ] || return 0
-  local real="${RESPALDO:A}" padre="${DIR_GIT:-}"
-  [ -n "$padre" ] && padre="${padre:A}"
-  if [ -n "$padre" ] && [ ! -L "$RESPALDO" ] && [ -d "$real" ] \
-    && [[ "${real:h}" == "$padre" && "${real:t}" == mclips-respaldo.?* ]] \
-    && [ "$real" != "/" ] && [ "$real" != "${${HOME:-/}:A}" ] && [ "$real" != "${RAIZ:A}" ]; then
-    rm -rf -- "$real" 2>/dev/null && return 0
-    [ -d "$real" ] && mv "$real" "${TMPDIR:-/tmp}/" 2>/dev/null
-  fi
-  return 0
-}
 BUNDLE=("$RAIZ"/mac/*.bundle(N.om[1]))
 if (( ${#BUNDLE} )); then
   BUNDLE="${BUNDLE[1]}"
   RAMA="$(git -C "$RAIZ" symbolic-ref --short HEAD 2>/dev/null || echo main)"
   echo "  · actualizar desde ${BUNDLE:t} (en la carpeta mac)"
   git -C "$RAIZ" bundle verify -q "$BUNDLE" >/dev/null 2>&1 || {
-    echo "${BUNDLE:t} no es una actualización válida para esta carpeta (¿está incompleto o es de otra versión?). Pide el archivo otra vez. No se ha cambiado nada de la app."; exit 1; }
-  hacer git -C "$RAIZ" pull --ff-only "$BUNDLE" "$RAMA" || { echo "$NO_FORZAR"; exit 1; }
+    echo "${BUNDLE:t} no es una actualización válida para esta carpeta (¿está incompleto o es de otra versión?). Pide el archivo otra vez. No se ha cambiado nada de la app."; apartar_respaldo; exit 1; }
+  hacer git -C "$RAIZ" pull --ff-only "$BUNDLE" "$RAMA" || { echo "$NO_FORZAR"; apartar_respaldo; exit 1; }
 else
   echo "  · bajar la versión nueva"
   hacer git -C "$RAIZ" pull --ff-only || {
     if [ -z "$(git -C "$RAIZ" remote 2>/dev/null)" ]; then
       echo "No hay ningún archivo de actualización (.bundle) en la carpeta mac. Deja ahí el que te hemos mandado y vuelve a actualizar."
     else echo "$NO_FORZAR"; fi
-    exit 1; }
+    apartar_respaldo; exit 1; }
 fi
 
 # 3. Dependencias

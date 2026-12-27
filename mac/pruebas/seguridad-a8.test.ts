@@ -1,7 +1,7 @@
 // Seguridad de los scripts de mac/ (A8, noche 11→12 dic). Todo en carpetas temporales con programas falsos:
 // nunca se toca la instalación real del dueño ni su llavero.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -214,6 +214,36 @@ describe('mac/actualizar.sh · si falla, vuelve a la versión de antes', () => {
     // 32 §6 (sí del dueño, 14-dic): el respaldo ya no hace falta y se borra; ni junto a la app ni en la carpeta temporal.
     expect(respaldosQueQuedan()).toEqual([]);
   });
+
+  // F7-51: si la actualización se para ANTES de cambiar nada (archivo de actualización malo, no se puede avanzar sin
+  // forzar, no hay de dónde bajar, o no se pudo copiar lo instalado), la copia de seguridad no sirve para nada y se
+  // quedaba para siempre dentro de .git/ (una copia entera de node_modules y .next por cada intento).
+  for (const [caso, preparar, mensaje] of [
+    ['el .bundle está roto', () => writeFileSync(path.join(raiz, 'mac', 'maestria-2026-12-20.bundle'), 'esto no es un bundle'), /no es una actualización válida/],
+    ['no se puede avanzar sin forzar', () => {
+      writeFileSync(path.join(raiz, 'app', 'pagina.txt'), 'cambio mío ya guardado\n');
+      git(raiz, ['commit', '-qam', 'cambio local']);
+    }, /sin forzar/],
+    ['no hay .bundle ni repositorio del que bajar', () => rmSync(path.join(raiz, 'mac', 'maestria-2026-12-20.bundle')), /archivo de actualización/],
+    ['no se puede copiar lo instalado', () => falso('cp', 'exit 1'), /No pude guardar una copia/],
+  ] as const) {
+    it(`F7-51: si se para sin cambiar nada (${caso}), no deja la copia de seguridad dentro de .git`, () => {
+      const { registro } = instalacionVieja();
+      preparar();
+      const antes = git(raiz, ['rev-parse', 'HEAD']);
+      falso('npm', `echo "npm $*" >> "${registro}"\nexit 0`);
+      falso('npx', `echo "npx $*" >> "${registro}"\nexit 0`);
+      const r = correr(ACTUALIZAR, []);
+      expect(r.status, r.stdout + r.stderr).toBe(1);
+      expect(r.stdout).toMatch(mensaje);
+      expect(respaldosQueQuedan()).toEqual([]);
+      // y de verdad no se ha cambiado nada: mismo código, mismas dependencias y compilación, y no se llamó a npm
+      expect(git(raiz, ['rev-parse', 'HEAD'])).toBe(antes);
+      expect(readFileSync(path.join(raiz, 'app', 'node_modules', 'marca.txt'), 'utf8')).toBe('dependencias v1');
+      expect(readFileSync(path.join(raiz, 'app', '.next', 'BUILD_ID'), 'utf8')).toBe('compilación v1');
+      expect(readFileSync(registro, 'utf8')).toBe('');
+    });
+  }
 
   // 32 §6: el borrado solo toca la carpeta que el script creó (.git/mclips-respaldo.XXXXXX). Con otra ruta no se borra nada.
   for (const [caso, ruta] of [
