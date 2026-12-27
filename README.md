@@ -1,0 +1,46 @@
+# Content Dashboard Maestria
+
+App para Mac que convierte tus vídeos en reels, carruseles y publicaciones. Funciona entera en tu equipo: tus vídeos,
+tus datos y tus claves no salen de él.
+
+En las pantallas y en las guías todavía aparece con su nombre anterior, «Maestria Clips».
+
+## Instalar y usar
+
+Sigue [docs/INSTALAR.md](docs/INSTALAR.md). No hace falta saber programar: casi todo se hace con doble clic.
+
+**Para usar la app no necesitas nada de lo que viene a continuación.** Las pruebas solo hacen falta si vas a cambiar
+el código.
+
+## Pasar las pruebas
+
+Las pruebas de los motores (Python) usan pytest, que no viene con la instalación normal. Se instala una vez, desde la
+carpeta del proyecto:
+
+```bash
+.venv/bin/python -m pip install -r motores/requirements-dev.txt
+```
+
+Y se lanzan así (unos 5 minutos, en paralelo):
+
+```bash
+.venv/bin/python -m pytest -q -n 6 motores
+```
+
+Un archivo suelto:
+
+```bash
+.venv/bin/python -m pytest -q motores/versiones/pruebas/test_marca.py
+```
+
+Las pruebas **no renderizan vídeo**: las que lanzan HyperFrames o Blender de verdad se saltan. Para pasarlas también,
+a propósito, pon `MCLIPS_CON_RENDER=1` delante del comando.
+
+El resto de pruebas:
+
+| Dónde | Comando |
+|---|---|
+| `app/` | `npx vitest run`, `npx tsc --noEmit` y `npx eslint .` |
+| `cli/` | `npm test` |
+
+No lances `vitest` desde la raíz del proyecto.
