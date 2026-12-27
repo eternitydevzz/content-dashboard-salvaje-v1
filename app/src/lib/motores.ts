@@ -70,6 +70,28 @@ export function cancelarMotor(trabajo_id: string): boolean {
   return true;
 }
 
+/**
+ * F7-11: trabajos que la persona ha cancelado mientras NO había un motor en marcha (Claude preparando la edición). No se
+ * puede cortar la llamada a Claude que esté en curso: el trabajo se para en el paso siguiente (exigirNoCancelado) y, como
+ * muy tarde, antes de lanzar su motor.
+ */
+const cancelados = new Set<string>();
+
+/** Deja apuntado que ese trabajo está cancelado y para su motor si tiene uno en marcha. */
+export function pedirCancelacion(trabajo_id: string): void {
+  cancelados.add(trabajo_id);
+  cancelarMotor(trabajo_id);
+}
+
+/** ¿Ese error es el «cancelado» de un trabajo que paró la persona? (F7-10: no se trata como un fallo cualquiera). */
+export const esCancelado = (e: unknown): boolean => (e as { codigo?: unknown } | null)?.codigo === "cancelado";
+
+/** Lanza «cancelado» si la persona canceló ese trabajo. Se llama entre paso y paso de la preparación. */
+export function exigirNoCancelado(trabajo_id: string): void {
+  if (!cancelados.delete(trabajo_id)) return;
+  throw new ErrorMotorApp("cancelado", "Cancelaste el trabajo.", "cancelado por la persona");
+}
+
 /** Cómo se lanza un motor (F10): el Python del sistema y, salvo en Windows (sin grupos de procesos), en su propio grupo. */
 export function lanzamientoMotor(o: OpcionesPlataforma = {}): { programa: string; detached: boolean } {
   return { programa: programaPython(o), detached: !esWindows(o.plataforma) };
@@ -120,6 +142,7 @@ function traerEntrada(origen: string, destino: string): void {
 }
 
 export async function ejecutarMotor(p: PedidoMotor): Promise<ResultadoMotor> {
+  exigirNoCancelado(p.trabajo_id); // F7-11: un trabajo cancelado mientras se preparaba no llega a lanzar su motor
   const raiz = raizProyecto();
   const script = path.join(raiz, "motores", p.motor, "ejecutar.py");
   if (!NOMBRE.test(p.motor) || !fs.existsSync(script)) {

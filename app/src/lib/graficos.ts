@@ -8,6 +8,7 @@ import path from "node:path";
 import { pedirJsonAClaude } from "./ia";
 import { carpetaDatos } from "./base";
 import { simulando } from "./conexiones";
+import { esCancelado } from "./motores";
 import { coloresDeMarca, hayBlender, objeto3d as objeto3dDeBlender } from "./blender";
 
 import { CAMPOS, OBJETOS_3D, OBLIGATORIOS, QUE_ES, TIPOS_GRAFICO, validarGraficosEstilo, type TipoGrafico } from "./graficos-reglas";
@@ -186,7 +187,7 @@ export async function planificarGraficos(
 
 
 /** Hace con Blender los objeto3d de la lista (con los colores de spec.brand) y los deja junto al spec; quita los que fallen. */
-async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ lista: GraficoClip[]; entradas: Record<string, string> }> {
+export async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: string, ids: { trabajo_id: string; marca_id: string }): Promise<{ lista: GraficoClip[]; entradas: Record<string, string> }> {
   if (!lista.some((x) => x.tipo === "objeto3d")) return { lista, entradas: {} };
   const colores = coloresDeMarca(spec);
   const dir = path.join(path.dirname(rutaSpec), "3d");
@@ -207,7 +208,8 @@ async function hacerObjetos3d(lista: GraficoClip[], spec: Obj, rutaSpec: string,
       entradas[`obj3d_${n}`] = destino;
       final.push({ ...x, archivo: `assets/3d/obj3d_${n}.webm`, origen: destino });
       n++;
-    } catch {
+    } catch (e) {
+      if (esCancelado(e)) throw e; // F7-10: cancelar no es un fallo del objeto: la edición se para
       // Blender falló con este objeto: se quita y los demás gráficos siguen
     }
   }

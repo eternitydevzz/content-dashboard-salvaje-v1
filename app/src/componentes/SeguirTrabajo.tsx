@@ -148,7 +148,8 @@ export function SeguirTrabajo({ id, alTerminar }: { id: string; alTerminar?: (t:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, vuelta]);
 
-  // M5-3: parar el motor en curso; el seguimiento ve el trabajo «fallido» con «cancelado» y lo dice como cualquier fallo.
+  // M5-3 y F7-11: parar el trabajo (en la cola, preparándose o con su motor en marcha); el seguimiento lo ve «fallido» con
+  // «cancelado» y lo dice como cualquier fallo.
   // Si cancelar falla (sin red, ya terminado…), se dice junto al botón: antes no pasaba nada y no se sabía por qué.
   const [noCancelado, setNoCancelado] = useState(false);
   const cancelar = async () => {
@@ -176,10 +177,11 @@ export function SeguirTrabajoVista({ visto, fallo, alReintentar, alCancelar, noC
       <span className={`chip ${estado === "hecho" ? "ok" : estado === "fallido" ? "mal" : "gris"}`}>{t(`trabajo.${estado}`)}</span>
       {vivo && <BarraProgreso progreso={visto?.progreso} paso={pasoEnIdioma(visto?.paso, idioma)} etiqueta={t("n5.progreso")} />}
       {estado === "en_cola" && <span className="sub">{t("trabajo.espera_turno")}</span>}
-      {estado === "en_curso" && alCancelar && (
+      {/* F7-11: también lo que espera en la cola se puede cancelar (se quita sin llegar a arrancar). */}
+      {vivo && alCancelar && (
         <button type="button" className="btn btn-borde" onClick={alCancelar}>{t("trabajo.cancelar")}</button>
       )}
-      {estado === "en_curso" && noCancelado && <span role="alert" className="aviso-caja">{t("trabajo.no_cancelado")}</span>}
+      {vivo && noCancelado && <span role="alert" className="aviso-caja">{t("trabajo.no_cancelado")}</span>}
     </p>
   );
 }

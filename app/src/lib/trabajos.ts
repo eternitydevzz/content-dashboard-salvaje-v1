@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { carpetaDatos } from "./base";
 import { encolarSiguientePaso } from "./cadena-preparar";
-import { carpetaTrabajo, ejecutarMotor } from "./motores";
+import { carpetaTrabajo, ejecutarMotor, exigirNoCancelado } from "./motores";
 import { gancho, alFallar, recortarTramo, type Dominio, type PasoRecortar } from "./pipeline";
 import { ErrorApiLocal } from "./api";
 import { espacioLibre } from "./sistema";
@@ -30,6 +30,12 @@ export const MINIMO_LIBRE_PESADO_BYTES = 2 * 1024 ** 3;
 export const MENSAJE_SIN_ESPACIO = "No queda espacio en el disco: libera espacio o limpia lo publicado en «Claude CLI y MCP».";
 
 /** Motores de vídeo y Whisper: una sola tarea pesada a la vez (FR-041). */
+/**
+ * F7-11: los trabajos que, antes de lanzar su motor, pasan un rato preparándose con Claude (gráficos, rótulo y B-roll de una
+ * edición; los ganchos de las versiones). Se pueden cancelar también en ese rato, aunque no haya ningún motor en marcha.
+ */
+export const SE_CANCELA_PREPARANDO: readonly string[] = ["reelkit", "versiones"];
+
 const MOTORES: { tipo: string; pesado: boolean }[] = [
   { tipo: "transcribir", pesado: true },
   { tipo: "recortar", pesado: true },
@@ -106,6 +112,8 @@ export function colaDeLaApp(db: Database.Database): Cola {
         // F2-18: por dónde va la barra al empezar el motor; el motor llena lo que queda.
         let base = previo ? PARTE_RECORTAR : 0;
         const avisar = (paso: string) => ctx.avisar((base += PARTE_PREPARAR), paso);
+        // F7-11: entre paso y paso de la preparación se mira si la persona canceló (a Claude no se le puede cortar a mitad).
+        const sigue = () => exigirNoCancelado(ctx.trabajo_id);
         let dominio = e.dominio ?? {};
         const r = await (async () => {
           let entradas = previo ? { ...e.entradas, video: await recortarTramo(ctx, previo, (p, paso) => ctx.avisar(p * PARTE_RECORTAR, paso)) } : e.entradas;
@@ -117,17 +125,21 @@ export function colaDeLaApp(db: Database.Database): Cola {
               // Validar un estilo renderiza con el spec.json del propio estilo: gráficos y B-roll se planifican sobre una
               // copia en la carpeta del trabajo; si no, quedaban escritos en el estilo y toda edición los repetía (14-dic).
               entradas = { ...entradas, ...copiaSiEsDeEstilo(entradas.spec, ctx.trabajo_id) };
+              sigue();
               const gr = await planificarGraficos(db, quien, entradas.spec, entradas.transcripcion, ctx.trabajo_id, avisar);
+              sigue();
               avisoGraficos = gr.aviso;
               entradas = { ...entradas, ...gr.entradas };
               // 23-dic: la frase del rótulo la escribe Claude, solo al editar un clip (validar un estilo no gasta por esto).
               const rot = e.dominio?.clip_id ? await planificarRotulo(db, quien, entradas.spec, entradas.transcripcion, avisar) : null;
               if (rot) avisoGraficos = avisoGraficos ? `${avisoGraficos} ${rot}` : rot;
+              sigue();
               // Diseño 2026-12-14 broll: después, el B-roll (stock, tramos de otros brutos de la persona o capturas de páginas oficiales del clip).
               const clip = e.dominio?.clip_id ? (db.prepare("SELECT bruto_id FROM clip WHERE id = ?").get(e.dominio.clip_id) as { bruto_id: string | null } | undefined) : undefined;
               const b = await planificarBroll(db, quien, entradas.spec, entradas.transcripcion, clip?.bruto_id ?? null, (e.dominio?.clip_id as string | undefined) ?? null, avisar);
               entradas = { ...entradas, ...b.entradas };
               avisoBroll = b.aviso;
+              sigue();
               // Diseño 2026-12-14 gancho-3d: el objeto 3D de Blender que pide el gancho (o el ya hecho de la edición base).
               const g3 = await prepararObjetoGancho(entradas.spec, { trabajo_id: ctx.trabajo_id, marca_id: ctx.marca_id }, avisar);
               entradas = { ...entradas, ...g3.entradas };

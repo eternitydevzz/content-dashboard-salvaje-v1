@@ -143,6 +143,21 @@ export class Cola {
     this.avisarSiVacia();
   }
 
+  /**
+   * F7-11: quita de la cola un trabajo que aún espera su turno. Queda «fallido» con el código «cancelado» y no llega a
+   * arrancar. false si ya no está en espera (arrancó, terminó o no existe).
+   */
+  cancelarEnEspera(id: string): boolean {
+    if (this.enMarcha.has(id)) return false;
+    const r = this.db
+      .prepare("UPDATE trabajo SET estado = 'fallido', resultado_json = ?, actualizado_en = ? WHERE id = ? AND estado = 'en_cola' AND eliminado_en IS NULL")
+      .run(JSON.stringify({ error: "Cancelaste el trabajo.", codigo: "cancelado" }), ahoraIso(), id);
+    if (r.changes !== 1) return false;
+    this.eventos.emit(id, { progreso: -1, paso: "fallido" });
+    this.avisarSiVacia();
+    return true;
+  }
+
   private async ejecutar(f: Record<string, unknown>): Promise<void> {
     const id = f.id as string;
     const tipo = f.tipo as string;
