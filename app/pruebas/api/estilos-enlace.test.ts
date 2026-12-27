@@ -332,6 +332,74 @@ describe("POST /api/estilos/enlace", () => {
   });
 });
 
+// F7-9: si el análisis falla después de pagar el crédito de ScrapeCreators, el reel ya bajado no se tira. Al volver a
+// intentarlo con el mismo enlace se usa ese reel: 0 créditos.
+describe("F7-9 · no tirar el reel ya pagado", () => {
+  const MALO = { spec: { ...SPEC_BUENO, scenes: [{ id: "a" }] }, analisis: ANALISIS };
+  const BUENO = { spec: SPEC_BUENO, analisis: ANALISIS };
+  const pendientes = () => {
+    const d = path.join(datos, "reels-pendientes");
+    return fs.existsSync(d) ? fs.readdirSync(d).filter((x) => fs.existsSync(path.join(d, x, "reel.mp4"))) : [];
+  };
+
+  it("si el análisis falla, el estilo no queda pero el reel bajado se guarda para reintentar", async () => {
+    claude(MALO);
+    const { estilo_id, trabajo } = await crear();
+    expect(trabajo.estado).toBe("fallido");
+    expect(fs.existsSync(path.join(datos, "estilos", estilo_id))).toBe(false);
+    expect(gastos()).toBe(1);
+    expect(pendientes()).toHaveLength(1);
+  });
+
+  it("al reintentar el mismo enlace: la vista previa anuncia 0 créditos y el estilo sale sin gastar otro (1 sola llamada a ScrapeCreators)", async () => {
+    claude(MALO);
+    await crear();
+    expect(gastos()).toBe(1);
+    const v = await (await pedirPrevia({ url: URL_REEL, nombre: "Copiado" })).json();
+    expect(v.coste_creditos).toBe(0);
+    expect(v.que_pasara).toMatch(/ya está bajado/);
+    expect(v.que_pasara).toMatch(/0 créditos/);
+    expect(v.que_pasara_en).toMatch(/0 credits/);
+    expect(v.requiere_confirmacion_extra).toBe(false);
+
+    llamadas = [];
+    claude(BUENO);
+    const { estilo_id, trabajo } = await crear();
+    expect(trabajo.estado, JSON.stringify(trabajo.resultado)).toBe("hecho");
+    expect(gastos()).toBe(1); // sigue en 1: no se pidió otra vez a ScrapeCreators
+    expect(fs.existsSync(path.join(datos, "trabajos", trabajo.id, "descargar"))).toBe(false); // ni se volvió a bajar
+    expect(fs.existsSync(path.join(datos, "estilos", estilo_id, "referencia", "reel.mp4"))).toBe(true);
+    expect(pendientes()).toEqual([]); // el reel guardado ya está en su estilo
+  });
+
+  it("otro enlace distinto no usa ese reel: cuesta su crédito", async () => {
+    claude(MALO);
+    await crear();
+    const v = await (await pedirPrevia({ url: "https://www.instagram.com/reel/OTROREEL123/", nombre: "Otro" })).json();
+    expect(v.coste_creditos).toBe(1);
+    expect(v.que_pasara).toMatch(/1 crédito/);
+  });
+
+  it("un reel guardado hace más de 30 días ya no se usa (y se borra)", async () => {
+    claude(MALO);
+    await crear();
+    const carpeta = path.join(datos, "reels-pendientes", pendientes()[0]);
+    const viejo = (Date.now() - 31 * 24 * 3600_000) / 1000;
+    fs.utimesSync(path.join(carpeta, "pendiente.json"), viejo, viejo);
+    const v = await (await pedirPrevia({ url: URL_REEL, nombre: "Copiado" })).json();
+    expect(v.coste_creditos).toBe(1);
+    expect(fs.existsSync(carpeta)).toBe(false);
+  });
+
+  it("si el reintento también falla, el reel sigue guardado: el tercero tampoco paga", async () => {
+    claude(MALO);
+    await crear();
+    await crear();
+    expect(gastos()).toBe(1);
+    expect(pendientes()).toHaveLength(1);
+  });
+});
+
 describe("T1 · carpeta del estilo copiado (V2-FR-060)", () => {
   it("la carpeta elegida en la vista previa viaja con el token y el estilo nace en ella", async () => {
     claude({ spec: SPEC_BUENO, analisis: ANALISIS });

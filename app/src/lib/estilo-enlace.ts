@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import type Database from "better-sqlite3";
 import { ErrorApiLocal } from "./api";
@@ -83,7 +84,67 @@ export function nombreLibre(db: Database.Database, marca_id: string, base: strin
   return nombre;
 }
 
-export function quePasaraEnlace(url: string): { que_pasara: string; que_pasara_en: string } {
+// ── F7-9 · El reel ya pagado no se tira ──
+// Si el análisis falla después de bajar el reel (Claude devuelve algo que no vale, o el nombre se ocupa mientras tanto),
+// el crédito de ScrapeCreators ya está gastado. El reel se aparta aquí y el siguiente intento con el MISMO enlace lo usa
+// sin pedir nada a ScrapeCreators: 0 créditos. Solo para «Estilo desde un enlace»; el clon de Competencia borra siempre
+// el reel si falla (diseño competencia §7.4).
+
+/** Días que se guarda un reel pendiente; después se borra solo (no queda en el disco para siempre). */
+const DIAS_REEL_PENDIENTE = 30;
+const raizPendientes = () => path.join(carpetaDatos(), "reels-pendientes");
+const carpetaPendiente = (marca_id: string, url: string) => path.join(raizPendientes(), createHash("sha1").update(`${marca_id}\n${url}`).digest("hex"));
+const caducado = (carpeta: string): boolean => {
+  try {
+    return Date.now() - fs.statSync(path.join(carpeta, "pendiente.json")).mtimeMs > DIAS_REEL_PENDIENTE * 24 * 3600_000;
+  } catch {
+    return true; // sin su ficha no se sabe de qué enlace es: no vale
+  }
+};
+
+/** El reel ya bajado de ese enlace para esa marca, si lo hay y no ha caducado (los caducados se borran al mirar). */
+export function reelPendiente(marca_id: string, url: string): { reel: string; cancion: string | null } | null {
+  const carpeta = carpetaPendiente(marca_id, url);
+  const reel = path.join(carpeta, "reel.mp4");
+  if (!fs.existsSync(carpeta)) return null;
+  if (caducado(carpeta) || !fs.existsSync(reel)) {
+    fs.rmSync(carpeta, { recursive: true, force: true });
+    return null;
+  }
+  try {
+    const f = JSON.parse(fs.readFileSync(path.join(carpeta, "pendiente.json"), "utf8")) as { url?: unknown; cancion?: unknown };
+    if (f.url !== url) return null;
+    return { reel, cancion: typeof f.cancion === "string" ? f.cancion : null };
+  } catch {
+    return null;
+  }
+}
+
+/** Aparta el reel bajado de un análisis que ha fallado. Si no se puede apartar, se pierde como antes: nunca tapa el fallo de verdad. */
+function guardarReelPendiente(marca_id: string, url: string, reel: string, cancion: string | null): void {
+  try {
+    const carpeta = carpetaPendiente(marca_id, url);
+    fs.mkdirSync(carpeta, { recursive: true });
+    fs.renameSync(reel, path.join(carpeta, "reel.mp4"));
+    fs.writeFileSync(path.join(carpeta, "pendiente.json"), JSON.stringify({ url, cancion, guardado_en: ahoraIso() }));
+    // de paso, fuera los de otros enlaces que ya caducaron
+    for (const otra of fs.readdirSync(raizPendientes())) {
+      const c = path.join(raizPendientes(), otra);
+      if (c !== carpeta && caducado(c)) fs.rmSync(c, { recursive: true, force: true });
+    }
+  } catch {
+    // sin reel apartado: el siguiente intento vuelve a pedirlo, como antes de F7-9
+  }
+}
+
+/** `yaBajado` (F7-9): hay un reel de ese enlace guardado de un intento que falló; no se gasta ningún crédito. */
+export function quePasaraEnlace(url: string, yaBajado = false): { que_pasara: string; que_pasara_en: string } {
+  if (yaBajado) {
+    return {
+      que_pasara: `El Reel ${url} ya está bajado de un intento anterior que no terminó: no se pide otra vez a ScrapeCreators (0 créditos). Claude copiará cómo está editado. El estilo nace en borrador y se prueba solo en tu vídeo transcrito más reciente (sin créditos); si no tienes, eliges una muestra después.`,
+      que_pasara_en: `The Reel ${url} is already downloaded from an earlier attempt that did not finish: it is not fetched from ScrapeCreators again (0 credits). Claude will copy how it is edited. The style starts as a draft and is tested by itself on your most recent transcribed video (no credits); if you have none, you choose a sample later.`,
+    };
+  }
   return {
     que_pasara: `Se pedirá el Reel ${url} a ScrapeCreators (1 crédito), se bajará el vídeo y Claude copiará cómo está editado. El estilo nace en borrador y se prueba solo en tu vídeo transcrito más reciente (sin créditos); si no tienes, eliges una muestra después.`,
     que_pasara_en: `The Reel ${url} will be fetched with ScrapeCreators (1 credit), the video will be downloaded and Claude will copy how it is edited. The style starts as a draft and is tested by itself on your most recent transcribed video (no credits); if you have none, you choose a sample later.`,
@@ -695,13 +756,21 @@ export async function analizarReel(db: Database.Database, ids: { marca_id: strin
   }
   const reel = rutaReelGuardado(dir);
   let fallo = false;
+  let cancion: string | null = null;
   try {
     fs.mkdirSync(referencia, { recursive: true });
-    let cancion: string | null = null;
+    // F7-9: el reel de este enlace ya pagado en un intento que falló (nunca en un clon de Competencia).
+    const pendiente = existente || competencia ? null : reelPendiente(ids.marca_id, e.url);
     if (existente) {
       // Sin ScrapeCreators ni descarga (0 créditos). Fotogramas y ráfagas, de cero.
       if (!fs.existsSync(reel)) throw sinReel();
       for (const d of ["fotogramas", "rafagas"]) fs.rmSync(path.join(referencia, d), { recursive: true, force: true });
+    } else if (pendiente) {
+      // Sin ScrapeCreators ni descarga: 0 créditos. Se mueve a la carpeta del estilo nuevo.
+      ctx.avisar(0.15, "usando el reel ya bajado");
+      fs.renameSync(pendiente.reel, reel);
+      fs.rmSync(path.dirname(pendiente.reel), { recursive: true, force: true });
+      cancion = pendiente.cancion;
     } else cancion = await bajarReel(db, ids, e.url, competencia?.red ?? null, ctx, reel);
     const duracion = await medirDuracion(reel);
     if (duracion === null) throw new ErrorApiLocal("video_ilegible", "El vídeo del Reel no se puede leer.", 502, { mensaje_en: "The Reel's video can't be read." });
@@ -818,7 +887,11 @@ export async function analizarReel(db: Database.Database, ids: { marca_id: strin
     return { datos: { estilo_id: e.estilo_id, nombre, ...prueba } };
   } catch (err) {
     fallo = true;
-    if (!db.prepare("SELECT 1 FROM estilo WHERE id = ?").get(e.estilo_id)) fs.rmSync(dir, { recursive: true, force: true });
+    if (!db.prepare("SELECT 1 FROM estilo WHERE id = ?").get(e.estilo_id)) {
+      // F7-9: el estilo no llegó a crearse, pero el reel ya está pagado: se aparta para el siguiente intento.
+      if (!competencia && !existente && fs.existsSync(reel)) guardarReelPendiente(ids.marca_id, e.url, reel, cancion);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     throw err;
   } finally {
     if (competencia) quitarDescargaDelTrabajo(referencia, ctx.trabajo_id, borrarReelDescargado(fallo));

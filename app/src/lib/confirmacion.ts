@@ -36,6 +36,16 @@ export function consumirToken<T = unknown>(accion: string, marca_id: string, tok
   return p.carga as T;
 }
 
+/**
+ * La carga de un token SIN gastarlo, o null si no vale (otra acción, otra marca, caducado o inventado). Para decidir algo
+ * antes de consumirlo (F7-9: si lo que se va a hacer ya no cuesta créditos, el tope no cuenta). Quien ejecuta sigue
+ * usando consumirToken.
+ */
+export function mirarToken<T = unknown>(accion: string, marca_id: string, token: unknown, ahora: number = Date.now()): T | null {
+  const p = typeof token === "string" ? pendientes.get(token) : undefined;
+  return p && p.accion === accion && p.marca_id === marca_id && p.expira >= ahora ? (p.carga as T) : null;
+}
+
 /** Solo para pruebas. */
 export function olvidarTokens(): void {
   pendientes.clear();

@@ -3,9 +3,9 @@
 // aparece en borrador cuando el trabajo termina bien (resultado.datos.estilo_id), en la carpeta elegida en la vista previa.
 import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
-import { consumirToken } from "@/lib/confirmacion";
+import { consumirToken, mirarToken } from "@/lib/confirmacion";
 import { estadoTope } from "@/lib/competencia";
-import { CREDITOS_ESTILO_ENLACE, exigirNombreLibre } from "@/lib/estilo-enlace";
+import { CREDITOS_ESTILO_ENLACE, exigirNombreLibre, reelPendiente } from "@/lib/estilo-enlace";
 import { colaDeLaApp, MENSAJE_SIN_ESPACIO, MINIMO_LIBRE_PESADO_BYTES } from "@/lib/trabajos";
 import { espacioLibre } from "@/lib/sistema";
 import { nuevoId } from "@/lib/ulid";
@@ -19,7 +19,10 @@ export const POST = conSesion("estilo.enlace", async (req, ctx) => {
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {
     throw new ErrorApiLocal("sin_confirmacion", "Esto gasta créditos: pide antes la vista previa y confirma con su token.", 400, { mensaje_en: "This spends credits: ask for the preview first and confirm with its token." });
   }
-  if (estadoTope(ctx.db, ctx.marca_id, CREDITOS_ESTILO_ENLACE).supera && cuerpo.confirmar_tope !== true) {
+  // F7-9: si el reel de ese enlace ya está bajado de un intento que falló, no se gasta ningún crédito y el tope no cuenta.
+  const pedido = mirarToken<{ url?: string }>("estilo_enlace", ctx.marca_id, cuerpo.token_confirmacion);
+  const gratis = !!pedido?.url && reelPendiente(ctx.marca_id, pedido.url) !== null;
+  if (!gratis && estadoTope(ctx.db, ctx.marca_id, CREDITOS_ESTILO_ENLACE).supera && cuerpo.confirmar_tope !== true) {
     throw new ErrorApiLocal("tope_alcanzado", "Con esto alcanzarías o superarías tu tope mensual de créditos. Si de verdad quieres gastarlo, confirma también «confirmar_tope».", 409, {
       mensaje_en: "This would reach or go over your monthly credit limit. If you really want to spend it, also confirm \"confirmar_tope\".",
     });
