@@ -147,6 +147,12 @@ def _formulario_de_aviso(pagina: str, base: str) -> str | None:
     return f"{destino}?{urlencode(campos)}"
 
 
+def descarga_cortada(leido: int, total: int) -> motor.ErrorMotor:
+    """F7-24: llegaron menos bytes de los que Drive anunció."""
+    return motor.ErrorMotor("descarga_cortada", "La descarga de Google Drive se cortó antes de terminar. Vuelve a intentarlo.",
+                            f"llegaron {leido} de {total} bytes")
+
+
 def descargar_de_drive(ctx: motor.Contexto, url: str, ident: str) -> None:
     base = base_drive()
     direccion = f"{base}/download?{urlencode({'id': ident, 'export': 'download', 'confirm': 't'})}"
@@ -180,9 +186,16 @@ def descargar_de_drive(ctx: motor.Contexto, url: str, ident: str) -> None:
                     raise archivo_grande(None)
                 if total:
                     ctx.progreso(0.02 + 0.9 * leido / total, "descargando")
+        # F7-24: Drive anuncia el tamaño; si la conexión se corta antes, lo que hay en el disco es un vídeo a medias (y
+        # ffprobe lo daba por bueno si el índice va al principio del archivo). Sin tamaño anunciado no hay con qué comparar.
+        if total and leido != total:
+            raise descarga_cortada(leido, total)
     except motor.ErrorMotor:
         video.unlink(missing_ok=True)
         raise
+    except http.client.IncompleteRead as e:  # la misma avería, cuando es Python quien nota que faltan bytes
+        video.unlink(missing_ok=True)
+        raise descarga_cortada(leido + len(e.partial), total)
     except OSError as e:
         video.unlink(missing_ok=True)
         raise motor.fallo_externo("descarga_fallida", "No se pudo guardar el vídeo de Google Drive.", f"{e!r}", e)

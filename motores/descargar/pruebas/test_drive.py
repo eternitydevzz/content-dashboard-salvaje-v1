@@ -45,6 +45,17 @@ def drive_local(clip_sintetico):
                 base = f"http://127.0.0.1:{self.server.server_address[1]}"
                 html = (GRABADO / "drive_aviso_virus.html").read_text(encoding="utf-8")
                 return self.responder(200, "text/html; charset=utf-8", html.replace("{base}", base).replace("{id}", ident).encode())
+            if ident in ("CORTADO", "CORTADO_AL_FINAL"):  # F7-24: anuncia el archivo entero y la conexión se corta antes
+                enviado = video[: len(video) // 2] if ident == "CORTADO" else video[:-1]
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(len(video)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(enviado)
+                self.wfile.flush()
+                self.connection.close()
+                return
             if ident == "SINLARGO":  # sin Content-Length: el tope se mira por lo ya leído
                 self.send_response(200)
                 self.send_header("Content-Type", "video/mp4")
@@ -138,6 +149,28 @@ def test_aceptar_grande_quita_el_tope(crear_trabajo, tmp_path, drive_local):
     proc, res = ejecutar_motor("descargar", entrada, {"PATH": entorno["PATH"], "MCLIPS_DRIVE_BASE": base,
                                                      "MCLIPS_PRUEBA_TOPE_BYTES": "1000"})
     assert proc.returncode == 0, (proc.stderr, res)
+
+
+@pytest.mark.parametrize("ident", ["CORTADO", "CORTADO_AL_FINAL"])
+def test_f7_24_una_descarga_cortada_a_medias_no_se_da_por_buena(crear_trabajo, tmp_path, drive_local, ident):
+    """Drive anuncia el tamaño del archivo; si llegan menos bytes (media descarga, o le falta uno solo), es un error
+    claro y no queda ningún vídeo a medias. Antes se aceptaba: un vídeo «de 20 s» con solo la mitad de los fotogramas."""
+    base, _ = drive_local
+    entrada, proc, res, _ = lanzar(crear_trabajo, tmp_path, f"https://drive.google.com/file/d/{ident}/view", base)
+    assert proc.returncode == 1 and res["estado"] == "error", res
+    assert res["error"]["codigo"] == "descarga_cortada", res["error"]
+    assert "se cortó" in res["error"]["mensaje"] and "Vuelve a intentarlo" in res["error"]["mensaje"]
+    assert "bytes" in res["error"]["detalle"]
+    assert not list((entrada.parent / "salida").glob("video.*"))
+
+
+def test_f7_24_sin_tamano_anunciado_se_acepta_lo_que_llega(crear_trabajo, tmp_path, drive_local, clip_sintetico):
+    """Si Drive no dice el tamaño, no hay con qué comparar: como antes."""
+    hace_falta("ffprobe")
+    base, _ = drive_local
+    entrada, proc, res, _ = lanzar(crear_trabajo, tmp_path, "https://drive.google.com/file/d/SINLARGO/view", base)
+    assert proc.returncode == 0, res
+    assert (entrada.parent / "salida" / "video.mp4").read_bytes() == clip_sintetico.read_bytes()
 
 
 @pytest.mark.parametrize("ident", ["PRIVADO", "NOEXISTE"])
