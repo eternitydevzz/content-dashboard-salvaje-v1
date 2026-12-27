@@ -138,13 +138,18 @@ const alTerminar: Record<string, Gancho> = {
       if (!completo) {
         // Una pasada nueva sustituye a los clips anteriores sin trabajo hecho (las versiones ya hechas siguen apuntando a su clip).
         // H7: el clip con una edición terminada o con una versión en una publicación no se borra: sigue en la lista.
+        // F7-6: ni el original con ediciones (hechas, en cola o en curso) ni el que tiene versiones, aunque no estén publicadas.
         db.prepare(
           `UPDATE clip SET eliminado_en = ?, actualizado_en = ?
             WHERE bruto_id = ? AND marca_id = ? AND eliminado_en IS NULL
               AND NOT EXISTS (SELECT 1 FROM trabajo t WHERE t.marca_id = clip.marca_id AND t.tipo = 'reelkit' AND t.estado = 'hecho'
                                AND json_extract(t.resultado_json, '$.datos.clip_id') = clip.id)
               AND NOT EXISTS (SELECT 1 FROM version v JOIN publicacion p ON p.version_id = v.id
-                               WHERE v.clip_id = clip.id AND v.marca_id = clip.marca_id AND p.eliminado_en IS NULL)`,
+                               WHERE v.clip_id = clip.id AND v.marca_id = clip.marca_id AND p.eliminado_en IS NULL)
+              -- F7-6: tampoco el clip ORIGINAL que tiene ediciones (la galería lista los originales) ni el que tiene versiones.
+              AND NOT EXISTS (SELECT 1 FROM edicion e WHERE e.clip_origen_id = clip.id AND e.marca_id = clip.marca_id
+                               AND e.eliminado_en IS NULL AND e.estado != 'fallida')
+              AND NOT EXISTS (SELECT 1 FROM version v WHERE v.clip_id = clip.id AND v.marca_id = clip.marca_id AND v.eliminado_en IS NULL)`,
         ).run(ahora, ahora, d.bruto_id, ctx.marca_id);
       }
       for (const c of clips) {
