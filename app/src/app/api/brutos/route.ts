@@ -1,9 +1,12 @@
 // GET /api/brutos: vídeos en bruto. POST /api/brutos: sube un archivo o una carpeta del equipo ({ archivo } o { carpeta }),
 // o el archivo mismo en el cuerpo (Front fácil 4a: cualquier Content-Type que no sea JSON; ?nombre=&guion_id=&aceptar_grande=1)
 // o descarga un vídeo por enlace ({ url, aceptar_grande? }; los tres con guion_id? opcional, FR-016, trabajo largo: responde 202 con trabajo_id; al terminar, resultado.datos.bruto_id).
+// F7-37 · «preparar» (?preparar=1 con el archivo en el cuerpo; { preparar: true } con un enlace): el servidor encadena él
+// solo transcribir → recortar (lib/cadena-preparar.ts). Con el archivo, la respuesta trae también `trabajo_id`.
 import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { listarBrutos, subirBrutos, subirArchivo, urlHttpValida, guionDelCuerpo } from "@/lib/brutos";
+import { encolarPreparar, PREPARAR } from "@/lib/cadena-preparar";
 import { colaDeLaApp } from "@/lib/trabajos";
 
 export const runtime = "nodejs";
@@ -23,7 +26,9 @@ export const POST = conSesion("bruto.subir", async (req, ctx) => {
       aceptarGrande: q.get("aceptar_grande") === "1",
       guion_id: q.get("guion_id") ?? undefined,
     });
-    return ok({ bruto }, 201);
+    if (q.get("preparar") !== "1") return ok({ bruto }, 201);
+    const t = encolarPreparar(ctx.db, colaDeLaApp(ctx.db), { marca_id: ctx.marca_id, persona_id: ctx.persona_id }, bruto.id);
+    return ok({ bruto, trabajo_id: t.id }, 201);
   }
   const cuerpo = await leerJson(req);
   if (cuerpo.url !== undefined) {
@@ -38,7 +43,9 @@ export const POST = conSesion("bruto.subir", async (req, ctx) => {
     // FR-016: el guion del que sale, comprobado ya; se guarda al terminar la descarga.
     const guion_id = guionDelCuerpo(ctx.db, ctx.marca_id, cuerpo.guion_id);
     if (guion_id) dominio.guion_id = guion_id;
-    // Front fácil 4a: Editar encadena él mismo transcribir → recortar; así el servidor no lo transcribe dos veces.
+    // F7-37: con «preparar», al acabar la descarga el servidor transcribe y recorta él solo.
+    if (cuerpo.preparar === true) dominio.preparar = PREPARAR;
+    // «transcribir: false»: quien lo pide no quiere la transcripción automática (los encargos del central).
     if (cuerpo.transcribir === false) dominio.transcribir = "no";
     const t = colaDeLaApp(ctx.db).encolar({ marca_id: ctx.marca_id, persona_id: ctx.persona_id, tipo: "descargar", entrada: { entradas: {}, opciones: dominio.aceptar_grande ? { url, aceptar_grande: true } : { url }, dominio } });
     return ok({ trabajo_id: t.id }, 202);

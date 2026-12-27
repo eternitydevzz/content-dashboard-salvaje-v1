@@ -9,7 +9,7 @@ import { obtenerCola, pasoDe, type Cola } from "./cola";
 import fs from "node:fs";
 import path from "node:path";
 import { carpetaDatos } from "./base";
-import { leerBruto, rutaEnDatos } from "./brutos";
+import { encolarSiguientePaso } from "./cadena-preparar";
 import { carpetaTrabajo, ejecutarMotor } from "./motores";
 import { gancho, alFallar, recortarTramo, type Dominio, type PasoRecortar } from "./pipeline";
 import { ErrorApiLocal } from "./api";
@@ -77,22 +77,6 @@ function copiaSiEsDeEstilo(spec: string | undefined, trabajo_id: string): { spec
 const PARTE_RECORTAR = 0.3;
 /** Lo que sube la barra con cada cosa que se prepara antes del motor (gráficos, rótulo, B-roll, objeto 3D). */
 const PARTE_PREPARAR = 0.04;
-
-/**
- * Mejoras 19-dic: tras bajar un vídeo se encola su transcripción (la misma entrada que POST /api/transcripciones, así la
- * cola no la repite si ya hay una igual). Si no se puede encolar (sin espacio…), la descarga sigue bien: queda «Transcribir».
- */
-function transcribirTrasDescargar(db: Database.Database, cola: Cola, marca_id: string, persona_id: string, bruto_id: unknown): void {
-  if (typeof bruto_id !== "string") return;
-  const b = leerBruto(db, marca_id, bruto_id);
-  const ruta = b && !b.transcripcion_ruta ? rutaEnDatos(b.ruta ?? null) : null;
-  if (!ruta) return;
-  try {
-    cola.encolar({ marca_id, persona_id, tipo: "transcribir", entrada: { entradas: { video: ruta }, opciones: {}, dominio: { bruto_id } } });
-  } catch {
-    // sin transcripción automática: el botón «Transcribir» sigue ahí
-  }
-}
 
 const preparadas = new WeakSet<Cola>();
 
@@ -180,8 +164,8 @@ export function colaDeLaApp(db: Database.Database): Cola {
         if (alFinal) {
           const persona = db.prepare("SELECT persona_id FROM trabajo WHERE id = ?").get(ctx.trabajo_id) as { persona_id: string };
           await alFinal(db, ctx, dominio, r, persona);
-          // El vídeo ya aprobado que baja un encargo del central (transcribir: "no") solo se publica: no se transcribe.
-          if (tipo === "descargar" && dominio.transcribir !== "no") transcribirTrasDescargar(db, cola, ctx.marca_id, persona.persona_id, r.datos.bruto_id);
+          // F7-37: al acabar, el servidor encola el paso siguiente (bajar → transcribir → recortar). Ver lib/cadena-preparar.ts.
+          await encolarSiguientePaso(db, cola, { marca_id: ctx.marca_id, persona_id: persona.persona_id }, tipo, dominio as Record<string, string>, r.datos);
         }
         const extras = ([avisoGraficos, avisoBroll, avisoGanchos] as (string | null)[]).filter((x): x is string => !!x);
         return { datos: r.datos, archivos: r.archivos, avisos: extras.length ? [...(r.avisos ?? []), ...extras] : r.avisos, tiempos_s: r.tiempos_s };

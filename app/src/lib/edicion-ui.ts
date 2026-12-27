@@ -215,50 +215,56 @@ const CINCO_GB = 5 * 1024 ** 3;
 /** Front fácil · Fase 4a: en qué va el vídeo que se acaba de soltar (o enlazar) en Editar. */
 export type FaseSubida = "subiendo" | "bajando" | "transcribiendo" | "recortando";
 export interface DepsPreparar {
-  pedir: (ruta: string, cuerpo: Record<string, unknown>) => Promise<Resultado<{ trabajo_id: string }>>;
   seguir: (trabajo_id: string) => Promise<TrabajoVisto>;
 }
 export type FinSubida = { ok: true; bruto_id: string; pocaVoz: boolean } | { ok: false; error: ErrorApi } | { ok: false; fallido: TrabajoVisto };
 
 /**
- * Tras subir: (esperar la descarga si fue un enlace) → transcribir → recortar, con las rutas de siempre. Para en el
- * primer fallo. El enlace se pide con `transcribir: false` para que el servidor no lo transcriba dos veces.
+ * F7-37: sigue la cadena que lleva el servidor (bajar → transcribir → recortar). Aquí no se pide nada: cada trabajo
+ * hecho dice cuál es el siguiente (`resultado.datos.siguiente_trabajo_id`). Si se sale de la pantalla, la cadena sigue
+ * igual en el servidor. Para en el primer fallo.
  */
-export async function prepararBruto(inicio: { bruto_id: string } | { trabajo_id: string }, d: DepsPreparar, alFase: (f: FaseSubida) => void): Promise<FinSubida> {
-  let bruto_id: string;
-  if ("trabajo_id" in inicio) {
-    alFase("bajando");
-    const t = await d.seguir(inicio.trabajo_id);
-    const id = (t.resultado as { datos?: { bruto_id?: unknown } } | null)?.datos?.bruto_id;
-    if (t.estado !== "hecho" || typeof id !== "string") return { ok: false, fallido: t };
-    bruto_id = id;
-  } else bruto_id = inicio.bruto_id;
-  const pasos: [FaseSubida, string, Record<string, unknown>][] = [
-    ["transcribiendo", "/api/transcripciones", { video: bruto_id }],
-    ["recortando", `/api/brutos/${encodeURIComponent(bruto_id)}/recortar`, {}],
-  ];
+export async function prepararBruto(inicio: { trabajo_id: string; fase: Exclude<FaseSubida, "subiendo">; bruto_id?: string }, d: DepsPreparar, alFase: (f: FaseSubida) => void): Promise<FinSubida> {
+  let { trabajo_id, fase } = inicio;
+  let bruto_id = inicio.bruto_id ?? null;
   let pocaVoz = false;
-  for (const [fase, ruta, cuerpo] of pasos) {
+  for (;;) {
     alFase(fase);
-    const r = await d.pedir(ruta, cuerpo);
-    if (r.error) return { ok: false, error: r.error };
-    const t = await d.seguir(r.datos.trabajo_id);
+    const t = await d.seguir(trabajo_id);
     if (t.estado !== "hecho") return { ok: false, fallido: t };
-    if (fase === "transcribiendo") pocaVoz = (t.resultado as { datos?: { poca_voz?: unknown } } | null)?.datos?.poca_voz === true;
+    const datos = (t.resultado as { datos?: Record<string, unknown> } | null)?.datos ?? {};
+    if (typeof datos.bruto_id === "string") bruto_id = datos.bruto_id;
+    if (fase === "transcribiendo") pocaVoz = datos.poca_voz === true;
+    if (fase === "recortando") break;
+    const siguiente = datos.siguiente_trabajo_id;
+    if (typeof siguiente !== "string") {
+      // El servidor no pudo lanzar el paso siguiente (sin espacio…) y dice por qué.
+      const f = datos.siguiente_fallo as { codigo?: unknown; mensaje?: unknown } | undefined;
+      return { ok: false, error: { codigo: typeof f?.codigo === "string" ? f.codigo : "sin_siguiente", mensaje: typeof f?.mensaje === "string" ? f.mensaje : "" } };
+    }
+    trabajo_id = siguiente;
+    fase = fase === "bajando" ? "transcribiendo" : "recortando";
   }
+  if (!bruto_id) return { ok: false, error: { codigo: "sin_siguiente", mensaje: "" } };
   return { ok: true, bruto_id, pocaVoz };
 }
 
 /** Sube un vídeo del equipo (Editar y Vídeos): el archivo va tal cual en el cuerpo de POST /api/brutos, en flujo. */
-export async function subirArchivoBruto(archivo: File, guion_id: string | undefined, aceptar: boolean): Promise<{ bruto_id: string } | { grande: true } | { error: ErrorApi | null }> {
+export async function subirArchivoBruto(
+  archivo: File,
+  guion_id: string | undefined,
+  aceptar: boolean,
+  /** F7-37 (Editar): el servidor transcribe y recorta él solo; la respuesta trae el trabajo que hay que seguir. */
+  preparar = false,
+): Promise<{ bruto_id: string; trabajo_id?: string } | { grande: true } | { error: ErrorApi | null }> {
   if (archivo.size > CINCO_GB && !aceptar) return { grande: true };
-  const q = new URLSearchParams({ nombre: archivo.name, ...(guion_id ? { guion_id } : {}), ...(aceptar ? { aceptar_grande: "1" } : {}) });
+  const q = new URLSearchParams({ nombre: archivo.name, ...(guion_id ? { guion_id } : {}), ...(aceptar ? { aceptar_grande: "1" } : {}), ...(preparar ? { preparar: "1" } : {}) });
   try {
     // Sin tipo (o con uno raro) va como binario, nunca como JSON.
     const tipo = archivo.type.startsWith("video/") ? archivo.type : "application/octet-stream";
     const r = await fetch(`/api/brutos?${q}`, { method: "POST", headers: { "content-type": tipo }, body: archivo });
-    const j = (await r.json().catch(() => null)) as { bruto?: { id: string }; error?: ErrorApi } | null;
-    if (r.ok && j?.bruto) return { bruto_id: j.bruto.id };
+    const j = (await r.json().catch(() => null)) as { bruto?: { id: string }; trabajo_id?: string; error?: ErrorApi } | null;
+    if (r.ok && j?.bruto) return { bruto_id: j.bruto.id, ...(typeof j.trabajo_id === "string" ? { trabajo_id: j.trabajo_id } : {}) };
     return j?.error?.codigo === "archivo_grande" && !aceptar ? { grande: true } : { error: j?.error ?? null };
   } catch {
     return { error: null };

@@ -138,12 +138,11 @@ describe("Paso 1 · Tu vídeo", () => {
     expect(q.get("nombre")).toBe("enorme.mov");
   });
 
-  it("al elegir un archivo: lo sube en el cuerpo con su nombre y el guion de ?grabar=, y luego transcribe y recorta solo", async () => {
+  it("al elegir un archivo: lo sube en el cuerpo con su nombre y el guion de ?grabar=, pide al servidor que lo prepare y solo sigue sus trabajos (F7-37)", async () => {
     const f = api((url, metodo) => {
-      if (url.startsWith("/api/brutos?") && metodo === "POST") return json({ bruto: { id: "B9" } }, 201);
-      if (url === "/api/transcripciones") return json({ trabajo_id: "T1" }, 202);
-      if (url === "/api/brutos/B9/recortar") return json({ trabajo_id: "T2" }, 202);
-      if (url.startsWith("/api/trabajos/")) return json({ id: url.split("/").pop(), tipo: "x", estado: "hecho", progreso: 1, resultado: { datos: {} } });
+      if (url.startsWith("/api/brutos?") && metodo === "POST") return json({ bruto: { id: "B9" }, trabajo_id: "T1" }, 201);
+      if (url === "/api/trabajos/T1") return json({ id: "T1", tipo: "transcribir", estado: "hecho", progreso: 1, resultado: { datos: { siguiente_trabajo_id: "T2" } } });
+      if (url === "/api/trabajos/T2") return json({ id: "T2", tipo: "recortar", estado: "hecho", progreso: 1, resultado: { datos: {} } });
       return null;
     });
     await pintar("/versiones?grabar=G1&tema=Mi%20tema", f);
@@ -159,18 +158,18 @@ describe("Paso 1 · Tu vídeo", () => {
     expect(q.get("nombre")).toBe("mi vídeo.mp4");
     expect(q.get("guion_id")).toBe("G1");
     expect(subida.cuerpo).toBe(archivo);
-    const orden = llamadas.filter((l) => l.metodo === "POST").map((l) => l.url.split("?")[0]);
-    expect(orden).toEqual(["/api/brutos", "/api/transcripciones", "/api/brutos/B9/recortar"]);
-    expect(JSON.parse(String(llamadas.find((l) => l.url === "/api/transcripciones")!.cuerpo))).toEqual({ video: "B9" });
+    expect(q.get("preparar")).toBe("1");
+    // F7-37: la pantalla ya no lanza transcribir ni recortar: un solo POST, y lee los dos trabajos que encadena el servidor
+    expect(llamadas.filter((l) => l.metodo === "POST").map((l) => l.url.split("?")[0])).toEqual(["/api/brutos"]);
+    expect(llamadas.filter((l) => l.url.startsWith("/api/trabajos/")).map((l) => l.url)).toEqual(expect.arrayContaining(["/api/trabajos/T1", "/api/trabajos/T2"]));
   });
 
-  it("un enlace pide la descarga sin transcribir en el servidor y sigue la cadena con el bruto que deja", async () => {
+  it("un enlace pide la descarga con «preparar» y sigue los trabajos que encadena el servidor (F7-37)", async () => {
     const f = api((url, metodo) => {
       if (url === "/api/brutos" && metodo === "POST") return json({ trabajo_id: "TD" }, 202);
-      if (url === "/api/trabajos/TD") return json({ id: "TD", tipo: "descargar", estado: "hecho", progreso: 1, resultado: { datos: { bruto_id: "B7" } } });
-      if (url === "/api/transcripciones") return json({ trabajo_id: "T1" }, 202);
-      if (url === "/api/brutos/B7/recortar") return json({ trabajo_id: "T2" }, 202);
-      if (url.startsWith("/api/trabajos/")) return json({ id: "T", tipo: "x", estado: "hecho", progreso: 1, resultado: { datos: {} } });
+      if (url === "/api/trabajos/TD") return json({ id: "TD", tipo: "descargar", estado: "hecho", progreso: 1, resultado: { datos: { bruto_id: "B7", siguiente_trabajo_id: "T1" } } });
+      if (url === "/api/trabajos/T1") return json({ id: "T1", tipo: "transcribir", estado: "hecho", progreso: 1, resultado: { datos: { siguiente_trabajo_id: "T2" } } });
+      if (url === "/api/trabajos/T2") return json({ id: "T2", tipo: "recortar", estado: "hecho", progreso: 1, resultado: { datos: {} } });
       return null;
     });
     await pintar("/versiones", f);
@@ -182,8 +181,9 @@ describe("Paso 1 · Tu vídeo", () => {
     });
     await act(async () => boton(ES("edi3.usar_enlace"))!.click());
     await esperar(() => caja.textContent?.includes(ES("edi3.listo")), "el aviso de listo");
-    expect(JSON.parse(String(llamadas.find((l) => l.url === "/api/brutos" && l.metodo === "POST")!.cuerpo))).toEqual({ url: "https://ejemplo.com/v.mp4", transcribir: false });
-    expect(llamadas.some((l) => l.url === "/api/brutos/B7/recortar")).toBe(true);
+    expect(JSON.parse(String(llamadas.find((l) => l.url === "/api/brutos" && l.metodo === "POST")!.cuerpo))).toEqual({ url: "https://ejemplo.com/v.mp4", preparar: true });
+    expect(llamadas.filter((l) => l.metodo === "POST")).toHaveLength(1); // la pantalla no lanza transcribir ni recortar
+    expect(llamadas.some((l) => l.url === "/api/trabajos/T2")).toBe(true);
   });
 });
 

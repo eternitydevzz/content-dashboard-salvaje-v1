@@ -1,6 +1,7 @@
 "use client";
 // Front fácil · Fase 4a, paso 1 de Editar (docs/maqueta-v3.html, V.editar): «Suelta aquí tu vídeo» (arrastrar o elegir) o
-// pegar un enlace. Al subir se transcribe y se recorta solo (prepararBruto en lib/edicion-ui.ts, con las rutas de siempre).
+// pegar un enlace. Al subir se transcribe y se recorta solo: la cadena la lleva el servidor (F7-37, lib/cadena-preparar.ts) y
+// esta pantalla solo la sigue (prepararBruto en lib/edicion-ui.ts). Si sales, los clips salen igual.
 // El archivo va tal cual en el cuerpo de POST /api/brutos (el servidor lo escribe a disco en flujo).
 import { useRef, useState } from "react";
 import { FileText, Loader, Upload, X } from "lucide-react";
@@ -25,11 +26,10 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
 
   const textoError = (e: ErrorApi) => (e.codigo === "error_red" ? t("app.error_red") : traducirError(e, idioma).mensaje);
 
-  async function seguirCadena(inicio: { bruto_id: string } | { trabajo_id: string }, nombre: string) {
+  async function seguirCadena(inicio: Parameters<typeof prepararBruto>[0], nombre: string) {
     const fin: FinSubida = await prepararBruto(
       inicio,
       {
-        pedir: (ruta, cuerpo) => llamar<{ trabajo_id: string }>(ruta, { metodo: "POST", cuerpo }),
         seguir: (id) =>
           seguirTrabajo(id, { leer: (i) => llamar<TrabajoVisto>(`/api/trabajos/${encodeURIComponent(i)}`), espera: 1500 }).catch(
             (e: Error): TrabajoVisto => ({ id, tipo: "", estado: "fallido", resultado: { error: e.message } }),
@@ -59,14 +59,19 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
   async function subirArchivo(archivo: File, aceptar = false) {
     empezar();
     setFase({ f: "subiendo", nombre: archivo.name });
-    const r = await subirArchivoBruto(archivo, guion?.id, aceptar);
+    const r = await subirArchivoBruto(archivo, guion?.id, aceptar, true);
     if (!("bruto_id" in r)) {
       setFase(null);
       if ("grande" in r) return setGrande(archivo);
       return setFallo(r.error ? textoError(r.error) : t("app.error_red"));
     }
     if (guion) alQuitarGuion();
-    await seguirCadena({ bruto_id: r.bruto_id }, archivo.name);
+    if (!r.trabajo_id) {
+      setFase(null);
+      alAvance();
+      return setFallo(t("app.error_red"));
+    }
+    await seguirCadena({ trabajo_id: r.trabajo_id, fase: "transcribiendo", bruto_id: r.bruto_id }, archivo.name);
   }
 
   async function usarEnlace(ev: React.FormEvent) {
@@ -75,14 +80,14 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
     const url = enlace.trim();
     if (!/^https?:\/\/\S+$/i.test(url)) return setFallo(t("edi3.enlace_mal")); // el servidor lo vuelve a comprobar
     setFase({ f: "bajando", nombre: url });
-    const r = await llamar<{ trabajo_id: string }>("/api/brutos", { metodo: "POST", cuerpo: { url, transcribir: false, ...(guion ? { guion_id: guion.id } : {}) } });
+    const r = await llamar<{ trabajo_id: string }>("/api/brutos", { metodo: "POST", cuerpo: { url, preparar: true, ...(guion ? { guion_id: guion.id } : {}) } });
     if (r.error) {
       setFase(null);
       return setFallo(textoError(r.error));
     }
     setEnlace("");
     if (guion) alQuitarGuion();
-    await seguirCadena({ trabajo_id: r.datos.trabajo_id }, url);
+    await seguirCadena({ trabajo_id: r.datos.trabajo_id, fase: "bajando" }, url);
   }
 
   return (

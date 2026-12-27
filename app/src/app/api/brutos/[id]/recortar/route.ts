@@ -3,7 +3,7 @@ import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { leerBruto, rutaEnDatos } from "@/lib/brutos";
 import { colaDeLaApp } from "@/lib/trabajos";
-import { ganchosParaRecortar } from "@/lib/ganchos-del-trabajo";
+import { encolarRecorte } from "@/lib/cadena-preparar";
 
 /** Lo que admite el modo `tramo` del motor recortar (motores/recortar/ejecutar.py). */
 const TRAMO_MIN_S = 8;
@@ -43,13 +43,7 @@ export const POST = conSesion<{ id: string }>("bruto.recortar", async (req, ctx,
   if (max_clips !== undefined && (!Number.isInteger(max_clips) || (max_clips as number) < 1 || (max_clips as number) > 20)) {
     throw new ErrorApiLocal("datos_invalidos", "«max_clips» debe ser un número entero de 1 a 20.", 400, { mensaje_en: "\"max_clips\" must be a whole number from 1 to 20.", campo: "max_clips" });
   }
-  // Tanda 3 §15: con al menos 10 ganchos medidos (6 mejores y 4 peores a 24 h), la puntuación del motor aprende de ellos.
-  const ganchos_medidos = await ganchosParaRecortar(ctx.db, ctx.marca_id);
-  const t = colaDeLaApp(ctx.db).encolar({
-    marca_id: ctx.marca_id,
-    persona_id: ctx.persona_id,
-    tipo: "recortar",
-    entrada: { entradas: { video, transcripcion }, opciones: { ...(max_clips === undefined ? {} : { max_clips }), ...(ganchos_medidos ? { ganchos_medidos } : {}) }, dominio: { bruto_id: id } },
-  });
+  // El mismo recorte que lanza el servidor al acabar la transcripción de un vídeo recién subido (F7-37).
+  const t = await encolarRecorte(ctx.db, colaDeLaApp(ctx.db), { marca_id: ctx.marca_id, persona_id: ctx.persona_id }, id, max_clips as number | undefined);
   return ok({ trabajo_id: t.id }, 202);
 });

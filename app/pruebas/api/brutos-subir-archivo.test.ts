@@ -115,6 +115,47 @@ describe("POST /api/brutos con el archivo en el cuerpo", () => {
     expect(restos()).toEqual([]);
   });
 
+  it("F7-37: con ?preparar=1 el servidor encola él la transcripción, marcada para seguir con el recorte, y devuelve su trabajo", async () => {
+    const r = await subir("nombre=v.mp4&preparar=1", video);
+    expect(r.status, await r.clone().text()).toBe(201);
+    const { bruto, trabajo_id } = await r.json();
+    const t = db.prepare("SELECT tipo, entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { tipo: string; entrada_json: string };
+    expect(t.tipo).toBe("transcribir");
+    expect(JSON.parse(t.entrada_json).dominio).toEqual({ bruto_id: bruto.id, preparar: "si" });
+    await colaDeLaApp(db).esperarVacia();
+  }, 120_000);
+
+  // De punta a punta con Whisper de verdad (sin render): solo si el equipo tiene el modelo que pone el instalador.
+  const MODELO = path.resolve(__dirname, "../../../datos/modelos/ggml-small.bin");
+  it.skipIf(!fs.existsSync(MODELO))("F7-37: subir y no seguir la cadena (como al salir de la pantalla): el recorte arranca solo, una sola vez", async () => {
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "mclips-cadena-"));
+    const mp4 = path.join(carpeta, "con-audio.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=108x192:rate=10", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", mp4]);
+    const antes = process.env.MCLIPS_WHISPER_MODELO;
+    process.env.MCLIPS_WHISPER_MODELO = MODELO; // solo se lee; las pruebas no escriben en datos/
+    try {
+      const r = await subir("nombre=con-audio.mp4&preparar=1", new Uint8Array(fs.readFileSync(mp4)));
+      expect(r.status, await r.clone().text()).toBe(201);
+      // Nadie sigue la cadena desde fuera: se deja trabajar a la cola hasta que no quede nada.
+      await colaDeLaApp(db).esperarVacia();
+      const trabajos = db.prepare("SELECT id, tipo, estado, resultado_json FROM trabajo ORDER BY id").all() as { id: string; tipo: string; estado: string; resultado_json: string }[];
+      expect(trabajos.map((x) => x.tipo)).toEqual(["transcribir", "recortar"]);
+      expect(trabajos[0].estado, trabajos[0].resultado_json).toBe("hecho");
+      expect(JSON.parse(trabajos[0].resultado_json).datos.siguiente_trabajo_id).toBe(trabajos[1].id);
+      expect(["hecho", "fallido"]).toContain(trabajos[1].estado); // un pitido no tiene frases que recortar: lo que importa es que arrancó
+    } finally {
+      if (antes === undefined) delete process.env.MCLIPS_WHISPER_MODELO;
+      else process.env.MCLIPS_WHISPER_MODELO = antes;
+      fs.rmSync(carpeta, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("F7-37: sin ?preparar, subir un archivo no encola nada (la pantalla Vídeos sigue igual)", async () => {
+    const r = await subir("nombre=v.mp4", video);
+    expect((await r.json()).trabajo_id).toBeUndefined();
+    expect(db.prepare("SELECT count(*) AS n FROM trabajo").get()).toEqual({ n: 0 });
+  });
+
   it("un enlace con transcribir: false no se transcribe solo al bajar (lo encadena Editar); sin él, como siempre", async () => {
     const dominio = async (cuerpo: Record<string, unknown>) => {
       const r = await brutos.POST(peticion("POST", "/api/brutos", { cookie, cuerpo }));
@@ -123,6 +164,9 @@ describe("POST /api/brutos con el archivo en el cuerpo", () => {
       return JSON.parse((db.prepare("SELECT entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { entrada_json: string }).entrada_json).dominio;
     };
     expect((await dominio({ url: "http://127.0.0.1:9/a", transcribir: false })).transcribir).toBe("no");
+    // F7-37: «preparar» va al dominio del trabajo: al acabar la descarga, el servidor transcribe y recorta
+    expect(await dominio({ url: "http://127.0.0.1:9/b", preparar: true })).toMatchObject({ preparar: "si" });
+    expect((await dominio({ url: "http://127.0.0.1:9/c" })).preparar).toBeUndefined();
     expect((await dominio({ url: "http://127.0.0.1:9/b" })).transcribir).toBeUndefined();
     await colaDeLaApp(db).esperarVacia();
   });
