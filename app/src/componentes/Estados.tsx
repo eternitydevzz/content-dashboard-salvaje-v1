@@ -16,7 +16,7 @@ export function falloAvisable(estado: number): Fallo | null {
 
 export function Cargando() {
   const { t } = useIdioma();
-  return <p className="sub" role="status">{t("app.cargando")}</p>;
+  return <p className="carga" role="status">{t("app.cargando")}</p>;
 }
 
 export function AvisoFallo({ tipo, reintentar }: { tipo: Fallo; reintentar: () => void }) {

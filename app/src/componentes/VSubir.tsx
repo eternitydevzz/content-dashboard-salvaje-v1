@@ -4,7 +4,8 @@
 // esta pantalla solo la sigue (prepararBruto en lib/edicion-ui.ts). Si sales, los clips salen igual.
 // El archivo va tal cual en el cuerpo de POST /api/brutos (el servidor lo escribe a disco en flujo).
 import { useRef, useState } from "react";
-import { FileText, Loader, Upload, X } from "lucide-react";
+import { FileText, Upload, X } from "lucide-react";
+import { Cargando } from "./Estados";
 import { useIdioma } from "./Idioma";
 import { llamar } from "@/lib/llamar";
 import { seguirTrabajo, type TrabajoVisto } from "@/lib/seguir-trabajo";
@@ -111,7 +112,7 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
           if (f && !ocupado) void subirArchivo(f);
         }}
       >
-        <span className="icono" aria-hidden="true">{ocupado ? <Loader className="animate-spin" /> : <Upload />}</span>
+        {ocupado ? <Cargando /> : <span className="icono" aria-hidden="true"><Upload /></span>}
         <b className="text-[17px]">{t("edi3.soltar")}</b>
         <span id="edi3-soltar-sub" className="sub">{t("edi3.soltar_sub")}</span>
       </button>
