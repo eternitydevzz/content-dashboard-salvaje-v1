@@ -175,7 +175,7 @@ def test_el_motor_escribe_calidad_json(crear_trabajo, archivos, kit):  # noqa: F
     assert calidad["semaforo"] in ("verde", "ambar", "rojo")
     ids = [m["id"] for m in calidad["medidas"]]
     assert ids == ["duracion", "silencios", "hueco_maximo", "ritmo", "primera_palabra", "palabras_3s", "conector",
-                   "gancho", "cobertura", "resaltadas", "cambio_visual", "cierre", "volumen"]
+                   "gancho", "cobertura", "resaltadas", "cambio_visual", "cierre", "texto_cara", "volumen"]
     por_id = {m["id"]: m for m in calidad["medidas"]}
     assert por_id["duracion"]["estado"] == "rojo" and abs(por_id["duracion"]["valor"] - 8 / 1.08) < 0.3
     assert por_id["silencios"]["estado"] == "verde"            # el tono no para
@@ -250,3 +250,37 @@ def test_f7_31_un_video_completo_de_61_a_90_s_no_sale_en_rojo_solo_por_durar():
     assert q.estado_duracion(75, completo=True) != q.ROJO
     assert q.estado_duracion(95, completo=True) == q.ROJO  # pasado el tope del vídeo completo, también
     assert q.estado_duracion(30, completo=True) == q.VERDE
+
+
+# ------------------------------------------------------------------ fase 4.2: texto sobre la cara (con números, sin vídeo)
+def test_texto_sobre_cara_verde_si_no_la_toca():
+    # cara de 600 a 1000; rótulo arriba y subtítulos abajo
+    assert q.texto_sobre_cara((600, 1000), [(300, 450), (1300, 1400)]) == (0, q.VERDE)
+
+
+def test_texto_sobre_cara_rojo_si_tapa_ojos_o_boca():
+    # ojos y boca: de 700 a 940 (25 %–85 % de la cara). Un subtítulo de 800 a 900 tapa 100 px.
+    assert q.texto_sobre_cara((600, 1000), [(300, 450), (800, 900)]) == (100, q.ROJO)
+
+
+def test_texto_sobre_cara_ambar_si_solo_roza_la_frente_o_la_barbilla():
+    assert q.texto_sobre_cara((600, 1000), [(560, 680)])[1] == q.AMBAR  # frente
+    assert q.texto_sobre_cara((600, 1000), [(960, 1100)])[1] == q.AMBAR  # barbilla
+
+
+def test_textos_del_reel_lee_la_posicion_final_del_html():
+    index = '<div id="rotulo" class="clip" style="position:absolute;top:300px;left:60px"></div><style>#rotulo-t { display:inline-block; font-size:60px; }</style>'
+    caps = ".cap, .cap.solo { top:auto; bottom:735px; }\n.cap, .cap.solo { top:auto; bottom:500px; }\n.cap .in, .cap.solo .in { font-size:100px; font-weight:900; }"
+    assert q.textos_del_reel(index, caps) == [(300.0, 300 + 60 * 1.15 * 2), (1920 - 500 - 120, 1420.0)]
+    assert q.textos_del_reel("", "") == []
+
+
+def test_sin_cara_medida_queda_sin_medir_nunca_verde(tmp_path):
+    # Sin detector (o sin cara) el motor no pone spec.cara: la medida sale «sin medir».
+    import json
+
+    (tmp_path / "spec.json").write_text(json.dumps({"scenes": []}), encoding="utf-8")
+    (tmp_path / "segments.json").write_text(json.dumps({"speed": 1, "segments": [[0, 5]]}), encoding="utf-8")
+    (tmp_path / "transcript.json").write_text(json.dumps({"words": []}), encoding="utf-8")
+    m = {x["id"]: x for x in q.calcular(tmp_path / "no-hay.mp4", tmp_path)["medidas"]}["texto_cara"]
+    assert m["estado"] == q.SIN_MEDIR

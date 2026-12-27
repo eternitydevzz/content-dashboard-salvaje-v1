@@ -92,6 +92,35 @@ def estado_encuadre(fraccion: float) -> str:
     return _por_tramos(fraccion <= 0.1, fraccion > 0.33)
 
 
+def texto_sobre_cara(cara: tuple[float, float], textos: list[tuple[float, float]]) -> tuple[int, str]:
+    """Fase 4.2: (px de ojos y boca tapados, estado). `cara` y `textos` son (arriba, abajo) en px de pantalla. Verde si
+    ningún texto toca la cara; rojo si tapa ojos o boca (del 25 % al 85 % del alto de la cara); ámbar si solo roza la
+    frente o la barbilla."""
+    a, b = cara
+    ojos_boca = (a + (b - a) * 0.25, a + (b - a) * 0.85)
+    pisa = lambda z, t: max(0.0, min(z[1], t[1]) - max(z[0], t[0]))  # noqa: E731
+    tapado = round(max((pisa(ojos_boca, t) for t in textos), default=0.0))
+    toca = any(pisa((a, b), t) > 0 for t in textos)
+    return tapado, ROJO if tapado > 0 else AMBAR if toca else VERDE
+
+
+def textos_del_reel(index_html: str, captions_html: str, lineas_rotulo: int = 2) -> list[tuple[float, float]]:
+    """Dónde quedan de verdad el rótulo y los subtítulos, leído del HTML ya montado (el kit ya los ha apartado de la cara
+    si ha podido). (arriba, abajo) en px."""
+    out: list[tuple[float, float]] = []
+    r = re.search(r'id="rotulo"[^>]*top:(\d+)px', index_html)
+    t = re.search(r"#rotulo-t \{[^}]*font-size:(\d+)px", index_html)
+    if r and t:
+        out.append((float(r.group(1)), float(r.group(1)) + int(t.group(1)) * 1.15 * lineas_rotulo))
+    # la última regla gana: la del estilo va después de la de serie
+    s = re.findall(r"\.cap, \.cap\.solo \{ top:auto; bottom:(\d+)px", captions_html)
+    f = re.findall(r"\.cap \.in, \.cap\.solo \.in \{ font-size:(\d+)px", captions_html)
+    if s and f:
+        abajo = 1920 - int(s[-1])
+        out.append((abajo - round(int(f[-1]) * 1.2), float(abajo)))
+    return out
+
+
 def estado_volumen(lufs: float, pico: float) -> str:
     return _por_tramos(-16 <= lufs <= -13 and pico <= -1, not -20 <= lufs <= -10)
 
@@ -199,6 +228,8 @@ TEXTOS = {
                "Pon una palabra de cierre de verdad (una sola, ≤ 12 letras) y deja el cierre ≥ 2 s al final."),
     "encuadre": ("El marco corta la cara en el {v} del vídeo.", "The frame cuts the face in {v} of the video.",
                  "Quita el zoom; si la cara sigue cortada, usa un estilo sin marco."),
+    "texto_cara": ("Texto sobre la cara: tapa {v} px de ojos o boca.", "Text over the face: it covers {v} px of eyes or mouth.",
+                   "Sube o baja el rótulo o los subtítulos (su altura en la ficha del estilo) para que no tapen la cara."),
     "volumen": ("Volumen: {v} LUFS.", "Loudness: {v} LUFS.", "Normaliza el volumen a −14 LUFS."),
 }
 
@@ -592,6 +623,19 @@ def calcular(reel: Path, proyecto: Path, completo: bool = False) -> dict:
         con_marco = False
     if con_marco:
         medir("encuadre", f_encuadre)
+
+    def f_texto_cara():
+        spec = datos()[0]
+        cara = spec.get("cara")
+        if not (isinstance(cara, list) and len(cara) == 2):
+            raise ValueError("sin detector o sin cara: sin medir, nunca verde")
+        textos = textos_del_reel((proyecto / "index.html").read_text(encoding="utf-8"),
+                                 (proyecto / "compositions" / "captions.html").read_text(encoding="utf-8"),
+                                 (spec.get("rotulo") or {}).get("lineas", 2) if isinstance(spec.get("rotulo"), dict) else 2)
+        if not textos:
+            raise ValueError("no se encontró ningún texto que medir")
+        return texto_sobre_cara((cara[0], cara[1]), textos)
+    medir("texto_cara", f_texto_cara)
 
     def volumen():
         if "vol" not in cache:
