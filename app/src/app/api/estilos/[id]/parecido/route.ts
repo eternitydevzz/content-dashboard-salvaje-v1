@@ -7,6 +7,7 @@ import path from "node:path";
 import { ok, fallo, conSesion } from "@/lib/api";
 import { carpetaDeEstilo } from "@/lib/estilos";
 import { calculandoParecido, leerParecido } from "@/lib/parecido";
+import { hayAfinadoQueDeshacer } from "@/lib/afinar-estilo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,5 +16,6 @@ export const GET = conSesion<{ id: string }>("estilo.parecido", async (_req, ctx
   const carpeta = carpetaDeEstilo(ctx.db, ctx.marca_id, id);
   if (!carpeta) return fallo("no_encontrado", "No existe ese estilo.", 404, {}, { mensaje_en: "That style doesn't exist." });
   const disponible = fs.existsSync(path.join(carpeta, "analisis.json"));
-  return ok({ disponible, calculando: disponible && calculandoParecido(ctx.db, ctx.marca_id, id), parecido: disponible ? leerParecido(carpeta) : null });
+  // puede_deshacer (F7-16): hay una receta de antes del último «Afinar» a la que volver.
+  return ok({ disponible, calculando: disponible && calculandoParecido(ctx.db, ctx.marca_id, id), parecido: disponible ? leerParecido(carpeta) : null, puede_deshacer: disponible && hayAfinadoQueDeshacer(id) });
 });

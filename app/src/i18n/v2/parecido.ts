@@ -22,10 +22,14 @@ export const es = {
   "parecido.afinar_si": "Sí, afinar",
   "parecido.afinando": "Claude está afinando el estilo…",
   "parecido.afinado": "Estilo afinado ({n} cambios). Probándolo otra vez…",
+  "parecido.deshacer": "Volver a la receta de antes de afinar",
+  "parecido.deshacer_ayuda": "Si el estilo te gustaba más antes de afinarlo. No usa Claude ni gasta créditos; se prueba otra vez.",
+  "parecido.deshecho": "Receta anterior recuperada. Probándola otra vez…",
   "v2.f7.motor_parecido": "Compara tu vídeo con el estilo y el reel que copia: ritmo, subtítulos, color, sonidos y zooms.",
   "a5.act.estilo_parecido": "Ver el parecido de un estilo",
   "a5.act.estilo_afinar_vista_previa": "Pedir la vista previa de afinar un estilo",
   "a5.act.estilo_afinar": "Afinar un estilo con Claude",
+  "a5.act.estilo_afinar_deshacer": "Volver a la receta de antes de afinar un estilo",
 };
 
 export const en: Record<keyof typeof es, string> = {
@@ -50,8 +54,12 @@ export const en: Record<keyof typeof es, string> = {
   "parecido.afinar_si": "Yes, fine-tune",
   "parecido.afinando": "Claude is fine-tuning the style…",
   "parecido.afinado": "Style fine-tuned ({n} changes). Testing it again…",
+  "parecido.deshacer": "Go back to the recipe from before fine-tuning",
+  "parecido.deshacer_ayuda": "If you liked the style better before fine-tuning it. It doesn't use Claude or spend credits; it is tested again.",
+  "parecido.deshecho": "Earlier recipe restored. Testing it again…",
   "v2.f7.motor_parecido": "Compares your video with the style to the reel it copies: rhythm, captions, colour, sounds and zooms.",
   "a5.act.estilo_parecido": "View a style's likeness",
   "a5.act.estilo_afinar_vista_previa": "Ask for the preview of fine-tuning a style",
   "a5.act.estilo_afinar": "Fine-tune a style with Claude",
+  "a5.act.estilo_afinar_deshacer": "Go back to a style's recipe from before fine-tuning",
 };

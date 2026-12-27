@@ -106,6 +106,8 @@ interface EstadoParecido {
   disponible: boolean;
   calculando: boolean;
   parecido: ParecidoVisto | null;
+  /** F7-16: hay una receta de antes del último «Afinar» a la que volver. */
+  puede_deshacer?: boolean;
 }
 interface PreviaAfinar {
   que_pasara: string;
@@ -130,6 +132,8 @@ export function EParecido({ estiloId, probando, alCambiar }: { estiloId: string;
   const [trabajo, setTrabajo] = useState<string | null>(null);
   const [cambios, setCambios] = useState<number | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
+  const [deshaciendo, setDeshaciendo] = useState(false);
+  const [deshecho, setDeshecho] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -163,12 +167,26 @@ export function EParecido({ estiloId, probando, alCambiar }: { estiloId: string;
     if (!previa) return;
     setEnviando(true);
     setFallo(null);
+    setDeshecho(false);
     const r = await llamar<{ trabajo_id: string }>(ruta(estiloId, "afinar"), { metodo: "POST", cuerpo: { confirmar: true, token_confirmacion: previa.token_confirmacion } });
     setEnviando(false);
     setPrevia(null);
     if (r.error) return setFallo(mensaje(r.error));
     setCambios(null);
     setTrabajo(r.datos.trabajo_id);
+  }
+
+  /** F7-16: vuelve a la receta de antes del último «Afinar». No usa Claude; el servidor lanza la prueba otra vez. */
+  async function deshacer() {
+    setFallo(null);
+    setCambios(null);
+    setDeshaciendo(true);
+    const r = await llamar<{ trabajo_id: string }>(ruta(estiloId, "afinar/deshacer"), { metodo: "POST" });
+    setDeshaciendo(false);
+    if (r.error) return setFallo(mensaje(r.error));
+    setDeshecho(true);
+    setVuelta((v) => v + 1);
+    alCambiar();
   }
 
   /** El trabajo de Afinar acabó: con sus cambios ya se está probando otra vez (la nota vuelve a «Calculando…»). */
@@ -210,6 +228,15 @@ export function EParecido({ estiloId, probando, alCambiar }: { estiloId: string;
       {(enviando || trabajo) && <p role="status" className="sub">{t("parecido.afinando")}</p>}
       {trabajo && <SeguirTrabajo id={trabajo} alTerminar={afinado} />}
       {cambios !== null && <p role="status" className="sub">{t("parecido.afinado", { n: cambios })}</p>}
+      {deshecho && <p role="status" className="sub">{t("parecido.deshecho")}</p>}
+      {estado.puede_deshacer && !trabajo && !previa && !calculando && (
+        <div className="flex flex-col gap-1">
+          <button type="button" className="btn btn-borde btn-peq self-start" data-parecido-deshacer disabled={deshaciendo} onClick={() => void deshacer()}>
+            {t("parecido.deshacer")}
+          </button>
+          <p className="sub">{t("parecido.deshacer_ayuda")}</p>
+        </div>
+      )}
       {p && p.afinable.length > 0 && !trabajo && !previa && !calculando && (
         <div className="flex flex-col gap-1">
           <button ref={boton} type="button" className="btn btn-borde btn-peq self-start" onClick={() => void pedirPrevia()}>

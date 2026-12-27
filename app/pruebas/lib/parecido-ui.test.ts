@@ -112,6 +112,28 @@ describe("EParecido", () => {
     expect(pedidos.filter((p) => p.url === "/api/estilos/E1/parecido").length).toBeGreaterThan(1);
   });
 
+  it("F7-16: sin receta anterior no hay botón de volver; con ella sí, y al pulsarlo llama a /afinar/deshacer sin pasar por Claude", async () => {
+    estados = [{ disponible: true, calculando: false, parecido: PARECIDO, puede_deshacer: false }];
+    vi.stubGlobal("fetch", falso());
+    await pintar();
+    await esperar(() => caja.querySelector("[data-nota]"), "la nota");
+    expect(caja.querySelector("[data-parecido-deshacer]")).toBeNull();
+    act(() => raiz.unmount());
+    raiz = createRoot(caja);
+
+    pedidos = [];
+    estados = [{ disponible: true, calculando: false, parecido: PARECIDO, puede_deshacer: true }, { disponible: true, calculando: true, parecido: null, puede_deshacer: false }];
+    const alCambiar = vi.fn();
+    await pintar(alCambiar);
+    await esperar(() => caja.querySelector("[data-parecido-deshacer]"), "el botón de volver");
+    expect(caja.querySelector("[data-parecido-deshacer]")!.textContent).toBe(ES("parecido.deshacer"));
+    await act(async () => (caja.querySelector("[data-parecido-deshacer]") as HTMLButtonElement).click());
+    expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([{ url: "/api/estilos/E1/afinar/deshacer", metodo: "POST", cuerpo: null }]);
+    await esperar(() => caja.textContent?.includes(ES("parecido.deshecho")), "el aviso de receta recuperada");
+    expect(alCambiar).toHaveBeenCalled();
+    await esperar(() => !caja.querySelector("[data-parecido-deshacer]"), "que el botón desaparezca mientras se prueba");
+  });
+
   it("un estilo que no viene de un enlace: no pinta nada", async () => {
     estados = [{ disponible: false, calculando: false, parecido: null }];
     vi.stubGlobal("fetch", falso());

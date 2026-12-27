@@ -17,6 +17,9 @@ vi.mock("@/lib/motores", async (original) => {
 const sesion = await import("@/app/api/sesion/route");
 const vista = await import("@/app/api/estilos/[id]/afinar/vista-previa/route");
 const afinar = await import("@/app/api/estilos/[id]/afinar/route");
+const deshacerRuta = await import("@/app/api/estilos/[id]/afinar/deshacer/route");
+const parecidoRuta = await import("@/app/api/estilos/[id]/parecido/route");
+const { fijarEspacioLibre } = await import("@/lib/sistema");
 const { fijarEjecutorIA } = await import("@/lib/ia");
 const { olvidarTokens } = await import("@/lib/confirmacion");
 const { aplicarCambios, rutaPermitida } = await import("@/lib/afinar-estilo");
@@ -217,6 +220,96 @@ describe("POST /api/estilos/:id/afinar", () => {
     db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
     expect((await (await confirmar(id, { confirmar: true, token_confirmacion })).json()).error.codigo).toBe("tope_claude");
     expect(prompts).toEqual([]);
+  });
+});
+
+// F7-16: Afinar cambiaba la receta del estilo sin guardar la anterior, así que no había vuelta atrás; y si la prueba
+// nueva no llegaba a la cola, el estilo se quedaba «validado» con una receta que nadie había probado.
+describe("F7-16 · afinar guarda la receta anterior y deja volver", () => {
+  const anterior = (id: string) => path.join(datos, "afinados", id, "spec.anterior.json");
+  const deshacer = (id: string, c: string | null = cookie) => deshacerRuta.POST(peticion("POST", `/api/estilos/${id}/afinar/deshacer`, c ? { cookie: c } : {}), params({ id }));
+  const puedeDeshacer = async (id: string) => (await (await parecidoRuta.GET(peticion("GET", `/api/estilos/${id}/parecido`, { cookie }), params({ id }))).json()).puede_deshacer;
+  async function afinado(): Promise<string> {
+    const id = estilo();
+    const { token_confirmacion } = await (await pedirVista(id)).json();
+    const t = await trabajoDe(await confirmar(id, { confirmar: true, token_confirmacion }));
+    expect(t.estado, JSON.stringify(t.resultado)).toBe("hecho");
+    return id;
+  }
+
+  it("al afinar, la receta de antes queda guardada (fuera de la carpeta del estilo) y la app sabe que se puede volver", async () => {
+    const sinAfinar = estilo();
+    expect(await puedeDeshacer(sinAfinar)).toBe(false);
+    const id = await afinado();
+    expect(specDe(id).look.caption.y).toBe(480);
+    expect(JSON.parse(fs.readFileSync(anterior(id), "utf8"))).toEqual(SPEC);
+    expect(fs.readdirSync(path.join(datos, "estilos", id)).filter((f) => f.includes("anterior"))).toEqual([]);
+    expect(await puedeDeshacer(id)).toBe(true);
+  });
+
+  it("«volver»: la receta vuelve a ser la de antes, se prueba otra vez y ya no hay nada que deshacer", async () => {
+    const id = await afinado();
+    const r = await deshacer(id);
+    expect(r.status, await r.clone().text()).toBe(202);
+    const { trabajo_id } = await r.json();
+    expect(specDe(id)).toEqual(SPEC);
+    const p = db.prepare("SELECT tipo, entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { tipo: string; entrada_json: string };
+    expect(p.tipo).toBe("reelkit");
+    expect(JSON.parse(p.entrada_json).dominio).toEqual({ validar_estilo_id: id });
+    expect(fs.existsSync(anterior(id))).toBe(false);
+    expect(await puedeDeshacer(id)).toBe(false);
+    expect(gastos()).toHaveLength(1); // volver no llama a Claude ni gasta
+  });
+
+  it("sin nada que deshacer: 409 sin_anterior; 404 si el estilo no existe; 401 sin sesión", async () => {
+    const id = estilo();
+    const r = await deshacer(id);
+    expect(r.status).toBe(409);
+    expect((await r.json()).error.codigo).toBe("sin_anterior");
+    expect((await deshacer(nuevoId())).status).toBe(404);
+    expect((await deshacer(id, null)).status).toBe(401);
+  });
+
+  it("si la prueba nueva no entra en la cola, la receta NO cambia: el estilo sigue validado con lo que sí se probó", async () => {
+    const id = estilo();
+    const { token_confirmacion } = await (await pedirVista(id)).json();
+    fijarEspacioLibre(() => 0); // sin disco: la prueba (un trabajo pesado) no se puede encolar
+    try {
+      const t = await trabajoDe(await confirmar(id, { confirmar: true, token_confirmacion }));
+      expect(t.estado).toBe("fallido");
+      expect(JSON.stringify(t.resultado)).toContain("sin_espacio");
+    } finally {
+      fijarEspacioLibre(null);
+    }
+    expect(specDe(id)).toEqual(SPEC); // la receta de siempre
+    expect(JSON.parse(fs.readFileSync(path.join(datos, "estilos", id, "analisis.json"), "utf8")).parecido).toEqual(PARECIDO); // y su nota
+    expect(fs.existsSync(anterior(id))).toBe(false); // nada que deshacer: no cambió nada
+    expect((db.prepare("SELECT estado FROM estilo WHERE id = ?").get(id) as { estado: string }).estado).toBe("validado");
+  });
+
+  it("si al volver la prueba no entra en la cola, tampoco se cambia nada y se puede volver a intentar", async () => {
+    const id = await afinado();
+    const afinada = specDe(id);
+    fijarEspacioLibre(() => 0);
+    try {
+      expect((await deshacer(id)).status).toBe(507);
+    } finally {
+      fijarEspacioLibre(null);
+    }
+    expect(specDe(id)).toEqual(afinada);
+    expect(await puedeDeshacer(id)).toBe(true);
+  });
+
+  it("afinar dos veces: se vuelve a la receta de justo antes del último afinado", async () => {
+    const id = await afinado();
+    const primera = specDe(id);
+    fs.writeFileSync(path.join(datos, "estilos", id, "analisis.json"), JSON.stringify({ version: 1, url: "https://www.instagram.com/reel/ABC/", parecido: PARECIDO }));
+    respuesta = JSON.stringify({ cambios: { "look.caption.y": 600 }, por_que: "más abajo" });
+    const { token_confirmacion } = await (await pedirVista(id)).json();
+    await trabajoDe(await confirmar(id, { confirmar: true, token_confirmacion }));
+    expect(specDe(id).look.caption.y).toBe(600);
+    expect((await deshacer(id)).status).toBe(202);
+    expect(specDe(id)).toEqual(primera);
   });
 });
 

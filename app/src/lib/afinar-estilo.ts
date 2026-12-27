@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { ErrorApiLocal } from "./api";
+import { carpetaDatos } from "./base";
 import { emitirToken, consumirToken } from "./confirmacion";
 import { pedirJsonAClaude, respuestaInvalida } from "./ia";
 import { ajustesGanchos, contarLlamada, descontarSiNoLlego, llamadasClaudeHoy } from "./ganchos-aprenden";
@@ -14,7 +15,7 @@ import { llamadasApartadas } from "./jugo";
 import { carpetaDeEstilo, encolarValidacion, faltanParaValidar } from "./estilos";
 import { validarSpecCopiado } from "./spec-reelkit";
 import { CAMARAS, EJEMPLO_REPLICA, ENERGIAS, MOMENTOS_SFX, TIPOS_CORTE, TIPOS_SFX } from "./replica";
-import { leerParecido, olvidarParecido, type Aspecto, type Parecido } from "./parecido";
+import { calculandoParecido, leerParecido, olvidarParecido, type Aspecto, type Parecido } from "./parecido";
 
 export const SITIO_AFINAR = "estilos.afinar";
 const ACCION = "estilo_afinar";
@@ -233,6 +234,51 @@ export function pedidoAfinar(db: Database.Database, ids: { marca_id: string; per
   return { estilo_id, aspectos: carga.aspectos, gasto, dominio: { afinar_estilo_id: estilo_id } };
 }
 
+// ── F7-16 · Volver a la receta de antes de afinar ──
+
+/**
+ * Dónde se guarda la receta (spec.json) que había antes del último «Afinar». Fuera de la carpeta del estilo, como la
+ * copia de las validaciones: lo que hay dentro de esa carpeta se publica con el estilo.
+ */
+const recetaAnterior = (estilo_id: string) => path.join(carpetaDatos(), "afinados", estilo_id, "spec.anterior.json");
+
+/** ¿Se puede volver a la receta de antes del último «Afinar»? */
+export function hayAfinadoQueDeshacer(estilo_id: string): boolean {
+  return /^[0-9A-Z]{26}$/.test(estilo_id) && fs.existsSync(recetaAnterior(estilo_id));
+}
+
+/**
+ * Vuelve a poner la receta que había antes del último «Afinar» y lanza la prueba otra vez (la receta cambia, así que la
+ * nota de parecido se recalcula). No llama a Claude ni gasta. Un solo paso atrás. Si la prueba no entra en la cola, no
+ * se cambia nada. 404 no_encontrado, 409 sin_anterior, 409 afinando.
+ */
+export function deshacerAfinado(db: Database.Database, ids: { marca_id: string; persona_id: string }, estilo_id: string): { prueba_trabajo_id: string } {
+  const carpeta = carpetaDeEstilo(db, ids.marca_id, estilo_id);
+  if (!carpeta) throw new ErrorApiLocal("no_encontrado", "No existe ese estilo.", 404, { mensaje_en: "That style doesn't exist." });
+  if (!hayAfinadoQueDeshacer(estilo_id)) {
+    throw new ErrorApiLocal("sin_anterior", "Este estilo no tiene una receta anterior a la que volver.", 409, { mensaje_en: "This style has no earlier recipe to go back to." });
+  }
+  if (calculandoParecido(db, ids.marca_id, estilo_id)) {
+    throw new ErrorApiLocal("afinando", "Este estilo se está afinando o probando ahora mismo. Espera a que acabe.", 409, { mensaje_en: "This style is being fine-tuned or tested right now. Wait for it to finish." });
+  }
+  const ruta = path.join(carpeta, "spec.json");
+  const anterior = recetaAnterior(estilo_id);
+  const afinada = `${ruta}.${process.pid}.afinada.tmp`;
+  fs.renameSync(ruta, afinada);
+  fs.copyFileSync(anterior, ruta);
+  let t: ReturnType<typeof encolarValidacion>;
+  try {
+    t = encolarValidacion(db, ids, estilo_id);
+  } catch (err) {
+    fs.renameSync(afinada, ruta); // como estaba: se puede volver a intentar
+    throw err;
+  }
+  fs.rmSync(afinada, { force: true });
+  fs.rmSync(path.dirname(anterior), { recursive: true, force: true });
+  olvidarParecido(carpeta);
+  return { prueba_trabajo_id: t.id };
+}
+
 /** El trabajo `estilo_afinar`: pide los cambios a Claude, guarda el spec y encola la prueba nueva (que recalcula el parecido). */
 export async function ejecutarAfinar(
   db: Database.Database,
@@ -258,9 +304,23 @@ export async function ejecutarAfinar(
   if (!r.cambiados.length) respuestaInvalida(db, ids, SITIO_AFINAR, `ningún cambio válido: ${JSON.stringify(respuesta).slice(0, 500)}`);
   const ruta = path.join(carpeta, "spec.json");
   const temporal = `${ruta}.${process.pid}.tmp`;
+  // F7-16: la receta de antes se guarda para poder volver (deshacerAfinado)…
+  const anterior = recetaAnterior(e.estilo_id);
+  const copia = `${anterior}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(anterior), { recursive: true });
+  fs.copyFileSync(ruta, copia);
   fs.writeFileSync(temporal, JSON.stringify(r.spec, null, 2));
   fs.renameSync(temporal, ruta);
+  let t: ReturnType<typeof encolarValidacion>;
+  try {
+    t = encolarValidacion(db, ids, e.estilo_id);
+  } catch (err) {
+    // …y si la prueba nueva no entra en la cola (sin espacio…), la receta no cambia: el estilo sigue «validado» con lo que
+    // sí se probó, no con una receta que nadie ha visto.
+    fs.renameSync(copia, ruta);
+    throw err;
+  }
+  fs.renameSync(copia, anterior);
   olvidarParecido(carpeta);
-  const t = encolarValidacion(db, ids, e.estilo_id);
   return { datos: { estilo_id: e.estilo_id, cambiados: r.cambiados, descartados: r.descartados, prueba_trabajo_id: t.id } };
 }
