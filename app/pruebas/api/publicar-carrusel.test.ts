@@ -248,6 +248,21 @@ describe("C7 · publicar un carrusel", () => {
     expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(1);
   });
 
+  it("F7-13: si faltan imágenes, el aviso no manda a «cerrarlo otra vez» (no se puede): dice qué hacer de verdad", () => {
+    let e: { codigo?: string; message?: string; extra?: { mensaje_en?: string } } = {};
+    try {
+      prepararPublicacion(db, ids.marca_id, { carrusel_id: crearCarrusel({ slides: 3, jpgs: 2 }), cuenta_social_id: cuenta });
+    } catch (x) {
+      e = x as typeof e;
+    }
+    expect(e.codigo).toBe("archivo_falta");
+    expect(e.message).not.toMatch(/vuelve a cerrarlo/);
+    expect(e.message).toMatch(/devuélvelas a su carpeta/);
+    expect(e.message).toMatch(/haz el carrusel de nuevo/);
+    expect(JSON.stringify(e)).not.toMatch(/close it again/);
+    expect(JSON.stringify(e)).toMatch(/make the carousel again/);
+  });
+
   it("si un JPG desaparece entre la vista previa y confirmar: 404 archivo_falta y no se envía nada", async () => {
     const c = crearCarrusel({ slides: 2 });
     const v = await (await pedir({ carrusel_id: c })).json();

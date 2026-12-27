@@ -45,8 +45,9 @@ export function carruselParaPublicar(db: Database.Database, marca_id: string, ca
   const carpeta = c.nombre ? carpetaSalidaCarrusel(marca_id, c.nombre) : null;
   const rutas = carpeta ? Array.from({ length: c.slides }, (_, i) => path.join(carpeta, `${i + 1}.jpg`)) : [];
   if (!rutas.length || !rutas.every((r) => fs.existsSync(r) && fs.statSync(r).isFile())) {
-    throw new ErrorApiLocal("archivo_falta", "No encuentro todas las imágenes de este carrusel. Puede que se hayan movido o borrado: vuelve a cerrarlo.", 404, {
-      mensaje_en: "I can't find all the images for this carousel. They may have been moved or deleted: close it again.",
+    // F7-13: no se manda a «cerrarlo otra vez»: un carrusel cerrado no se puede cerrar de nuevo (sus originales ya no están).
+    throw new ErrorApiLocal("archivo_falta", "No encuentro todas las imágenes de este carrusel. Si las moviste, devuélvelas a su carpeta; si se borraron, haz el carrusel de nuevo.", 404, {
+      mensaje_en: "I can't find all the images for this carousel. If you moved them, put them back in their folder; if they were deleted, make the carousel again.",
     });
   }
   return { id: c.id, descripcion: c.descripcion, rutas };
