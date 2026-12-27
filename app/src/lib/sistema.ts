@@ -10,21 +10,21 @@ import { ahoraIso } from "./fechas";
 export const AVISO_POCO_DISCO_BYTES = 10 * 1024 ** 3; // decisión mía: la especificación no fija el umbral de «poco disco»
 export const AVISO_ARCHIVO_GRANDE_BYTES = 5 * 1024 ** 3; // FR-046
 
-let medidorLibre: () => number = () => {
-  const dir = fs.existsSync(carpetaDatos()) ? carpetaDatos() : path.dirname(carpetaDatos());
-  const s = fs.statfsSync(dir);
+let medidorLibre: (dir?: string) => number = (dir?: string) => {
+  const s = fs.statfsSync(dir ?? (fs.existsSync(carpetaDatos()) ? carpetaDatos() : path.dirname(carpetaDatos())));
   return Number(s.bavail) * Number(s.bsize);
 };
 
 /** Bytes libres en el disco donde viven los datos. */
-export function espacioLibre(): number {
-  return medidorLibre();
+/** Bytes libres en el disco de `dir` (por defecto, el de la carpeta de datos). */
+export function espacioLibre(dir?: string): number {
+  return medidorLibre(dir);
 }
 
 /** Solo para pruebas. */
-export function fijarEspacioLibre(f: (() => number) | null): void {
-  medidorLibre = f ?? (() => {
-    const s = fs.statfsSync(fs.existsSync(carpetaDatos()) ? carpetaDatos() : path.dirname(carpetaDatos()));
+export function fijarEspacioLibre(f: ((dir?: string) => number) | null): void {
+  medidorLibre = f ?? ((dir?: string) => {
+    const s = fs.statfsSync(dir ?? (fs.existsSync(carpetaDatos()) ? carpetaDatos() : path.dirname(carpetaDatos())));
     return Number(s.bavail) * Number(s.bsize);
   });
 }

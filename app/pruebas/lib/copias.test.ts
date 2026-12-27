@@ -5,7 +5,9 @@ import path from "node:path";
 import { prepararApp, peticion, cookieDe, CARPETA_MIGRACIONES } from "../ayuda";
 import { abrirBase, fijarBase } from "@/lib/base";
 import { aplicarMigraciones } from "@/lib/migraciones";
-import { aplicarRestauracion, crearCopia, listarCopias, pedirRestauracion } from "@/lib/copias";
+import { aplicarRestauracion, crearCopia, fijarDestino, listarCopias, pedirRestauracion } from "@/lib/copias";
+import { fijarEspacioLibre } from "@/lib/sistema";
+import os from "node:os";
 import { borrarBruto, listarBrutos, listarPapelera, purgarPapelera, recuperarBruto } from "@/lib/brutos";
 import * as sesion from "@/app/api/sesion/route";
 import * as claveRec from "@/app/api/sesion/clave-recuperacion/route";
@@ -65,6 +67,95 @@ describe("copia y restauración", () => {
     expect(listarCopias().fallo).toBe(nombre);
     expect(fs.readFileSync(video(), "utf8")).toBe("video");
     expect(() => pedirRestauracion("../..")).toThrow("No encuentro esa copia");
+  });
+});
+
+// Fase 5.5: la copia también se puede guardar en otro disco. Aquí, carpetas temporales; con un disco real, sin probar.
+describe("copia en otro disco", () => {
+  let disco: string;
+  beforeEach(() => {
+    disco = fs.mkdtempSync(path.join(os.tmpdir(), "mclips-disco-"));
+  });
+  afterEach(() => {
+    fijarEspacioLibre(null);
+    fs.rmSync(disco, { recursive: true, force: true });
+  });
+
+  it("se elige la carpeta, se copia en ella y la lista enseña las del Mac y las del otro disco", async () => {
+    fijarDestino(disco);
+    expect(fs.readFileSync(path.join(datos, "copias", ".destino"), "utf8").trim()).toBe(fs.realpathSync(disco));
+    const enMac = await crearCopia(db);
+    await new Promise((r) => setTimeout(r, 1100)); // el nombre lleva la hora al segundo
+    const fuera = await crearCopia(db, true);
+    const l = listarCopias();
+    expect(l.destino).toBe(fs.realpathSync(disco));
+    expect(l.destino_disponible).toBe(true);
+    expect(l.copias).toEqual([enMac]);
+    expect(l.externas).toEqual([fuera]);
+    expect(fs.readFileSync(path.join(disco, fuera, "brutos", "b1", "original.mp4"), "utf8")).toBe("video");
+    expect(fs.existsSync(path.join(datos, "copias", fuera))).toBe(false); // no se duplica en el Mac
+  });
+
+  it("se restaura desde el otro disco igual que desde el Mac", async () => {
+    fijarDestino(disco);
+    const fuera = await crearCopia(db, true);
+    fs.writeFileSync(video(), "cambiado");
+    pedirRestauracion(fuera, true);
+    expect(listarCopias().pendiente).toBe(fuera);
+    db.close();
+    expect(await aplicarRestauracion()).toBe(fuera);
+    expect(fs.readFileSync(video(), "utf8")).toBe("video");
+    db = abrirBase(path.join(datos, "maestria.db"));
+  });
+
+  it("el espacio se mide en el disco de destino, no en el del Mac", async () => {
+    fijarDestino(disco);
+    const real = fs.realpathSync(disco);
+    fijarEspacioLibre((dir?: string) => (dir && fs.realpathSync(dir).startsWith(real) ? 0 : 1e13)); // el otro disco, lleno; el Mac, con sitio
+    await expect(crearCopia(db, true)).rejects.toMatchObject({ codigo: "sin_espacio" });
+    expect(listarCopias().externas).toEqual([]);
+    expect(fs.readdirSync(disco)).toEqual([]); // ni una carpeta a medias
+    await crearCopia(db); // en el Mac sí cabe
+    expect(listarCopias().copias).toHaveLength(1);
+  });
+
+  it("se rechaza una carpeta dentro de datos/ (o que no existe)", () => {
+    expect(() => fijarDestino(path.join(datos, "brutos"))).toThrow(/dentro de la carpeta de datos/);
+    expect(() => fijarDestino(path.join(disco, "no-existe"))).toThrow(/No encuentro esa carpeta/);
+    expect(() => fijarDestino("relativa")).toThrow(/ruta completa/);
+    expect(listarCopias().destino).toBeNull();
+  });
+
+  it("con el disco desenchufado se dice, y las copias del Mac siguen igual", async () => {
+    fijarDestino(disco);
+    const enMac = await crearCopia(db);
+    fs.rmSync(disco, { recursive: true, force: true }); // se desenchufa
+    const l = listarCopias();
+    expect(l.destino_disponible).toBe(false);
+    expect(l.externas).toEqual([]);
+    expect(l.copias).toEqual([enMac]);
+    await expect(crearCopia(db, true)).rejects.toMatchObject({ codigo: "destino_no_disponible" });
+  });
+
+  it("si la copia falla a mitad, no queda una copia a medias en la lista", async () => {
+    fijarDestino(disco);
+    const cerrada = path.join(datos, "brutos", "b1", "cerrado");
+    fs.mkdirSync(cerrada);
+    fs.writeFileSync(path.join(cerrada, "x"), "x");
+    fs.chmodSync(cerrada, 0o000); // la copia se rompe al llegar aquí, con la base ya copiada
+    try {
+      await expect(crearCopia(db, true)).rejects.toBeTruthy();
+    } finally {
+      fs.chmodSync(cerrada, 0o755);
+    }
+    expect(listarCopias().externas).toEqual([]);
+    expect(fs.readdirSync(disco).filter((n) => !n.startsWith("."))).toEqual([]);
+  });
+
+  it("quitar la carpeta elegida vuelve a dejar solo las copias del Mac", () => {
+    fijarDestino(disco);
+    fijarDestino(null);
+    expect(listarCopias()).toMatchObject({ destino: null, destino_disponible: false, externas: [] });
   });
 });
 
