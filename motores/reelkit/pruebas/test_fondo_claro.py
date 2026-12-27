@@ -74,3 +74,17 @@ def test_no_pisa_la_sombra_que_ya_trae_el_estilo(tmp_path):
     a, _ = construir(tmp_path / "a", dura)
     b, _ = construir(tmp_path / "b", {**dura, "fondo_claro": {"rotulo": True, "subtitulos": True}})
     assert a == b
+
+
+# ------------------------------------------------------------------ F2-19: «Pero de Qué»
+def test_f2_19_la_mayuscula_tras_un_signo_de_apertura_no_queda_en_medio_del_renglon(tmp_path):
+    textos = ["Pero", "de", "¿Qué", "hablamos?", "¿Qué", "es", "¡IA", "hoy!"]
+    # una pausa tras «hablamos?» (≥ 0,14 s): el segundo «¿Qué» empieza renglón
+    inicios = [0, 0.5, 1.0, 1.5, 2.4, 2.9, 3.4, 3.9]
+    palabras = [{"text": t, "start": a, "end": a + 0.45} for t, a in zip(textos, inicios)]
+    palabras += [{"text": "hola", "start": 5 + i * 0.5, "end": 5.4 + i * 0.5} for i in range(60)]
+    _, caps = construir(tmp_path, palabras=palabras)
+    assert ">Pero</span>" in caps and ">qué</span>" in caps  # «Pero de qué», no «Pero de Qué»
+    assert ">Qué</span>" in caps  # al empezar el renglón, la mayúscula se queda
+    assert ">IA</span>" in caps  # una sigla no se toca
+

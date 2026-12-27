@@ -142,6 +142,10 @@ def caption_scene(ctx, groups, t_cta):
             word = clean(w[0])
             cls = "w" + (" hl" if word in HL else "") + (" g" if word.lower() in GR else "")
             wid = f"w{gi}-{wi}"
+            # PARCHE Maestria Clips (F2-19): «Pero de ¿Qué…» salía «Pero de Qué»: al quitar el «¿» quedaba la mayúscula
+            # en medio del renglón. Solo esa inicial, y no en siglas.
+            if wi > 0 and w[0][:1] in "¿¡" and word[:1].isupper() and not (len(word) > 1 and word.isupper()):
+                word = word[0].lower() + word[1:]
             spans.append(f'<span class="{cls}" id="{wid}">{html.escape(word)}</span>')
             ws = max(start, w[1])
             if anim not in (None, "pop"):

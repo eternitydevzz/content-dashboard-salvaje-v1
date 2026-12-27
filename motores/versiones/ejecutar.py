@@ -333,6 +333,11 @@ def ventanas_del_gancho(tramos: list[list[float]], orden: list[int], fin: float,
     return ventanas
 
 
+def gancho_que_se_ve(ganchos: list[str] | None, n: int, usa_titulo: bool) -> str | None:
+    """F7-27: el gancho de la versión `n`, solo si esa versión lo pinta."""
+    return ganchos[n - 1] if ganchos and usa_titulo else None
+
+
 def forma_de(formato: str, ganchos: list[str] | None, gancho_hasta: float | None) -> str:
     """La base lleva su gancho solo los 3 primeros segundos (MaesTrials); sin gancho, o si el clip ya lleva el de su
     edición quemado (EV-1), sin título."""
@@ -925,8 +930,10 @@ def trabajo(ctx: motor.Contexto) -> None:
         ctx.anadir_archivo(destino, "video")
         versiones.append({"numero": n, "formato": formato, "archivo": ctx.archivos[-1]["ruta"], "huella_dhash": h,
                           "huella_amplia": ha, "huella_audio": huella.huella_audio(destino) if con_audio else None,
-                          "intentos": intentos, "gancho": ganchos[n - 1] if ganchos else None,
-                          "gancho_aspecto": aspecto if ganchos else None,
+                          # F7-27: el gancho se guarda solo en la versión que lo pinta; «Ganchos que aprenden» apuntaba las
+                          # vistas a un texto que nadie vio (la versión 1 de un clip ya editado va sin título).
+                          "intentos": intentos, "gancho": gancho_que_se_ve(ganchos, n, usa_titulo),
+                          "gancho_aspecto": aspecto if gancho_que_se_ve(ganchos, n, usa_titulo) else None,
                           "cambios": {"encuadre": [r["escala"], r.get("posicion", "centro")], "velocidad": r["velocidad"],
                                       "recorte_final_s": recorte_de(r), "audio": r["audio"], "tono": r.get("tono", 1.0),
                                       "color": r.get("color", ""), "orden_tramos": orden,

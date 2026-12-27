@@ -125,3 +125,14 @@ def test_con_gancho_quemado_no_se_recorta_el_final(crear_trabajo, tmp_path, monk
                                  str(entrada.parent / ver_["archivo"])], capture_output=True, text=True).stdout
         assert abs(float(salida) - 12 / c["velocidad"]) < 0.3, ver_["numero"]
     assert len({v_["cambios"]["receta"] for v_ in res["datos"]["versiones"]}) == 5
+
+
+def test_f7_27_una_version_que_no_pinta_titulo_no_guarda_gancho():
+    v = ver()
+    ganchos = ["uno", "dos", "tres", "cuatro", "cinco"]
+    # clip ya editado (lleva su gancho quemado): la versión 1 (base) va sin título
+    assert v.forma_de("base", ganchos, 2.5) == "base"
+    assert v.gancho_que_se_ve(ganchos, 1, usa_titulo=False) is None
+    assert v.gancho_que_se_ve(ganchos, 2, usa_titulo=True) == "dos"
+    assert v.gancho_que_se_ve(None, 1, usa_titulo=True) is None
+

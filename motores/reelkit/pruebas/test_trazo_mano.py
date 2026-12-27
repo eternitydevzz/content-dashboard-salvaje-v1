@@ -135,3 +135,26 @@ def test_versus_partida_a_mano_tacha_y_subraya():
     assert 'id="mt"' not in largo and "line-through" in largo and '"#mt"' not in largo
     limpio = graficos.escena(VERSUS, "g0", Ctx(), {**LIMPIO, "versus": "partida"})
     assert "Caveat" not in limpio and 'class="mano"' not in limpio
+
+
+def test_f7_29_un_dato_con_decimal_se_escribe_con_coma():
+    """«3,5» salía «3.5»: se formateaba un texto (toFixed) en vez del número."""
+    import shutil
+    import subprocess
+
+    h = graficos.escena({**DATO, "valor": 3.5}, "g0", Ctx(), MANO)
+    m = re.search(r"el\.textContent=(o\.v\.toLocaleString\([^)]*\))\+", h)
+    assert m, "no encuentro cómo se escribe el número"
+    assert "toFixed" not in h
+    if shutil.which("node"):  # lo que de verdad pinta esa expresión
+        r = subprocess.run(["node", "-e", f"const o={{v:3.5}};console.log({m.group(1)})"], capture_output=True, text=True)
+        assert r.stdout.strip() == "3,5", r.stdout + r.stderr
+    entero = graficos.escena({**DATO, "valor": 87}, "g0", Ctx(), MANO)
+    assert 'Math.round(o.v).toLocaleString("es-ES")+' in entero
+
+
+def test_f2_25_el_volumen_pide_menos_pico_para_no_pasar_de_menos_uno():
+    from reelkit import ejecutar
+
+    assert "TP=-1.5" in ejecutar.LOUDNORM and "I=-14" in ejecutar.LOUDNORM
+

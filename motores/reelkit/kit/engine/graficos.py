@@ -270,11 +270,13 @@ def escena(x, cid, ctx, E):
         background:radial-gradient(circle at 35% 30%, #ffe58a, #f2b51c 60%, #b97f05); color:#7a4f00; opacity:0;
         font:900 36px/68px Inter, sans-serif; text-align:center; box-shadow:0 6px 16px rgba(0,0,0,.35); }"""
         body = f'<div id="g">{cifra}<div id="l">{x["etiqueta"]}</div>{barra}{monedas}</div>'
-        fmt = "Math.round(o.v)" if entero else "o.v.toFixed(1)"
+        # PARCHE Maestria Clips (F7-29): con un decimal salía «3.5»: toFixed da un texto y toLocaleString de un texto no
+        # cambia nada. Se formatea el número.
+        fmt = 'Math.round(o.v).toLocaleString("es-ES")' if entero else 'o.v.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})'
         suf = x["sufijo"].replace("\\", "").replace('"', "")
         js = ('tl.fromTo("#g",{opacity:0,y:28},{opacity:1,y:0,duration:.5,ease:"power3.out"},.05);'
               f'(function(){{const o={{v:0}};const el=document.querySelector("#n");el.textContent="0{suf}";'
-              f'tl.to(o,{{v:{v},duration:1.2,ease:"power2.out",onUpdate:()=>{{el.textContent={fmt}.toLocaleString("es-ES")+"{suf}"}}}},.2);}})();'
+              f'tl.to(o,{{v:{v},duration:1.2,ease:"power2.out",onUpdate:()=>{{el.textContent={fmt}+"{suf}"}}}},.2);}})();'
               + ('' if not barra else 'tl.fromTo("#fi",{scaleX:0},{scaleX:1,duration:1.2,ease:"power2.out"},.2);')
               + (estilo.js_mano("mc", .7, .6) if mano else ""))
         if dinero:

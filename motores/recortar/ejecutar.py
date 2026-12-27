@@ -86,8 +86,16 @@ def con_nitidez(filtro: str, ancho: int, alto: int) -> str:
     return filtro + NITIDEZ if min(ancho, alto * 9 / 16) < 1080 else filtro
 
 
+def con_sdr(filtro: str, video: Path) -> str:
+    """F7-30: un vídeo HDR (iPhone) se pasa a color normal antes de recortar, con el mismo filtro que usa la edición
+    (motor.filtro_sdr). Antes solo se avisaba de «colores lavados» y se cortaba igual."""
+    sdr = motor.filtro_sdr(video)
+    return f"{sdr},{filtro}" if sdr else filtro
+
+
 def avisar_si_hdr(ctx: motor.Contexto, video: Path) -> None:
-    if motor.es_hdr(video):
+    # Con zscale el color se convierte bien (con_sdr): no hay nada que avisar. Sin él, solo cambia la etiqueta.
+    if motor.es_hdr(video) and not motor.tiene_zscale():
         ctx.aviso("Este vídeo es HDR (iPhone): los colores de los clips pueden verse lavados. "
                   "Para que salgan bien, grábalo o expórtalo en SDR (en el iPhone: Ajustes → Cámara → "
                   "Grabar vídeo → Vídeo HDR desactivado).")
@@ -183,7 +191,7 @@ def cortar(ctx: motor.Contexto, video: Path, ini: float, fin: float, destino: Pa
             filtro, encuadre = FILTRO, "centrado"
             ctx.aviso(f"No se pudo seguir la cara en el {cual}: su encuadre vertical es el centro del plano. "
                       f"({type(e).__name__})")
-    filtro = con_nitidez(filtro, *medidas)
+    filtro = con_nitidez(con_sdr(filtro, video), *medidas)
     motor.correr(["ffmpeg", "-v", "error", "-y", "-ss", str(ini), "-to", str(fin), "-i", str(video), "-vf", filtro,
                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac",
                   "-movflags", "+faststart", str(destino)],

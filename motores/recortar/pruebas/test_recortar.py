@@ -233,7 +233,7 @@ def test_es_hdr_lee_la_transferencia_del_bruto(tmp_path, trc, hdr):
     assert motor.es_hdr(video_con_transferencia(tmp_path, f"{trc}.mp4", trc)) is hdr
 
 
-def test_un_bruto_hdr_avisa_y_se_corta_igual(tmp_path):
+def test_f7_30_un_bruto_hdr_sale_en_color_normal(tmp_path):
     hace_falta("ffmpeg", "ffprobe")
     video = video_con_transferencia(tmp_path, "hlg.mp4", "arib-std-b67")
     tr = tmp_path / "transcripcion.json"
@@ -242,7 +242,13 @@ def test_un_bruto_hdr_avisa_y_se_corta_igual(tmp_path):
     proc, res = ejecutar_motor("recortar", entrada, {"MCLIPS_YUNET_MODELO": str(tmp_path / "no-existe.onnx")})
     assert proc.returncode == 0, proc.stderr
     assert res["estado"] == "ok"
-    assert any("HDR" in a and "lavados" in a for a in res["avisos"])
+    from comun import motor  # noqa: PLC0415
+    clip = entrada.parent / res["archivos"][0]["ruta"]
+    assert not motor.es_hdr(clip)  # F7-30: el clip ya no es HDR (antes se cortaba tal cual)
+    if motor.tiene_zscale():  # convertido de verdad: nada que avisar
+        assert not any("HDR" in a for a in res["avisos"])
+    else:  # sin zscale solo cambia la etiqueta: se sigue avisando
+        assert any("HDR" in a and "lavados" in a for a in res["avisos"])
 
 
 def test_un_bruto_normal_no_avisa_de_hdr(resultado):

@@ -159,3 +159,31 @@ def test_la_opcion_persona_del_motor_solo_admite_auto_izquierda_o_derecha():
         ejecutar.leer_persona({"persona": "arriba"})
     assert e.value.codigo == "opciones_invalidas"
 
+
+def test_f7_30_un_video_hdr_se_pasa_a_color_normal_antes_de_recortar(monkeypatch, tmp_path):
+    from comun import motor
+    from recortar import ejecutar
+
+    class Ctx:
+        def __init__(self):
+            self.avisos = []
+
+        def aviso(self, t):
+            self.avisos.append(t)
+
+    video = tmp_path / "v.mov"
+    monkeypatch.setattr(motor, "es_hdr", lambda v: True)
+    monkeypatch.setattr(motor, "tiene_zscale", lambda: True)
+    f = ejecutar.con_sdr(ejecutar.FILTRO, video)
+    assert f.startswith("zscale=") and f.endswith(ejecutar.FILTRO)  # el mismo filtro que usa la edición, y después el recorte
+    ctx = Ctx()
+    ejecutar.avisar_si_hdr(ctx, video)
+    assert ctx.avisos == []  # se convierte bien: nada que avisar
+    # sin zscale solo cambia la etiqueta: se sigue avisando de los colores
+    monkeypatch.setattr(motor, "tiene_zscale", lambda: False)
+    ejecutar.avisar_si_hdr(ctx, video)
+    assert len(ctx.avisos) == 1 and "HDR" in ctx.avisos[0]
+    # un vídeo normal no cambia
+    monkeypatch.setattr(motor, "es_hdr", lambda v: False)
+    assert ejecutar.con_sdr(ejecutar.FILTRO, video) == ejecutar.FILTRO
+

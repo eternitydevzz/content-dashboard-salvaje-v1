@@ -475,7 +475,8 @@ def tiene_audio(video: Path) -> bool:
 
 # Q6: −14 LUFS y pico −1 dB. En estéreo: el render de HyperFrames sale en estéreo y una voz mono normalizada en mono
 # subía 3 LU al duplicarse (−11 LUFS medido en un render real).
-LOUDNORM = "loudnorm=I=-14:TP=-1:LRA=11"
+# F2-25: se pide −1,5 dB de pico para no pasar de −1 dB (loudnorm en una pasada se queda corto y el pico medido salía por encima).
+LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"
 NORMALIZAR = f",aformat=channel_layouts=stereo,{LOUDNORM},aresample=48000"
 # D3 (20-dic): «Limpiar ruido de fondo» del estilo (spec.limpiar_audio): quita el siseo del micro del móvil. nf = suelo de
 # ruido en dB; −25 es suave (no se come la voz). arnndn no: no hay modelo con licencia.
