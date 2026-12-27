@@ -71,14 +71,13 @@ def test_la_letra_de_la_marca_por_nombre_si_hyperframes_la_trae_o_del_repo():
 def test_las_letras_de_la_app_del_reelkit_y_del_titulo_son_las_mismas():
     """D6: la lista de la app (app/src/lib/replica.ts FUENTES), la del reelkit (estilo.FUENTES) y la del título no se
     separan: una marca con una letra de la app la ve también en el título de las versiones."""
-    import importlib.util  # noqa: PLC0415
     import re  # noqa: PLC0415
+    # F0-5: dentro de su paquete, como lo importa el motor (versiones/ejecutar.py). Cargado suelto no encontraba `colocar`
+    # salvo que otra prueba hubiera metido antes kit/engine en sys.path.
+    from reelkit.kit.engine import estilo  # noqa: PLC0415
     raiz = Path(__file__).resolve().parents[3]
     app = re.search(r"export const FUENTES = \[(.*?)\] as const", (raiz / "app/src/lib/replica.ts").read_text(encoding="utf-8"))
     de_la_app = tuple(re.findall(r'"([^"]+)"', app.group(1)))
-    spec = importlib.util.spec_from_file_location("estilo_reelkit", raiz / "motores/reelkit/kit/engine/estilo.py")
-    estilo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(estilo)
     assert de_la_app == tuple(estilo.FUENTES) == tuple(titulo.LETRAS_DE_HYPERFRAMES)
 
 
