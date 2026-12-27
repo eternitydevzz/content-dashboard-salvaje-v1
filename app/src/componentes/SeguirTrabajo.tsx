@@ -51,6 +51,7 @@ const PASOS_EN: Record<string, string> = {
   "buscando la cara del tramo": "finding the face in the segment",
   "cortando el tramo": "cutting the segment",
   "revisando la calidad": "checking the quality",
+  "montando la vista rápida": "building the quick preview",
   "dibujando los ganchos": "drawing the hooks",
   // Carruseles (motor carrusel, 2026-12-14).
   "bajando el carrusel original": "downloading the original carousel",
