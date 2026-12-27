@@ -268,6 +268,15 @@ def prompt(path, salida, hojas):
     # así que a Codex no se le pide el último slide (Cristian, 03-12-2026). Windows no lo pone: sigue pidiendo los N.
     if os.environ.get("CTA_CODIGO") == "1" and es_si(slides.get(n, {}).get("personaje")):
         slides = {k: v for k, v in slides.items() if k != n}; n -= 1
+    # PARCHE Maestria Clips (F3-6): DESDE=<k> pide a Codex solo los slides k..n. Los 1..k-1 ya están hechos (Codex llegó a
+    # su límite a mitad, por ejemplo): no se le vuelven a pedir ni se pagan otra vez, y van adjuntos para que siga su estilo.
+    try:
+        desde = int(os.environ.get("DESDE") or 1)
+    except ValueError:
+        desde = 0
+    if not 1 <= desde <= n:
+        raise SystemExit(f"DESDE no válido: {os.environ.get('DESDE')!r} (a Codex se le piden los slides 1 a {n})")
+    hechos = desde - 1
     # marca incompleta (cliente recién creado o marca.txt editado a mano): avisar de qué falta, sin errores de Python
     faltan = [q for k, q in (("fotos", "las fotos del personaje"), ("tipografia", "la referencia de estilo"), ("ropa", "la ropa"), ("azul", "el color")) if not m.get(k, "").strip()]
     if faltan:
@@ -294,6 +303,11 @@ def prompt(path, salida, hojas):
         img.append(f"{sig}: los slides del carrusel original, en una hoja, de izquierda a derecha y de arriba abajo.")
     elif h > 1:
         img.append(f"{sig} a {sig+h-1}: los slides del carrusel original, 6 por hoja, de izquierda a derecha y de arriba abajo.")
+    # F3-6: los slides ya hechos van los últimos (el motor los adjunta en ese orden, después de las hojas del original)
+    if hechos == 1:
+        img.append(f"{sig+h}: el slide 1 de ESTE MISMO carrusel, ya terminado.")
+    elif hechos > 1:
+        img.append(f"{sig+h} a {sig+h+hechos-1}: los slides 1 a {hechos} de ESTE MISMO carrusel, ya terminados, en orden.")
     ESTILO["claro"] = cab.get("estilo", "").strip().lower() == "claro"
     ESTILO["mascotas"] = cab.get("mascotas", "").strip().lower() in ("si", "sí", "cara")
     ESTILO["mascotas_cara"] = cab.get("mascotas", "").strip().lower() == "cara"  # los muñecos llevan la cara del personaje
@@ -323,7 +337,18 @@ def prompt(path, salida, hojas):
                  .replace("{FOTOS_PERSONAJE}", ESTILO["quien"])
                  .replace("{ROPA}", m["ropa"].split(".")[0])
                  .replace("{AZUL}", m["azul"])
-                 .replace("{SLIDES}", "\n\n".join(render_slide(k, slides[k], n) for k in sorted(slides))))
+                 .replace("{SLIDES}", "\n\n".join(render_slide(k, slides[k], n) for k in sorted(slides) if k >= desde)))
+    if hechos:  # F3-6: solo una parte del carrusel
+        faltan = n - hechos
+        cuales = f"el slide {n}" if faltan == 1 else f"los slides {desde} a {n}"
+        ya = "el slide 1 de este carrusel ya está hecho y va adjunto (es la última imagen" if hechos == 1 else f"los slides 1 a {hechos} de este carrusel ya están hechos y van adjuntos (son las últimas imágenes"
+        continuacion = (f"CONTINUACIÓN DE UN CARRUSEL YA EMPEZADO: {ya} de la lista). No {'lo' if hechos == 1 else 'los'} repitas ni {'lo' if hechos == 1 else 'los'} cambies. "
+                        f"Ahora {'se genera' if faltan == 1 else 'se generan'} solo {cuales} ({faltan} {'imagen' if faltan == 1 else 'imágenes'}). Antes de empezar, mira {'el slide ya hecho' if hechos == 1 else 'los slides ya hechos'}: "
+                        f"lo que generes tiene que verse como parte del mismo carrusel, con el mismo personaje y la misma ropa, el mismo estilo de fondo, "
+                        f"la misma letra con el mismo tamaño y el mismo color, y el texto colocado en el mismo sitio.")
+        texto = texto.replace(f"vas a generar los {n} slides uno detrás de otro", f"vas a generar {cuales} uno detrás de otro")
+        marca_guion = "EL GUION DEL CARRUSEL:"
+        texto = texto.replace(marca_guion, continuacion + "\n\n" + marca_guion, 1) if marca_guion in texto else texto + "\n\n" + continuacion
     open(salida, "w", encoding="utf-8").write(texto)
     print(f"Prompt montado: {salida} ({len(texto)} caracteres)")
 

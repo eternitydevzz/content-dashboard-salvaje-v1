@@ -142,7 +142,9 @@ def test_guion_crea_la_ficha_desde_los_bloques_slide(car):
     e = d["estado_carrusel"]
     # los nombres exactos que guarda y lee la API (más ficha_ok)
     assert set(e) == {"fase", "slides", "ficha", "ficha_ok", "avisos_ficha", "imagenes", "para_elegir", "originales",
-                      "descripcion", "variaciones", "cerrado", "gastadas_24h", "tope"}
+                      "descripcion", "variaciones", "cerrado", "gastadas_24h", "tope",
+                      "generar_desde"}  # F3-6: la primera lámina que falta por generar (1 = todas)
+    assert e["generar_desde"] == 1
     assert set(d) == {"orden", "codigo_kit", "salida", "estado_carrusel"}
     assert d["orden"] == "guion" and e["slides"] == 3 and e["fase"] == "ficha"
     assert e["ficha"]["cabecera"]["cta"] == "GUIA" and len(e["ficha"]["slides"]) == 3
@@ -362,6 +364,85 @@ def test_limite_de_uso_es_codex_limite(car):
     car.ok("guion", guion=GUION, titulo="Tres pasos")
     res = car.error("generar", entorno={"MCLIPS_CARRUSEL_SIM_CODEX": "limite"})
     assert res["error"]["codigo"] == "codex_limite"
+
+
+# --- F3-6: tras un corte, «generar» otra vez hace solo las láminas que faltan ----------------------------------
+
+def _cortado_tras_la_1(car) -> dict:
+    """Un carrusel de 3 láminas al que Codex solo le hizo la 1 (llegó a su límite de uso)."""
+    con_herramientas()
+    car.ok("guion", guion=GUION, titulo="Tres pasos")
+    res = car.error("generar", entorno={"MCLIPS_CARRUSEL_SIM_CODEX": "limite"})
+    assert res["error"]["codigo"] == "codex_limite"
+    return res["datos"]["estado_carrusel"]
+
+
+def test_f3_6_tras_el_corte_el_estado_dice_desde_que_lamina_falta(car):
+    e = _cortado_tras_la_1(car)
+    assert [i["n"] for i in e["imagenes"]] == [1]
+    assert e["gastadas_24h"] == 1
+    assert e["generar_desde"] == 2  # la 1 está hecha y vale: faltan la 2 y la 3
+
+
+def test_f3_6_generar_otra_vez_hace_solo_las_que_faltan_y_no_toca_las_hechas(car):
+    _cortado_tras_la_1(car)
+    primera = (car.salida / "1.png").read_bytes()
+    e = car.ok("generar", desde=2)["estado_carrusel"]
+    assert [i["n"] for i in e["imagenes"]] == [1, 2, 3]
+    assert e["gastadas_24h"] == 3  # 1 + las 2 que faltaban. Antes: 1 + 3 = 4 (la 1 se pagaba dos veces)
+    assert (car.salida / "1.png").read_bytes() == primera  # la lámina ya hecha no cambia
+    assert e["generar_desde"] == 1  # ya no falta ninguna
+    prompt = (car.salida / "_prompt_enviado.txt").read_text(encoding="utf-8")
+    assert "SLIDE 2 de 3" in prompt and "SLIDE 3 de 3" in prompt
+    assert "SLIDE 1 de 3" not in prompt  # a Codex no se le vuelve a pedir la 1
+    assert "CONTINUACIÓN DE UN CARRUSEL YA EMPEZADO" in prompt and "el slide 1 de ESTE MISMO carrusel" in prompt
+    assert "crea solo los slides 2 a 3 (2 imágenes)" in prompt
+    assert "crea el carrusel completo" not in prompt
+
+
+def test_f3_6_sin_nada_hecho_se_pide_el_carrusel_entero_como_siempre(car):
+    con_herramientas()
+    car.ok("guion", guion=GUION, titulo="Tres pasos")
+    e = car.ok("comprobar")["estado_carrusel"]
+    assert e["generar_desde"] == 1
+    e = car.ok("generar")["estado_carrusel"]
+    assert [i["n"] for i in e["imagenes"]] == [1, 2, 3] and e["gastadas_24h"] == 3
+    prompt = (car.salida / "_prompt_enviado.txt").read_text(encoding="utf-8")
+    assert "SLIDE 1 de 3" in prompt and "crea el carrusel completo, los 3 slides" in prompt
+    assert "CONTINUACIÓN DE UN CARRUSEL YA EMPEZADO" not in prompt
+
+
+def test_f3_6_si_la_ficha_cambio_despues_las_laminas_hechas_ya_no_valen(car):
+    _cortado_tras_la_1(car)
+    ficha = car.perfil / "fichas" / f"{NOMBRE}.md"
+    despues = (car.salida / "_sin_pie" / "1.png").stat().st_mtime + 60
+    os.utime(ficha, (despues, despues))  # como si se hubiera guardado la ficha después de hacer la lámina 1
+    e = car.ok("comprobar")["estado_carrusel"]
+    assert e["generar_desde"] == 1  # hay que rehacerlas todas: la 1 se hizo con la ficha de antes
+
+
+def test_f3_6_no_se_puede_pedir_desde_una_lamina_si_las_anteriores_no_estan_hechas(car):
+    _cortado_tras_la_1(car)
+    res = car.error("generar", desde=3)  # la 2 no está hecha
+    assert res["error"]["codigo"] == "opciones_invalidas"
+    assert res["datos"]["estado_carrusel"]["gastadas_24h"] == 1  # no se gastó nada
+    for malo in (0, -1, 4, "2", True, 1.5):
+        assert car.error("generar", desde=malo)["error"]["codigo"] == "opciones_invalidas", malo
+
+
+def test_f3_6_si_codex_rehace_imagenes_en_una_tanda_parcial_se_elige_con_la_hecha_delante(car):
+    """Codex devuelve más imágenes de las pedidas y no dice cuáles valen: se eligen en la app, como siempre. La lámina
+    ya hecha va la primera de la lista, y al elegir se queda donde estaba."""
+    _cortado_tras_la_1(car)
+    primera = (car.salida / "_sin_pie" / "1.png").read_bytes()
+    datos = car.ok("generar", desde=2, entorno={"MCLIPS_CARRUSEL_SIM_CODEX": "rehizo_sin_final"})
+    e = datos["estado_carrusel"]
+    assert e["fase"] == "elegir"
+    assert e["para_elegir"] == [1, 2, 3, 4, 5, 6]  # la 1 ya hecha + las 5 imágenes de Codex
+    assert (car.salida / "_revisar" / "orden_01.png").read_bytes() == primera
+    e = car.ok("elegir", lista=[1, 3, 5])["estado_carrusel"]
+    assert [i["n"] for i in e["imagenes"]] == [1, 2, 3] and e["para_elegir"] == []
+    assert (car.salida / "_sin_pie" / "1.png").read_bytes() == primera
 
 
 def test_otra_generacion_en_curso_es_codex_ocupado(car):

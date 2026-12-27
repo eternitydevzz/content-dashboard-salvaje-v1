@@ -261,6 +261,23 @@ def gastadas_24h(esp: Espacio) -> int:
     return total
 
 
+def _generar_desde(esp: Espacio, n: int) -> int:
+    """F3-6: desde qué lámina tiene que generar Codex. Las del principio que ya están hechas (su imagen de Codex y su
+    slide colocado) y son posteriores a la última vez que se guardó la ficha valen: no se vuelven a pedir ni a pagar.
+    1 = se piden todas: no hay ninguna hecha, la ficha cambió después de hacerlas (se hicieron con otro texto), o ya
+    están todas (volver a generar es rehacer el carrusel entero, como siempre)."""
+    if n < 2 or not esp.ficha.is_file():
+        return 1
+    ficha_t = esp.ficha.stat().st_mtime_ns
+    hechas = 0
+    while hechas < n:
+        de_codex = esp.salida / "_sin_pie" / f"{hechas + 1}.png"
+        if not (de_codex.is_file() and (esp.salida / f"{hechas + 1}.png").is_file() and de_codex.stat().st_mtime_ns > ficha_t):
+            break
+        hechas += 1
+    return 1 if hechas >= n else hechas + 1
+
+
 def estado_carrusel(esp: Espacio) -> dict:
     ficha = leer_ficha_texto(esp.ficha.read_text(encoding="utf-8")) if esp.ficha.is_file() else None
     try:
@@ -283,6 +300,7 @@ def estado_carrusel(esp: Espacio) -> dict:
         if not al_dia:
             para_elegir = _numeros(revisar, r"^orden_(\d+)\.png$")
     fase = "cerrado" if cerrado else "elegir" if para_elegir else "revision" if png else "ficha"
+    generar_desde = 1 if cerrado or para_elegir else _generar_desde(esp, n)
     versiones = sal / "_versiones"
     imagenes = []
     for k in (jpg if cerrado else png):
@@ -309,6 +327,7 @@ def estado_carrusel(esp: Espacio) -> dict:
         "avisos_ficha": avisos,
         "imagenes": imagenes,
         "para_elegir": para_elegir,
+        "generar_desde": generar_desde,
         "originales": _numeros(esp.viral, r"^slide_(\d+)\.jpg$"),
         "descripcion": desc.read_text(encoding="utf-8").strip() if desc.is_file() else None,
         "variaciones": variaciones,
@@ -628,14 +647,22 @@ def _progreso_codex(ctx, esp: Espacio, kit: Kit, pedidas: int, desde: float, has
 
 def orden_generar(ctx, esp, kit) -> None:
     n = _slides_de_la_ficha(esp)
-    extra = {}
+    # F3-6: `desde` (opcional) = la primera lámina que se pide a Codex. Las anteriores ya están hechas y se conservan.
+    # Solo vale lo que el propio motor da por hecho (estado_carrusel.generar_desde): nunca se salta una lámina sin hacer.
+    desde = ctx.opciones.get("desde", 1)
+    if not (isinstance(desde, int) and not isinstance(desde, bool) and 1 <= desde <= max(1, n)):
+        raise opciones_invalidas(f"desde tiene que ser una lámina de 1 a {n}: {desde!r}")
+    if desde > 1 and desde > estado_carrusel(esp)["generar_desde"]:
+        raise opciones_invalidas(f"desde={desde}, pero las láminas anteriores no están todas hechas o la ficha cambió después de hacerlas")
+    pedidas = n - (desde - 1)
+    extra = {"DESDE": str(desde)} if desde > 1 else {}
     if simulando():
         caso = os.environ.get("MCLIPS_CARRUSEL_SIM_CODEX") or "normal"
-        extra = simular_codex(kit, caso, n if caso == "normal" else None)
-    ctx.progreso(0.05, "generando con Codex")
+        extra.update(simular_codex(kit, caso, pedidas if caso == "normal" else None))
+    ctx.progreso(0.05, "generando con Codex" if desde == 1 else f"generando con Codex las láminas {desde} a {n}")
     with Candado(esp, ["generar", esp.nombre]) as candado:
         rc = kit.correr(["generar", esp.nombre], extra, candado,
-                        _progreso_codex(ctx, esp, kit, max(1, n), 0.1, 0.9))
+                        _progreso_codex(ctx, esp, kit, max(1, pedidas), 0.1, 0.9))
     if rc == 4:  # SOBRAN: no es un error, la persona elige (fase «elegir»)
         ctx.aviso("Codex rehízo alguna imagen: elige cuál es la buena de cada slide.")
         return

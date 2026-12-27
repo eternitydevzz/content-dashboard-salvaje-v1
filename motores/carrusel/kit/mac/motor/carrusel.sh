@@ -6,6 +6,7 @@
 #   carrusel.sh ficha_ia <nombre>                   Claude Code redacta la ficha mirando los slides del original (tokens, no imágenes)
 #   carrusel.sh comprobar <nombre>                  comprueba la ficha (sin gastar nada)
 #   carrusel.sh generar <nombre>                    comprueba, monta el prompt, genera con Codex, recorta y hace la hoja
+#                                                   (PARCHE Maestria Clips, F3-6: con DESDE=<k> genera solo los slides k..N)
 #   carrusel.sh corregir <nombre> <n> "<cambio>"    corrige un slide editándolo (1 imagen)
 #   carrusel.sh revisar <nombre>                    hoja del carrusel, para revisar
 #   carrusel.sh elegir <nombre> <a,b,c>             si Codex rehízo imágenes: coloca las buenas de _revisar/ como slides 1..N
@@ -203,12 +204,26 @@ cmd_generar() {  # <nombre>
   if [ "$(cab "$nombre" prompt)" = "corto" ]; then CORTO=1; SOLO=1; [ "$(cab "$nombre" portada)" = "codigo" ] && P0=1; fi
   # el CTA lo monta «montar.py cta» sobre la plantilla del cliente: a Codex se le piden los slides 1..N-1 (Cristian, 03-12-2026)
   local P1=$(cta_codigo "$nombre")
+  # PARCHE Maestria Clips (F3-6): DESDE=<k> genera solo los slides k..N. Los 1..k-1 ya están hechos (Codex se quedó a
+  # medias): se conservan, no se piden ni se pagan otra vez, y se adjuntan para que Codex siga su estilo. Va por P0, que ya
+  # es «cuántos slides del principio no se piden a Codex».
+  local D=${DESDE:-1}
+  [[ "$D" == <-> ]] && [ "$D" -ge 1 ] && [ "$D" -le $((N-P1)) ] || { echo "DESDE no válido: $D (a Codex se le piden los slides 1 a $((N-P1)))"; exit 64; }
+  if [ $D -gt 1 ]; then
+    local hk; for hk in $(seq 1 $((D-1))); do [ -f "$OUT/_sin_pie/$hk.png" ] && [ -f "$OUT/$hk.png" ] || { echo "DESDE no válido: el slide $hk no está hecho"; exit 64; }; done
+    P0=$((D-1))
+  fi
   if [ -z "$SOLO" ] && [ -d "$V" ]; then H=$(cmd_hojas "$V" "$OUT/_viral") || { echo "FALLO al hacer las hojas del viral"; exit 1; }; fi
-  CTA_CODIGO=$P1 python3 "$COMUN/ficha.py" prompt "$F" "$OUT/_prompt.txt" "$H" || exit 1
+  CTA_CODIGO=$P1 DESDE=$D python3 "$COMUN/ficha.py" prompt "$F" "$OUT/_prompt.txt" "$H" || exit 1
   if [ -n "$CORTO" ]; then cp "$OUT/_prompt.txt" "$OUT/_prompt_enviado.txt"; else
-  { cat "$OUT/_prompt.txt"; echo; echo "INSTRUCCIÓN TÉCNICA: crea el carrusel completo, los $((N-P1)) slides en orden, en esta misma respuesta. No ejecutes comandos ni añadas texto con código. Si rehaces alguna imagen, al terminar responde solo con FINAL: y los números de la imagen buena de cada slide, en orden de slide, contando las imágenes en el orden en que las creaste empezando en 1 (por ejemplo, con 3 slides y los dos primeros rehechos, la palabra FINAL, dos puntos y luego 2,4,5). Si no rehiciste ninguna, responde solo 'ok'."; } > "$OUT/_prompt_enviado.txt"; fi
+  local QUE="crea el carrusel completo, los $((N-P1)) slides en orden, en esta misma respuesta"
+  # F3-6: en una tanda parcial se pide solo lo que falta
+  [ $D -gt 1 ] && { [ $D -eq $((N-P1)) ] && QUE="crea solo el slide $D (1 imagen), en esta misma respuesta; los anteriores ya están hechos" || QUE="crea solo los slides $D a $((N-P1)) ($((N-P1-D+1)) imágenes), en orden, en esta misma respuesta; los anteriores ya están hechos"; }
+  { cat "$OUT/_prompt.txt"; echo; echo "INSTRUCCIÓN TÉCNICA: $QUE. No ejecutes comandos ni añadas texto con código. Si rehaces alguna imagen, al terminar responde solo con FINAL: y los números de la imagen buena de cada slide, en orden de slide, contando las imágenes en el orden en que las creaste empezando en 1 (por ejemplo, con 3 slides y los dos primeros rehechos, la palabra FINAL, dos puntos y luego 2,4,5). Si no rehiciste ninguna, responde solo 'ok'."; } > "$OUT/_prompt_enviado.txt"; fi
   local NP=$((N-P0-P1))  # imágenes que se piden a Codex
   local REFS=("${(@f)$(refs_marca)}"); [ -n "$SOLO" ] && REFS=("${(@f)$(refs_caras)}"); [ "$H" -gt 0 ] && for h in $(seq 1 $H); do REFS+=("$OUT/_viral/viral_hoja_$h.jpg"); done
+  # F3-6: los slides ya hechos, los últimos (el mismo orden que dice ficha.py en IMÁGENES ADJUNTAS)
+  [ $D -gt 1 ] && for hk in $(seq 1 $((D-1))); do REFS+=("$OUT/$hk.png"); done
   local SID TOK LIM=0 RC=0 LOG
   if [ -n "${RECOGER_SID:-}" ]; then SID="$RECOGER_SID"; TOK="-"
   else
@@ -227,10 +242,17 @@ cmd_generar() {  # <nombre>
   if [ $K -gt $NP ]; then
     # Codex rehízo alguna imagen. Si dijo cuáles son las buenas ("FINAL: 2,4,5"), se usan esas; si no, se guardan todas
     # en _revisar/ y se eligen en la app (o con: carrusel.sh elegir <nombre> 2,4,5). Antes se paraba sin más.
-    mkdir -p "$OUT/_revisar"; echo $NP > "$OUT/_revisar/pedidas.txt"  # la app pide tantas como slides hizo Codex (N-1 con cta_plantilla)
-    local i=0; for f in "${FILES[@]}"; do i=$((i+1)); ajustar_4x5 "$f" "$OUT/_revisar/orden_$(printf '%02d' $i).png" $RECORTE || echo "AVISO: la imagen $i de Codex no se pudo recortar ($f); no saldrá para elegir"; done
+    mkdir -p "$OUT/_revisar"; echo $((NP+P0)) > "$OUT/_revisar/pedidas.txt"  # la app pide tantas como slides hizo Codex (N-1 con cta_plantilla)
+    # F3-6: en una tanda parcial, los slides ya hechos van los primeros de la lista para elegir: así «elegir» sigue
+    # colocando desde el slide 1 y los ya hechos se quedan donde estaban.
+    local i=0; [ $D -gt 1 ] && for hk in $(seq 1 $((D-1))); do i=$((i+1)); cp "$OUT/_sin_pie/$hk.png" "$OUT/_revisar/orden_$(printf '%02d' $i).png"; done
+    for f in "${FILES[@]}"; do i=$((i+1)); ajustar_4x5 "$f" "$OUT/_revisar/orden_$(printf '%02d' $i).png" $RECORTE || echo "AVISO: la imagen $i de Codex no se pudo recortar ($f); no saldrá para elegir"; done
     # el log repite el prompt: solo cuenta lo que Codex escribió después de él
     local FINAL=$(sed 's/\x1b\[[0-9;]*m//g' "$LOG" 2>/dev/null | awk '/INSTRUCCIÓN TÉCNICA/{t=""; next} {t=t $0 "\n"} END{printf "%s", t}' | grep -oE 'FINAL: *[0-9 ,]+' | tail -1 | sed 's/FINAL: *//; s/ //g')
+    # F3-6: Codex numera sus imágenes desde 1; en la lista para elegir van detrás de los slides ya hechos
+    if [ -n "$FINAL" ] && [ $D -gt 1 ]; then
+      local fk FIN2="$(seq -s, 1 $((D-1)) | sed 's/,$//')"; for fk in ${(s:,:)FINAL}; do [[ "$fk" == <-> ]] && FIN2="$FIN2,$((fk+D-1))"; done; FINAL="$FIN2"
+    fi
     if [ -n "$FINAL" ] && cmd_elegir "$nombre" "$FINAL" quieto; then
       echo "OK carrusel $nombre: $N/$N slides · Codex rehízo $((K-NP)) y eligió $FINAL · tokens: $TOK · imágenes: $K · cuenta '$CUENTA': $(gastadas_24h) en 24 h"; return 0
     fi
@@ -245,7 +267,7 @@ cmd_generar() {  # <nombre>
   [ $P1 -eq 1 ] && { python3 "$COMUN/montar.py" cta "$F" "$OUT" || exit 1; }
   swift "$AQUI/leer_texto.swift" "$OUT"/_sin_pie/{$((P0+1))..$((N-P1))}.png 2>/dev/null | python3 "$COMUN/ficha.py" orden "$F" $P0 || exit 8
   [ -n "$CORTO" ] || ls "$V"/slide_*.mp4 >/dev/null 2>&1 && echo "Siguiente paso: carrusel.sh montar $nombre (vídeos del original y pie)"
-  [ $P0 -eq 0 ] && cmd_revisar "$nombre"  # sin portada todavía no hay 1.png: la hoja la hace «montar»
+  { [ $P0 -eq 0 ] || [ $D -gt 1 ]; } && cmd_revisar "$nombre"  # sin portada todavía no hay 1.png: la hoja la hace «montar» (F3-6: en una tanda parcial sí lo hay)
   echo "OK carrusel $nombre: $N/$N slides · tokens: $TOK · imágenes: $K · cuenta '$CUENTA': $(gastadas_24h) en 24 h"
 }
 
