@@ -64,6 +64,7 @@ def pixel(ruta: Path, x: int, y: int) -> tuple[int, int, int]:
     return crudo[0], crudo[1], crudo[2]
 
 
+@pytest.mark.render
 def test_un_frame_y_tres_frases_dan_tres_imagenes_distintas_sin_exif(tmp_path):
     hace_falta("ffmpeg", "ffprobe", "npx")
     frame = jpg_con_exif(tmp_path)
@@ -126,6 +127,7 @@ def video_rojo_y_azul(carpeta: Path) -> Path:
     return ruta
 
 
+@pytest.mark.render
 def test_fotograma_del_video_en_el_segundo_pedido(tmp_path):
     hace_falta("ffmpeg", "ffprobe", "npx")
     video = video_rojo_y_azul(tmp_path)
