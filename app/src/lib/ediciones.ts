@@ -187,6 +187,8 @@ export interface EdicionPublica {
   creado_en: string;
   /** Lo que cambió respecto a su padre: la lista de `cambios_json`, o null (primera edición, o no se lee). */
   cambios: unknown[] | null;
+  /** F2-23: en una edición fallida, el resultado de su trabajo (`{ error, codigo… }`) para decir por qué; si no, null. */
+  fallo: unknown;
 }
 
 export interface MensajePublico {
@@ -211,6 +213,14 @@ function listaJsonONull(texto: string | null): unknown[] | null {
   }
 }
 
+function jsonONull(texto: string | null): unknown {
+  try {
+    return texto ? JSON.parse(texto) : null;
+  } catch {
+    return null;
+  }
+}
+
 function listaJson(texto: string | null): unknown[] {
   if (!texto) return [];
   try {
@@ -223,12 +233,12 @@ function listaJson(texto: string | null): unknown[] {
 
 /** Las ediciones (no borradas, por número) y el chat (en orden) de un clip original, para GET /api/clips/:id/ediciones. */
 export function historialDeClip(db: Database.Database, marca_id: string, clip_origen_id: string): { ediciones: EdicionPublica[]; chat: MensajePublico[] } {
-  type Fila = Omit<EdicionPublica, "estilo" | "cambios"> & { estado_trabajo: string | null; estilo_id: string | null; estilo_nombre: string | null; cambios_json: string | null };
+  type Fila = Omit<EdicionPublica, "estilo" | "cambios" | "fallo"> & { estado_trabajo: string | null; estilo_id: string | null; estilo_nombre: string | null; cambios_json: string | null; resultado_json: string | null };
   const ediciones = (
     db
       .prepare(
         `SELECT e.id, e.numero, e.padre_id, e.origen, e.pedido, e.estado, t.estado AS estado_trabajo, e.clip_id, e.estilo_id, s.nombre AS estilo_nombre,
-                e.trabajo_id, e.creado_en, e.cambios_json
+                e.trabajo_id, e.creado_en, e.cambios_json, t.resultado_json
            FROM edicion e
            LEFT JOIN trabajo t ON t.id = e.trabajo_id AND t.eliminado_en IS NULL
            LEFT JOIN estilo s ON s.id = e.estilo_id
@@ -236,7 +246,7 @@ export function historialDeClip(db: Database.Database, marca_id: string, clip_or
           ORDER BY e.numero`,
       )
       .all(clip_origen_id, marca_id) as Fila[]
-  ).map(({ estado_trabajo, estilo_id, estilo_nombre, cambios_json, ...e }) => ({
+  ).map(({ estado_trabajo, estilo_id, estilo_nombre, cambios_json, resultado_json, ...e }) => ({
     id: e.id,
     numero: e.numero,
     padre_id: e.padre_id,
@@ -248,6 +258,7 @@ export function historialDeClip(db: Database.Database, marca_id: string, clip_or
     trabajo_id: e.trabajo_id,
     creado_en: e.creado_en,
     cambios: listaJsonONull(cambios_json),
+    fallo: estadoReal(e.estado, estado_trabajo) === "fallida" ? jsonONull(resultado_json) : null,
   }));
   type FilaMensaje = Omit<MensajePublico, "no_se_puede"> & { no_se_puede_json: string | null };
   const chat = (

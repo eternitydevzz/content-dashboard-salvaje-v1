@@ -14,7 +14,7 @@ import type { EdicionVista } from "@/lib/galeria-vista";
 const ES = (c: Parameters<typeof traducir>[1], v?: Record<string, string | number>) => traducir("es", c, v);
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
 const ed = (id: string, numero: number, estado: string, clip_id: string | null, estilo: string): EdicionVista => ({
-  id, numero, padre_id: null, origen: "estilo", pedido: null, estado, clip_id, estilo: { id: `S${numero}`, nombre: estilo }, creado_en: "2026-12-19T10:00:00Z",
+  id, numero, padre_id: null, origen: "estilo", pedido: null, estado, clip_id, estilo: { id: `S${numero}`, nombre: estilo }, creado_en: "2026-12-19T10:00:00Z", fallo: null,
 });
 
 let raiz: Root;
@@ -42,6 +42,41 @@ afterEach(() => {
   act(() => raiz.unmount());
   caja.remove();
   vi.unstubAllGlobals();
+});
+
+describe("VEdiciones · F2-23: una edición fallida dice por qué y deja reintentar", () => {
+  const fallida = (fallo: unknown, conEstilo = true): EdicionVista => ({ ...ed("E3", 3, "fallida", null, "Motion"), fallo, ...(conEstilo ? {} : { estilo: null }) });
+  async function pintar(e: EdicionVista, alReintentar = vi.fn(async () => null as string | null)) {
+    await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(VEdiciones, { ediciones: [e], bloqueado: false, alElegir: vi.fn(), alReintentar }))));
+    return alReintentar;
+  }
+
+  it("enseña el motivo guardado (no solo «falló») y, antes de repetir, avisa de que puede volver a llamar a Claude", async () => {
+    const alReintentar = await pintar(fallida({ error: "No queda espacio en el disco.", codigo: "sin_espacio" }));
+    expect(caja.textContent).toContain("No queda espacio en el disco.");
+    await act(async () => boton(ES("v2.reintentar"))!.click());
+    expect(alReintentar).not.toHaveBeenCalled(); // primero se dice qué pasará
+    expect(caja.textContent).toContain(ES("v2.reintentar_aviso"));
+    await act(async () => boton(ES("v2.reintentar_si"))!.click());
+    expect(alReintentar).toHaveBeenCalledTimes(1);
+    expect(alReintentar).toHaveBeenCalledWith("S3");
+  });
+
+  it("cancelar no reintenta; si el reintento no arranca, se dice por qué", async () => {
+    const alReintentar = await pintar(fallida({ error: "x" }), vi.fn(async () => "Este clip ya se está editando."));
+    await act(async () => boton(ES("v2.reintentar"))!.click());
+    await act(async () => boton(ES("b.vid.cancelar"))!.click());
+    expect(alReintentar).not.toHaveBeenCalled();
+    await act(async () => boton(ES("v2.reintentar"))!.click());
+    await act(async () => boton(ES("v2.reintentar_si"))!.click());
+    expect(caja.querySelector("[role=alert]")!.textContent).toContain("Este clip ya se está editando.");
+  });
+
+  it("sin motivo guardado dice «falló»; sin estilo (un cambio del chat) no hay botón de reintentar", async () => {
+    await pintar(fallida(null, false));
+    expect(caja.textContent).toContain(ES("v2.historial_fallida"));
+    expect(boton(ES("v2.reintentar"))).toBeNull();
+  });
 });
 
 describe("VEdiciones", () => {

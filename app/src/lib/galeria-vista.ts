@@ -315,6 +315,8 @@ export interface EdicionVista {
   clip_id: string | null;
   estilo: { id: string; nombre: string } | null;
   creado_en: string;
+  /** F2-23: el resultado del trabajo de una edición fallida (para `errorDeResultado`); null en las demás. */
+  fallo: unknown;
 }
 
 /**
@@ -349,6 +351,7 @@ export function leerEdiciones(datos: unknown): EdicionVista[] | null {
       clip_id: texto(o.clip_id),
       estilo: leerEstilo(o.estilo),
       creado_en: texto(o.creado_en) ?? "",
+      fallo: o.fallo ?? null,
     });
   }
   return salida.sort((a, b) => b.numero - a.numero);

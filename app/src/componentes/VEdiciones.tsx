@@ -3,9 +3,10 @@
 // («Elegir esta» crea sus 5 versiones) o guardarla como estilo nuevo (POST /api/ediciones/:id/guardar-estilo).
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Palette, Save } from "lucide-react";
+import { Check, Palette, RotateCcw, Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import type { EdicionVista } from "@/lib/galeria-vista";
+import { errorDeResultado } from "@/lib/pantallas-b";
 import { useIdioma } from "./Idioma";
 
 function GuardarEstilo({ e }: { e: EdicionVista }) {
@@ -54,8 +55,49 @@ function GuardarEstilo({ e }: { e: EdicionVista }) {
   );
 }
 
+/**
+ * F2-23: una edición fallida dice por qué (el motivo guardado en su trabajo, no solo «falló») y deja reintentar con el
+ * mismo estilo. Antes de repetir se dice que puede volver a llamar a Claude. `alReintentar` devuelve el motivo si no arranca.
+ */
+function Fallida({ e, bloqueado, alReintentar }: { e: EdicionVista; bloqueado: boolean; alReintentar?: (estilo_id: string) => Promise<string | null> }) {
+  const { t, idioma } = useIdioma();
+  const [preguntando, setPreguntando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const estilo = e.estilo?.id;
+
+  async function reintentar() {
+    setPreguntando(false);
+    setEnviando(true);
+    setFallo(await alReintentar!(estilo!));
+    setEnviando(false);
+  }
+
+  return (
+    <>
+      <p className="sub [overflow-wrap:anywhere]">{errorDeResultado(e.fallo, idioma) ?? t("v2.historial_fallida")}</p>
+      {estilo && alReintentar && !preguntando && (
+        <button type="button" className="btn btn-borde btn-peq self-start" disabled={bloqueado || enviando} onClick={() => { setFallo(null); setPreguntando(true); }}>
+          <RotateCcw className="i14" aria-hidden="true" />
+          {t("v2.reintentar")}
+        </button>
+      )}
+      {preguntando && (
+        <div className="flex flex-col gap-2">
+          <p className="sub">{t("v2.reintentar_aviso")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primario btn-peq" onClick={() => void reintentar()}>{t("v2.reintentar_si")}</button>
+            <button type="button" className="btn btn-borde btn-peq" onClick={() => setPreguntando(false)}>{t("b.vid.cancelar")}</button>
+          </div>
+        </div>
+      )}
+      {fallo && <p role="alert" className="aviso-caja w-full [overflow-wrap:anywhere]">{fallo}</p>}
+    </>
+  );
+}
+
 /** Las ediciones hechas (o en marcha) del clip. `alElegir` recibe el clip editado de la elegida. */
-export function VEdiciones({ ediciones, bloqueado, alElegir }: { ediciones: EdicionVista[]; bloqueado: boolean; alElegir: (clip_id: string) => void }) {
+export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar }: { ediciones: EdicionVista[]; bloqueado: boolean; alElegir: (clip_id: string) => void; alReintentar?: (estilo_id: string) => Promise<string | null> }) {
   const { t } = useIdioma();
   if (!ediciones.length) return null;
   return (
@@ -90,8 +132,10 @@ export function VEdiciones({ ediciones, bloqueado, alElegir }: { ediciones: Edic
                   </button>
                   <GuardarEstilo e={e} />
                 </div>
+              ) : e.estado === "fallida" ? (
+                <Fallida e={e} bloqueado={bloqueado} alReintentar={alReintentar} />
               ) : (
-                <p className="sub">{e.estado === "fallida" ? t("v2.historial_fallida") : t("v2.historial_en_curso")}</p>
+                <p className="sub">{t("v2.historial_en_curso")}</p>
               )}
             </li>
           );

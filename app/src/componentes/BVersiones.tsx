@@ -394,6 +394,21 @@ export function BVersiones() {
     setTrabajoEd(r.datos.trabajo_id);
   }
 
+  /** F2-23: «Reintentar» de una edición fallida: la misma edición con su estilo. Devuelve el motivo si no arranca. */
+  async function reintentarEdicion(estilo_id: string): Promise<string | null> {
+    setFalloEd(null);
+    setFinEd(null);
+    clipAlEditar.current = clipId;
+    const r = await llamar<{ trabajo_id: string }>(`/api/clips/${encodeURIComponent(clipId)}/editar`, { metodo: "POST", cuerpo: { estilo_id, ...(palabra.trim() ? { palabra: palabra.trim() } : {}) } });
+    if (r.error) {
+      const clave = claveErrorEditar(r.error.codigo);
+      return clave ? t(clave) : r.error.mensaje;
+    }
+    setTrabajoEd(r.datos.trabajo_id);
+    setVuelta((v) => v + 1);
+    return null;
+  }
+
   // Se mueve el foco cuando ya está pintado su destino (el botón habilitado o el título del trabajo).
   useEffect(() => {
     if (focoTras === "boton" && botonEditar.current && !botonEditar.current.disabled) {
@@ -817,7 +832,7 @@ export function BVersiones() {
               </div>
             )}
 
-            {historial && <VEdiciones ediciones={historial} bloqueado={bloqueado} alElegir={elegirEdicion} />}
+            {historial && <VEdiciones ediciones={historial} bloqueado={bloqueado || ocupadoEd} alElegir={elegirEdicion} alReintentar={reintentarEdicion} />}
 
             {versiones.length > 0 ? (
               <VVersiones clipId={clipId} versiones={versiones} etiquetaFormato={etiquetaFormato} distintas={distintas} />

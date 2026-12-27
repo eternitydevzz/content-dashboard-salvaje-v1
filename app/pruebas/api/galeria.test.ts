@@ -280,6 +280,17 @@ describe("GET /api/clips/:id/ediciones", () => {
     return { status: r.status, cuerpo: await r.json() };
   };
 
+  it("F2-23: una edición fallida trae el motivo de su trabajo (para enseñarlo al volver al clip); una hecha, no", async () => {
+    const c = clip(bruto(), 10, 30);
+    const bien = edicion(c, { estilo_id: estilo("Uno") });
+    const mal = edicion(c, { estadoTrabajo: "fallido", estilo_id: estilo("Dos") });
+    db.prepare("UPDATE trabajo SET resultado_json = ? WHERE id = ?").run(JSON.stringify({ error: "No queda espacio en el disco.", codigo: "sin_espacio" }), mal.trabajo_id);
+    const { cuerpo } = await pedir(c);
+    const de = (id: string) => cuerpo.ediciones.find((e: { id: string }) => e.id === id);
+    expect(de(mal.id)).toMatchObject({ estado: "fallida", fallo: { error: "No queda espacio en el disco.", codigo: "sin_espacio" } });
+    expect(de(bien.id).fallo).toBeNull();
+  });
+
   it("las ediciones del clip original con su estado real y estilo, y su chat en orden; vale también con un clip editado", async () => {
     const c = clip(bruto(), 10, 30);
     const e = estilo("Directo");
@@ -296,8 +307,8 @@ describe("GET /api/clips/:id/ediciones", () => {
       expect(status).toBe(200);
       expect(cuerpo.clip_origen_id).toBe(c);
       expect(cuerpo.ediciones).toEqual([
-        { id: ed1.id, numero: 1, padre_id: null, origen: "estilo", pedido: null, estado: "hecha", clip_id: ed1.clip_id, estilo: { id: e, nombre: "Directo" }, trabajo_id: ed1.trabajo_id, creado_en: expect.any(String), cambios: null },
-        { id: ed2.id, numero: 2, padre_id: ed1.id, origen: "chat", pedido: null, estado: "fallida", clip_id: null, estilo: null, trabajo_id: ed2.trabajo_id, creado_en: expect.any(String), cambios: null },
+        { id: ed1.id, numero: 1, padre_id: null, origen: "estilo", pedido: null, estado: "hecha", clip_id: ed1.clip_id, estilo: { id: e, nombre: "Directo" }, trabajo_id: ed1.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null },
+        { id: ed2.id, numero: 2, padre_id: ed1.id, origen: "chat", pedido: null, estado: "fallida", clip_id: null, estilo: null, trabajo_id: ed2.trabajo_id, creado_en: expect.any(String), cambios: null, fallo: null },
       ]);
       expect(cuerpo.chat).toEqual([
         { id: m1, rol: "persona", texto: "Quita el silencio", resultado: null, edicion_base_id: ed1.id, edicion_nueva_id: null, no_se_puede: [], creado_en: expect.any(String) },
