@@ -806,6 +806,61 @@ def cara_del_reel(spec: dict, montado: Path) -> dict:
     return {**spec, "cara": [round(v * 1920) for v in cara]} if cara else spec
 
 
+BRILLO_CLARO = 170  # de 255: por encima, un texto blanco sin sombra se pierde
+ZONA_ROTULO, ZONA_SUBTITULOS = (300, 64), (1012, 86)  # (y, tamaño) de serie, como el kit
+
+
+def _cuadros(ruta: Path, cuantos: int = 8):
+    """Fotogramas repartidos de un vídeo, o la imagen si es una foto. Lo que no se pueda leer, no sale."""
+    import cv2  # noqa: PLC0415
+
+    if ruta.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+        img = cv2.imread(str(ruta))
+        return [] if img is None else [img]
+    cap, out = cv2.VideoCapture(str(ruta)), []
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        for k in range(cuantos):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (k + 0.5) / cuantos))
+            ok, cuadro = cap.read()
+            if ok:
+                out.append(cuadro)
+    finally:
+        cap.release()
+    return out
+
+
+def fondo_claro(spec: dict, fuentes: list[Path]) -> dict:
+    """F2-22: `spec.fondo_claro` = {"rotulo": True, "subtitulos": True} (solo lo que sea cierto) si la zona donde va ese
+    texto es clara en alguna de las imágenes (el vídeo montado y el B-roll). El kit pone entonces una sombra suave donde
+    el estilo no trae ninguna. Sin zonas claras, o si no se puede medir, el spec sale sin la clave: nada cambia."""
+    spec = {k: v for k, v in spec.items() if k != "fondo_claro"}  # el de una edición anterior no vale
+    rot = spec.get("rotulo") if isinstance(spec.get("rotulo"), dict) else {}
+    cap = (spec.get("look") or {}).get("caption") if isinstance(spec.get("look"), dict) else None
+    cap = cap if isinstance(cap, dict) else {}
+
+    def zona(d: dict, serie: tuple[int, int], lineas: int) -> tuple[int, int]:
+        y = d.get("y") if isinstance(d.get("y"), (int, float)) else serie[0]
+        alto = (d.get("size") if isinstance(d.get("size"), (int, float)) else serie[1]) * 1.3 * lineas
+        return max(0, int(y) - 20), min(1920, int(y + alto) + 20)
+
+    zonas = {"rotulo": zona(rot, ZONA_ROTULO, 2), "subtitulos": zona(cap, ZONA_SUBTITULOS, 1)}
+    claras: dict[str, bool] = {}
+    try:
+        for ruta in fuentes:
+            if not ruta.is_file():
+                continue
+            for cuadro in _cuadros(ruta):
+                alto, ancho = cuadro.shape[:2]
+                for nombre, (y0, y1) in zonas.items():
+                    trozo = cuadro[int(y0 * alto / 1920):int(y1 * alto / 1920), int(ancho * 0.08):int(ancho * 0.92)]
+                    if trozo.size and float(trozo.mean()) >= BRILLO_CLARO:
+                        claras[nombre] = True
+    except Exception:  # noqa: BLE001 - sin medida, los textos van como dice el estilo
+        return spec
+    return {**spec, "fondo_claro": claras} if claras else spec
+
+
 def preparar_logo(ctx: motor.Contexto, spec: dict, proyecto: Path) -> dict:
     """Logo de la marca en el cierre (diseño 2026-12-14-logo-en-el-cierre). Con `entradas.logo` (la app lo lee de Mi marca
     al encolar), lo copia a assets/brand/logo.<ext> y pone `brand.logo`. Sin la entrada (o con otra extensión), quita
@@ -938,6 +993,7 @@ def trabajo(ctx: motor.Contexto) -> None:
     avisar_sin_detector(ctx)
     spec = cara_del_cierre(spec, video, fin_voz)
     spec = cara_del_reel(spec, proyecto / "assets" / "talk_tight.mp4")
+    spec = fondo_claro(spec, [proyecto / "assets" / "talk_tight.mp4", *sorted((proyecto / "assets" / "broll").glob("broll_*.*"))])
     (proyecto / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     preparar_efectos(spec, proyecto)
     preparar_letras(spec, proyecto)

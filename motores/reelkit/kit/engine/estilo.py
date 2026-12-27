@@ -132,6 +132,8 @@ def leer(spec):
     E["titular"] = E["font"]
     # Con un aspecto copiado no hay barra de progreso (es de la plantilla de serie), salvo look.progress: true.
     E["sin_barra"] = bool(look) and look.get("progress") is not True
+    if _dic(spec.get("fondo_claro")):  # F2-22: lo mide el motor (reelkit/ejecutar.py fondo_claro); sin la clave, nada cambia
+        E["fondo_claro"] = _dic(spec.get("fondo_claro"))
     if isinstance(look.get("caption"), dict):
         c = look["caption"]
         E["caption"] = {
@@ -501,6 +503,8 @@ def css_subtitulos(E, ctx):
     if c:
         color, acento = color_texto(E, ctx), acento_subtitulo(E, ctx)
         trazo_px, sombra, contorno = c["stroke"], SOMBRAS[c["shadow"]], "#000"
+        if sombra == "none" and not trazo_px and E.get("fondo_claro", {}).get("subtitulos") and es_claro(color):
+            sombra = SOMBRAS["soft"]  # F2-22: letra clara sobre una zona clara y el estilo no trae sombra
         if _hex(c["color"]):  # R4: contraste mínimo de un color libre sobre el vídeo
             if es_claro(c["color"]):
                 sombra = SOMBRAS["soft"] if not trazo_px and c["shadow"] == "none" else sombra
@@ -1428,8 +1432,11 @@ def rotulo_index(E, ctx, words, t_cta):
     if R.get("fondo_color") and R["fondo"] != "ninguno":  # P8: la caja del color del reel; con la marca, su acento
         fondo = ctx.BLUE if con_marca(getattr(ctx, "spec", None)) else R["fondo_color"]
         color = ctx.ON if fondo == ctx.BLUE else color
+    sombra = SOMBRAS_ROTULO[R["sombra"]]
+    if sombra == "none" and R["fondo"] == "ninguno" and E.get("fondo_claro", {}).get("rotulo") and es_claro(color):
+        sombra = SOMBRAS["soft"]  # F2-22: rótulo sin sombra ni caja sobre una zona clara
     css = (f"#rotulo-t {{ display:inline-block; max-width:960px; font-family:{familia_titular(E)}; font-weight:900; font-size:{R['size']}px; "
-           f"line-height:1.15; text-wrap:balance; letter-spacing:-.01em; color:{color}; text-shadow:{SOMBRAS_ROTULO[R['sombra']]};"
+           f"line-height:1.15; text-wrap:balance; letter-spacing:-.01em; color:{color}; text-shadow:{sombra};"
            + contorno_css(R)
            + (" text-transform:uppercase;" if R["upper"] else "") + (" font-style:italic;" if R["italic"] else "")
            + (f" background:{fondo}; border-radius:18px; padding:12px 28px;" if R["fondo"] == "caja" else "") + " }")
