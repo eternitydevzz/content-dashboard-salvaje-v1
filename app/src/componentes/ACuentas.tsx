@@ -97,6 +97,24 @@ export function ACuentas() {
   }
 
   /** Metas diarias (0037): se guardan al salir del campo si cambiaron; vacío = sin meta. */
+  /** F7-33 (local): pone o corrige el id de la cuenta en Zernio. */
+  async function guardarZernio(c: Cuenta, valor: string) {
+    avisar(null, null);
+    const r = await llamar(`/api/cuentas/${c.id}`, { metodo: "PUT", cuerpo: { zernio_cuenta_id: valor.trim() } });
+    if (r.error) return avisar(mensaje(r), null);
+    avisar(null, t("v2.f3a.zernio_hecho"));
+    cuentas.recargar();
+  }
+
+  /** F7-33 (local): quita la cuenta; sus publicaciones y métricas se quedan. */
+  async function quitarCuenta(c: Cuenta) {
+    avisar(null, null);
+    const r = await llamar(`/api/cuentas/${c.id}`, { metodo: "DELETE" });
+    if (r.error) return avisar(mensaje(r), null);
+    avisar(null, t("cue.quitada", { usuario: c.usuario }));
+    cuentas.recargar();
+  }
+
   async function guardarMeta(c: Cuenta, campo: "meta_reels_dia" | "meta_trials_dia", valor: string) {
     const nuevo = valor.trim() === "" ? null : Number(valor);
     if (nuevo === (c[campo] ?? null)) return;
@@ -205,11 +223,13 @@ export function ACuentas() {
                 key={c.id}
                 cuenta={c}
                 sub={c.zernio_cuenta_id ? <SeguidoresDe id={c.id} /> : null}
-                falta={<FaltaLocal />}
+                falta={<ZernioLocal cuenta={c} alGuardar={(v) => void guardarZernio(c, v)} />}
                 ajustes={
                   <>
+                    {c.zernio_cuenta_id && <ZernioLocal cuenta={c} alGuardar={(v) => void guardarZernio(c, v)} />}
                     <MetasCuenta cuenta={c} alGuardar={(campo, v) => void guardarMeta(c, campo, v)} />
                     {selectorUbicacion(c, (v) => void elegirDeCuenta(c.id, v))}
+                    <QuitarCuenta cuenta={c} alQuitar={() => void quitarCuenta(c)} />
                   </>
                 }
               />
@@ -460,20 +480,60 @@ function SeguidoresDe({ id }: { id: string }) {
 }
 
 /**
- * Local: el id de Zernio solo se pone al dar de alta (la API v1 no deja cambiarlo luego), así que la línea explica
- * dónde encontrarlo. shortcut: sin PUT de zernio_cuenta_id en local; si el dueño lo aprueba, poner aquí el campo.
+ * Local (F7-33): el id de la cuenta en Zernio, con su campo. Si falta, sale en la tarjeta con el aviso «falta conectarla»;
+ * si ya está, va en los ajustes para poder corregirlo. Vacío o sin cambios no se manda.
  */
-function FaltaLocal() {
+function ZernioLocal({ cuenta: c, alGuardar }: { cuenta: Cuenta; alGuardar: (valor: string) => void }) {
   const { t } = useIdioma();
+  const [valor, setValor] = useState(c.zernio_cuenta_id ?? "");
   const [ayuda, setAyuda] = useState(false);
+  const falta = !c.zernio_cuenta_id;
+  const cambiado = !!valor.trim() && valor.trim() !== (c.zernio_cuenta_id ?? "");
   return (
     <div className="flex flex-col gap-2">
-      <div className="falta">
-        <Plug className="i14 flex-none" aria-hidden="true" />
-        <span className="min-w-[9rem] flex-1">{t("cue.falta")}</span>
+      <form
+        className={falta ? "falta flex-wrap" : "flex flex-wrap items-center gap-2"}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (cambiado) alGuardar(valor);
+        }}
+      >
+        {falta && <Plug className="i14 flex-none" aria-hidden="true" />}
+        <span className={falta ? "min-w-[9rem] flex-1" : `${ET} w-full`}>{t(falta ? "cue.falta" : "cue.zernio_id")}</span>
+        <input
+          data-zernio
+          aria-label={t("v2.f3a.zernio_de", { usuario: c.usuario })}
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          maxLength={100}
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 !py-1.5"
+        />
+        <button type="submit" className="btn btn-borde btn-peq" disabled={!cambiado}>{t(falta ? "cue.falta_boton" : "cue.zernio_guardar")}</button>
         <button type="button" className="btn btn-borde btn-peq" aria-expanded={ayuda} onClick={() => setAyuda(!ayuda)}>{t("cue.donde")}</button>
-      </div>
+      </form>
       {ayuda && <p className="sub">{t("cue.donde_ayuda")}</p>}
+    </div>
+  );
+}
+
+/** Local (F7-33): «Quitar cuenta», que pide confirmar en la propia tarjeta (como las ubicaciones). */
+function QuitarCuenta({ cuenta: c, alQuitar }: { cuenta: Cuenta; alQuitar: () => void }) {
+  const { t } = useIdioma();
+  const [seguro, setSeguro] = useState(false);
+  if (!seguro) {
+    return (
+      <div>
+        <button type="button" className="btn btn-borde btn-peq" onClick={() => setSeguro(true)}>{t("cue.quitar")}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="sub w-full">{t("cue.quitar_seguro", { usuario: c.usuario })}</span>
+      <button type="button" className="btn btn-peligro btn-peq" onClick={alQuitar}>{t("cue.quitar_si")}</button>
+      <button type="button" className="btn btn-borde btn-peq" onClick={() => setSeguro(false)}>{t("cue.cancelar")}</button>
     </div>
   );
 }

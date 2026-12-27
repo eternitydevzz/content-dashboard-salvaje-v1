@@ -54,20 +54,39 @@ export function normalizarUsuario(red: Red, valor: unknown): string {
   return usuario;
 }
 
+/** El id de la cuenta en Zernio: un texto de 1 a 100 letras. La misma regla al crear y al corregir (F7-33). */
+function exigirIdZernio(zernio: unknown): string {
+  if (typeof zernio !== "string" || !zernio.trim() || zernio.length > 100) {
+    throw new ErrorApiLocal("datos_invalidos", "El identificador de la cuenta en Zernio no es válido.", 400, { mensaje_en: "The account ID in Zernio is not valid.", campo: "zernio_cuenta_id" });
+  }
+  return zernio.trim();
+}
+
+/**
+ * F7-33: con algo enviándose, en duda o programado en esa cuenta no se le cambia el id de Zernio ni se quita: ese envío
+ * se sigue en Zernio con la cuenta que tenía. Cuenta las publicaciones «pendiente» y los fijados en Zernio o en duda.
+ */
+function exigirSinPendientes(db: Database.Database, id: string, es: string, en: string): void {
+  const n = (db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM publicacion WHERE cuenta_social_id = ? AND estado = 'pendiente' AND eliminado_en IS NULL)
+            + (SELECT COUNT(*) FROM fijado WHERE cuenta_social_id = ? AND estado IN ('en_zernio', 'dudoso') AND eliminado_en IS NULL) AS n`,
+    )
+    .get(id, id) as { n: number }).n;
+  if (n > 0) throw new ErrorApiLocal("cuenta_con_pendientes", es, 409, { mensaje_en: en });
+}
+
 export function crearCuenta(db: Database.Database, ids: { marca_id: string; persona_id: string }, datos: Record<string, unknown>): CuentaPublica {
   if (datos.red !== "instagram") throw new ErrorApiLocal("datos_invalidos", "En esta versión solo se puede conectar Instagram.", 400, { mensaje_en: "In this version only Instagram can be connected.", campo: "red" });
   const usuario = normalizarUsuario("instagram", datos.usuario);
-  const zernio = datos.zernio_cuenta_id;
-  if (zernio !== undefined && zernio !== null && (typeof zernio !== "string" || !zernio.trim() || zernio.length > 100)) {
-    throw new ErrorApiLocal("datos_invalidos", "El identificador de la cuenta en Zernio no es válido.", 400, { mensaje_en: "The account ID in Zernio is not valid.", campo: "zernio_cuenta_id" });
-  }
+  const zernio = datos.zernio_cuenta_id === undefined || datos.zernio_cuenta_id === null ? null : exigirIdZernio(datos.zernio_cuenta_id);
   const repetida = db.prepare("SELECT 1 FROM cuenta_social WHERE marca_id = ? AND red = 'instagram' AND usuario = ? AND eliminado_en IS NULL").get(ids.marca_id, usuario);
   if (repetida) throw new ErrorApiLocal("ya_existe", `@${usuario} ya está añadida.`, 409);
   const id = nuevoId();
   const ahora = ahoraIso();
   db.prepare(
     `INSERT INTO cuenta_social (id, marca_id, persona_id, red, usuario, zernio_cuenta_id, creado_en, actualizado_en) VALUES (?, ?, ?, 'instagram', ?, ?, ?, ?)`,
-  ).run(id, ids.marca_id, ids.persona_id, usuario, typeof zernio === "string" ? zernio.trim() : null, ahora, ahora);
+  ).run(id, ids.marca_id, ids.persona_id, usuario, zernio, ahora, ahora);
   return leerCuenta(db, id);
 }
 
@@ -82,16 +101,30 @@ export function exigirMeta(datos: Record<string, unknown>, m: (typeof METAS)[num
   return v as number | null;
 }
 
-/** Regla 20: `{ ubicacion_id: "<id>" | null }`; y las metas diarias (0037): `meta_reels_dia` y `meta_trials_dia`, enteros 0–50 o null. */
+/**
+ * Regla 20: `{ ubicacion_id: "<id>" | null }`; las metas diarias (0037): `meta_reels_dia` y `meta_trials_dia`, enteros 0–50 o
+ * null; y `zernio_cuenta_id` (F7-33): el id de la cuenta en Zernio, para ponerlo después de crearla o corregirlo.
+ */
 export function cambiarCuentaLocal(db: Database.Database, marca_id: string, id: string, datos: Record<string, unknown>): CuentaPublica {
   if (!db.prepare("SELECT 1 FROM cuenta_social WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, marca_id)) {
     throw new ErrorApiLocal("no_encontrado", "No existe esa cuenta.", 404);
   }
   const metas = METAS.filter((m) => m in datos);
-  if (!("ubicacion_id" in datos) && !metas.length) {
-    throw new ErrorApiLocal("datos_invalidos", "Manda la ubicación o una meta diaria.", 400, { mensaje_en: "Send the location or a daily goal." });
+  const conZernio = "zernio_cuenta_id" in datos;
+  if (!("ubicacion_id" in datos) && !metas.length && !conZernio) {
+    throw new ErrorApiLocal("datos_invalidos", "Manda la ubicación, una meta diaria o el identificador de Zernio.", 400, { mensaje_en: "Send the location, a daily goal or the Zernio ID." });
   }
   for (const m of metas) exigirMeta(datos, m);
+  const valores: Record<string, unknown> = { ...datos };
+  if (conZernio) {
+    valores.zernio_cuenta_id = exigirIdZernio(datos.zernio_cuenta_id);
+    exigirSinPendientes(
+      db,
+      id,
+      "Esta cuenta tiene una publicación enviándose o programada. Espera a que salga antes de cambiar su identificador de Zernio.",
+      "This account has a post being sent or scheduled. Wait until it is out before changing its Zernio ID.",
+    );
+  }
   const u = datos.ubicacion_id;
   if ("ubicacion_id" in datos && u !== null && !existeUbicacion(db, u, marca_id)) {
     throw new ErrorApiLocal("datos_invalidos", "Elige una ubicación que exista, o null para usar la de la marca.", 400, {
@@ -99,9 +132,27 @@ export function cambiarCuentaLocal(db: Database.Database, marca_id: string, id: 
       campo: "ubicacion_id",
     });
   }
-  const campos = [...("ubicacion_id" in datos ? (["ubicacion_id"] as const) : []), ...metas];
-  db.prepare(`UPDATE cuenta_social SET ${campos.map((c) => `${c} = ?`).join(", ")}, actualizado_en = ? WHERE id = ?`).run(...campos.map((c) => datos[c]), ahoraIso(), id);
+  const campos = [...("ubicacion_id" in datos ? (["ubicacion_id"] as const) : []), ...metas, ...(conZernio ? (["zernio_cuenta_id"] as const) : [])];
+  db.prepare(`UPDATE cuenta_social SET ${campos.map((c) => `${c} = ?`).join(", ")}, actualizado_en = ? WHERE id = ?`).run(...campos.map((c) => valores[c]), ahoraIso(), id);
   return leerCuenta(db, id);
+}
+
+/**
+ * F7-33: quita una cuenta en local. Solo la marca como eliminada: sus publicaciones y sus métricas se quedan, y el mismo
+ * usuario se puede volver a añadir. Con algo enviándose o programado no se quita (409).
+ */
+export function quitarCuentaLocal(db: Database.Database, marca_id: string, id: string): void {
+  if (!db.prepare("SELECT 1 FROM cuenta_social WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, marca_id)) {
+    throw new ErrorApiLocal("no_encontrado", "No existe esa cuenta.", 404);
+  }
+  exigirSinPendientes(
+    db,
+    id,
+    "Esta cuenta tiene una publicación enviándose o programada. Espera a que salga, o cancélala en Zernio, antes de quitar la cuenta.",
+    "This account has a post being sent or scheduled. Wait until it is out, or cancel it in Zernio, before removing the account.",
+  );
+  const ahora = ahoraIso();
+  db.prepare("UPDATE cuenta_social SET eliminado_en = ?, actualizado_en = ? WHERE id = ?").run(ahora, ahora, id);
 }
 
 /**

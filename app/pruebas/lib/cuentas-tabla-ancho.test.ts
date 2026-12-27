@@ -73,7 +73,9 @@ describe("Cuentas · tarjetas en modo local", () => {
     expect(lista.querySelector(".falta")).toBeNull();
     expect(sinZernio.querySelector("[data-estado]")!.textContent).toBe("Sin conectar");
     expect(sinZernio.querySelector(".falta")!.textContent).toContain("Falta conectarla para publicar");
-    expect(sinZernio.querySelector(".falta button")!.textContent).toBe("¿Dónde lo encuentro?");
+    // F7-33: ahora el aviso trae el campo para poner el ID; la ayuda sigue ahí
+    expect(sinZernio.querySelector(".falta input[data-zernio]")).not.toBeNull();
+    expect([...sinZernio.querySelectorAll(".falta button")].map((b) => b.textContent)).toEqual(["Conectar", "¿Dónde lo encuentro?"]);
   });
 
   it("metas y ubicación van dentro de «Ajustes de la cuenta», plegado", () => {
