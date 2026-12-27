@@ -288,6 +288,17 @@ export function listarTrabajos(db: Database.Database, marca_id: string, limite =
   ).map(publico);
 }
 
+/**
+ * F7-11: quita de la cola un trabajo que aún espera su turno (no llega a arrancar) y deja en la base lo que le toca: la
+ * edición que esperaba queda fallida. Sin dominio: un estilo que esperaba su prueba no queda «roto» por algo que nunca
+ * llegó a probarse. false si ya no estaba en espera.
+ */
+export function cancelarEnEspera(db: Database.Database, marca_id: string, id: string, tipo: string): boolean {
+  if (!colaDeLaApp(db).cancelarEnEspera(id)) return false;
+  alFallar(db, { trabajo_id: id, marca_id, avisar: () => undefined }, tipo, {});
+  return true;
+}
+
 export function leerTrabajo(db: Database.Database, marca_id: string, id: string): TrabajoPublico | null {
   const f = db.prepare("SELECT * FROM trabajo WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, marca_id) as Record<string, unknown> | undefined;
   return f ? publico(f) : null;
