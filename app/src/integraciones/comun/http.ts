@@ -116,18 +116,24 @@ export function crearTransporte(o: OpcionesTransporte) {
         body = p.binario.datos as unknown as BodyInit;
       }
       const f = o.fetch ?? (globalThis.fetch as Fetch);
-      let r: Response;
       const limite = p.binario ? Math.max(o.tiempoMaximoMs ?? 0, 15 * 60_000) : (o.tiempoMaximoMs ?? 120_000);
+      let respondio = false;
+      let texto: string;
       try {
-        r = await f(url, { method: p.metodo, headers: cabeceras, body, signal: AbortSignal.timeout(limite) });
+        const r = await f(url, { method: p.metodo, headers: cabeceras, body, signal: AbortSignal.timeout(limite) });
+        respondio = true;
+        status = r.status;
+        // F7-1: la lectura va dentro del try. Si la conexión se corta aquí, el servicio YA recibió la petición.
+        texto = await r.text();
       } catch (e) {
         if ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError') {
           throw new ErrorIntegracion(o.servicio, 'sin_respuesta', `${o.nombre} no ha respondido a tiempo. No sé si recibió la petición.`);
         }
+        if (respondio) {
+          throw new ErrorIntegracion(o.servicio, 'sin_respuesta', `La conexión con ${o.nombre} se cortó mientras respondía. No sé si recibió la petición.`);
+        }
         throw new ErrorIntegracion(o.servicio, 'sin_conexion', `Sin conexión a internet: no se pudo conectar con ${o.nombre}. Revisa la conexión y pulsa Reintentar.`);
       }
-      status = r.status;
-      const texto = await r.text();
       try {
         cuerpo = texto ? JSON.parse(texto) : null;
       } catch {

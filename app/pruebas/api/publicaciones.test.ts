@@ -330,6 +330,28 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
     expect(() => preparar()).toThrowError(expect.objectContaining({ codigo: "regla_4_dias" }));
   });
 
+  it("F7-1: si la conexión se corta mientras llega la respuesta de Zernio, queda DUDOSA y el mismo vídeo no se puede enviar otra vez", async () => {
+    guardarClave(db, ids, "zernio", CLAVE);
+    const f = zernioFalso({ status: 201, cuerpo: { post: { _id: "P1", status: "published" } } });
+    // Zernio acepta (201) y la conexión se corta al leer el texto de la respuesta
+    const cortado = async (url: string, init?: RequestInit) => {
+      const r = await f.fetch(url, init);
+      if (new URL(url).pathname === "/api/v1/posts" && init?.method === "POST") {
+        return { status: r.status, text: () => Promise.reject(new TypeError("terminated")) } as unknown as Response;
+      }
+      return r;
+    };
+    const e = await publicarDirecto(db, ids, preparar(), { fetch: cortado, simular: false }).catch((x) => x);
+    expect(e.codigo).toBe("publicacion_incierta");
+    expect(e.message).toMatch(/no sé si Zernio/i);
+    const fila = db.prepare("SELECT estado, error_id, zernio_post_id FROM publicacion").get() as { estado: string; error_id: string | null; zernio_post_id: string | null };
+    expect(fila).toMatchObject({ estado: "pendiente", zernio_post_id: null });
+    expect(fila.error_id).toBeTruthy();
+    // 1 envío, no 2: ese vídeo ya no se puede publicar «como nuevo»
+    expect(() => preparar()).toThrowError(expect.objectContaining({ codigo: "regla_4_dias" }));
+    expect(f.llamadas.filter((l) => l.url.pathname === "/api/v1/posts" && l.metodo === "POST")).toHaveLength(1);
+  });
+
   it("un fallo antes de enviar (la subida del vídeo) queda fallida, no dudosa", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
     const f = fetchFalso((metodo, url) => (url.pathname.endsWith("/media/presign") ? grabada(500, { error: "x" }) : grabada(200, null)));
