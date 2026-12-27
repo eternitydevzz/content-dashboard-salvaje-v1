@@ -12,10 +12,11 @@ export const POST = conSesion<{ id: string }>(
   conExtras(async (req, ctx, { id }: { id: string }) => {
     exigirEditar(ctx);
     const token = exigirConfirmacion(await leerJson(req));
-    const { slides } = comprobarGenerar(ctx.db, ctx.marca_id, id);
-    const carga = consumirToken<{ carrusel_id: string; slides?: number }>("carrusel_generar", ctx.marca_id, token);
+    const { slides, desde } = comprobarGenerar(ctx.db, ctx.marca_id, id);
+    const carga = consumirToken<{ carrusel_id: string; slides?: number; desde?: number }>("carrusel_generar", ctx.marca_id, token);
     exigirMismoCarrusel(carga, id);
-    exigirMismosSlides(carga, slides);
-    return ok({ trabajo_id: encolarCarrusel(ctx.db, ctx, id, [{ orden: "generar" }]) }, 202);
+    exigirMismosSlides(carga, slides, desde);
+    // F3-6: con láminas ya hechas, el motor genera solo desde la primera que falta (las demás se conservan).
+    return ok({ trabajo_id: encolarCarrusel(ctx.db, ctx, id, [{ orden: "generar", ...(desde > 1 ? { desde } : {}) }]) }, 202);
   }),
 );

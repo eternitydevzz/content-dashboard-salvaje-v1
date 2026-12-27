@@ -11,8 +11,9 @@ export const POST = conSesion<{ id: string }>(
   "carrusel.generar_vista_previa",
   conExtras(async (_req, ctx, { id }: { id: string }) => {
     exigirEditar(ctx);
-    const { slides, gasto } = comprobarGenerar(ctx.db, ctx.marca_id, id);
-    const { token, caduca_en } = emitirToken("carrusel_generar", ctx.marca_id, { carrusel_id: id, slides });
-    return ok({ ...quePasara.generar(slides), gasto, token_confirmacion: token, caduca_en });
+    // F3-6: si ya hay láminas hechas y siguen valiendo, se anuncian (y luego se piden) solo las que faltan.
+    const { slides, desde, hechas, gasto } = comprobarGenerar(ctx.db, ctx.marca_id, id);
+    const { token, caduca_en } = emitirToken("carrusel_generar", ctx.marca_id, { carrusel_id: id, slides, desde });
+    return ok({ ...quePasara.generar(slides, desde, hechas), gasto, token_confirmacion: token, caduca_en });
   }),
 );

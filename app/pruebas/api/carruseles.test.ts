@@ -65,6 +65,8 @@ interface Kit {
   cerrado: boolean;
   /** Lo que dice el motor de la ficha (ficha_ok); si no se pone, sin avisos = buena. */
   fichaOk?: boolean;
+  /** F3-6: la primera lámina que falta por generar según el motor (1 = todas). */
+  generarDesde?: number;
 }
 let kits: Map<string, Kit>;
 let gastadas: number;
@@ -88,6 +90,7 @@ function estadoDe(id: string, k: Kit) {
     avisos_ficha: k.avisos,
     imagenes: k.versiones.map((v, i) => ({ n: i + 1, archivo: `carruseles/perfiles/m_${marca_id.toLowerCase()}/salida/${nombre}/${i + 1}.${k.formato}`, version: v })),
     para_elegir: k.para_elegir,
+    generar_desde: k.generarDesde ?? 1,
     originales: k.originales,
     descripcion: k.descripcion,
     variaciones: k.variaciones,
@@ -137,6 +140,7 @@ async function doble(p: PedidoMotor): Promise<ResultadoMotor> {
       break;
     case "guardar_ficha":
       k.ficha = o.ficha as Kit["ficha"];
+      k.generarDesde = 1; // como el motor de verdad: las láminas hechas con la ficha de antes ya no valen
       break;
     case "comprobar":
       if (!k.ficha.cabecera.titulo) {
@@ -148,7 +152,9 @@ async function doble(p: PedidoMotor): Promise<ResultadoMotor> {
       k.avisos = [];
       break;
     case "generar":
-      gastadas += k.ficha.slides.length;
+      // F3-6: con `desde`, Codex solo hace (y solo se gastan) las láminas que faltan
+      gastadas += k.ficha.slides.length - (Number(o.desde ?? 1) - 1);
+      k.generarDesde = 1;
       if (elegirTrasGenerar) {
         k.para_elegir = k.ficha.slides.map((_s, i) => i + 1);
         const r = path.join(perfil(), "salida", `c_${id.toLowerCase()}`, "_revisar");
@@ -552,6 +558,91 @@ describe("generar, corregir, elegir, descripción, cerrar y zip", () => {
     expect(img.headers.get("content-type")).toBe("image/png");
     expect((await slide.GET(pedir("GET", "/x"), params({ id: c.id, n: "4" }))).status).toBe(404);
     expect(actividad("carrusel.generar")).toEqual(["error 400", "ok"]);
+  });
+
+  describe("F3-6 · tras un corte, generar otra vez pide solo las láminas que faltan", () => {
+    const previa = async (id: string) => (await previaGenerar.POST(pedir("POST", `/api/carruseles/${id}/generar/vista-previa`), params({ id }))).json();
+    const confirmar = (id: string, token: string) => generar.POST(pedir("POST", `/api/carruseles/${id}/generar`, { confirmar: true, token_confirmacion: token }), params({ id }));
+    const ultimoGenerar = () => [...pedidos].reverse().find((p) => (p.opciones as { orden?: string }).orden === "generar")!.opciones as Record<string, unknown>;
+
+    /** Carrusel de 3 láminas al que Codex solo le hizo la 1 antes de llegar a su límite. */
+    async function cortadoTrasLa1() {
+      await marcaCompleta();
+      const c = await crearGuion();
+      const k = kits.get(c.id)!;
+      k.versiones = [1];
+      k.generarDesde = 2;
+      escribirImagenes(c.id, k);
+      gastadas = 1;
+      fallos.generar = { codigo: "codex_limite", mensaje: "Codex llegó a su límite de uso." };
+      await generado(c.id);
+      expect((await verCarrusel(c.id)).fase).toBe("fallido");
+      return c;
+    }
+
+    it("sin nada hecho, la vista previa anuncia todas las láminas, como siempre", async () => {
+      await marcaCompleta();
+      const c = await crearGuion();
+      const vp = await previa(c.id);
+      expect(vp.gasto.imagenes_codex).toBe(3);
+      expect(vp.que_pasara).toBe("Codex hará 3 imágenes, una por slide, con tu kit de marca.");
+      await confirmar(c.id, vp.token_confirmacion);
+      await esperarCola();
+      expect(ultimoGenerar().desde).toBeUndefined();
+      expect(gastadas).toBe(3);
+    });
+
+    it("con 1 de 3 hecha: anuncia 2, dice que la hecha se conserva, pide al motor desde la 2 y el contador acaba en 3, no en 4", async () => {
+      const c = await cortadoTrasLa1();
+      const vp = await previa(c.id);
+      expect(vp.gasto.imagenes_codex).toBe(2);
+      expect(vp.que_pasara).toBe("Ya hay 1 de 3 imágenes hecha y se conserva. Codex hará solo las 2 que faltan (de la 2 a la 3), con tu kit de marca.");
+      expect(vp.que_pasara_en).toBe("1 of 3 images is already done and is kept. Codex will make only the 2 that are missing (2 to 3), with your brand kit.");
+      const r = await confirmar(c.id, vp.token_confirmacion);
+      expect(r.status, await r.clone().text()).toBe(202);
+      await esperarCola();
+      expect(ultimoGenerar().desde).toBe(2);
+      expect(gastadas).toBe(3);
+      expect((await verCarrusel(c.id)).imagenes).toHaveLength(3);
+    });
+
+    it("con 2 de 3 hechas y solo falta la última: anuncia 1, en singular", async () => {
+      const c = await cortadoTrasLa1();
+      const k = kits.get(c.id)!;
+      k.versiones = [1, 1];
+      k.generarDesde = 3;
+      escribirImagenes(c.id, k);
+      fallos.generar = { codigo: "codex_limite", mensaje: "Codex llegó a su límite de uso." };
+      await confirmar(c.id, (await previa(c.id)).token_confirmacion);
+      await esperarCola();
+      const vp = await previa(c.id);
+      expect(vp.gasto.imagenes_codex).toBe(1);
+      expect(vp.que_pasara).toBe("Ya hay 2 de 3 imágenes hechas y se conservan. Codex hará solo la que falta (la 3), con tu kit de marca.");
+    });
+
+    it("si la ficha cambió después de hacerlas, se rehacen todas y se dice", async () => {
+      const c = await cortadoTrasLa1();
+      kits.get(c.id)!.generarDesde = 1; // lo que dice el motor cuando la ficha es posterior a las láminas
+      fallos.generar = { codigo: "codex_limite", mensaje: "Codex llegó a su límite de uso." };
+      await confirmar(c.id, (await previa(c.id)).token_confirmacion);
+      await esperarCola();
+      const vp = await previa(c.id);
+      expect(vp.gasto.imagenes_codex).toBe(3);
+      expect(vp.que_pasara).toBe("Codex hará las 3 imágenes de nuevo, una por slide, con tu kit de marca. La que ya hay no se conserva: la ficha cambió después de hacerla.");
+    });
+
+    it("si lo que falta cambia entre la vista previa y confirmar, no se gasta con el anuncio viejo: 409 y otra vista previa", async () => {
+      const c = await cortadoTrasLa1();
+      const vp = await previa(c.id); // anuncia 2
+      const estado = path.join(datos, "carruseles", "estado", `c_${c.id.toLowerCase()}.json`);
+      // el estado guardado pasa a decir que hay que hacerlas todas (por ejemplo, se guardó la ficha en otra pestaña)
+      const e = JSON.parse(fs.readFileSync(estado, "utf8"));
+      fs.writeFileSync(estado, JSON.stringify({ ...e, generar_desde: 1 }));
+      const r = await confirmar(c.id, vp.token_confirmacion);
+      expect(r.status).toBe(409);
+      expect((await r.json()).error.codigo).toBe("ficha_cambiada");
+      expect(gastadas).toBe(1);
+    });
   });
 
   it("si Codex falla, la fase queda fallido con el error del trabajo", async () => {

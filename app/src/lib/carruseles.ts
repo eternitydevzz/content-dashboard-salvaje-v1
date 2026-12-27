@@ -243,6 +243,11 @@ export interface EstadoCarrusel {
   avisos_ficha: string[];
   imagenes: { n: number; archivo: string; version: number }[];
   para_elegir: number[];
+  /**
+   * F3-6: la primera lámina que falta por generar, según el motor. Las anteriores ya están hechas y valen (son posteriores
+   * a la última vez que se guardó la ficha): no se vuelven a pedir a Codex. 1 = se piden todas.
+   */
+  generar_desde: number;
   originales: number[];
   descripcion: string | null;
   variaciones: string[];
@@ -260,6 +265,7 @@ const ESTADO_VACIO: EstadoCarrusel = {
   avisos_ficha: [],
   imagenes: [],
   para_elegir: [],
+  generar_desde: 1,
   originales: [],
   descripcion: null,
   variaciones: [],
@@ -300,6 +306,8 @@ function estadoDelMotor(v: unknown): Partial<EstadoCarrusel> | null {
       .map((i) => ({ n: i.n as number, archivo: i.archivo as string, version: Number.isInteger(i.version) ? (i.version as number) : 1 }));
   }
   if (Array.isArray(o.para_elegir)) r.para_elegir = numeros(o.para_elegir);
+  // F3-6: si el motor no lo dice (o dice algo raro), 1: se piden todas, como siempre.
+  r.generar_desde = Number.isInteger(o.generar_desde) && (o.generar_desde as number) >= 1 ? (o.generar_desde as number) : 1;
   if (Array.isArray(o.originales)) r.originales = numeros(o.originales);
   if (o.descripcion === null || typeof o.descripcion === "string") r.descripcion = o.descripcion as string | null;
   if (Array.isArray(o.variaciones)) r.variaciones = textos(o.variaciones);
@@ -738,13 +746,19 @@ const imagenesCompletas = (e: EstadoCarrusel, slides: number) => slides > 0 && e
 
 const cupo = (db: Database.Database, marca_id: string, e: EstadoCarrusel) => ({ gastadas_24h: e.gastadas_24h, tope: leerMarcaCarrusel(db, marca_id).marca.tope_imagenes_dia });
 
-export function comprobarGenerar(db: Database.Database, marca_id: string, id: string): { slides: number; gasto: GastoCarrusel } {
+/**
+ * Qué gastará «generar». F3-6: si Codex se quedó a medias, solo se piden (y se gastan) las láminas que faltan: `desde` es la
+ * primera que falta y `hechas`, las imágenes que ya hay (para decir si se conservan o se rehacen).
+ */
+export function comprobarGenerar(db: Database.Database, marca_id: string, id: string): { slides: number; desde: number; hechas: number; gasto: GastoCarrusel } {
   const { fila, estado } = carruselParaCambiar(db, marca_id, id);
   exigirMarcaCompleta(db, marca_id);
   if (estado.ficha_con_fallos || fila.slides < 1) {
     throw new ErrorCarrusel("ficha_con_fallos", "La ficha tiene fallos: corrígelos antes de generar.", 409, "The card has errors: fix them before generating.", { avisos_ficha: estado.avisos_ficha });
   }
-  return { slides: fila.slides, gasto: { creditos_scrapecreators: 0, imagenes_codex: fila.slides, llamadas_claude: 0, cupo: cupo(db, marca_id, estado) } };
+  const desde = estado.generar_desde > 1 && estado.generar_desde <= fila.slides ? estado.generar_desde : 1;
+  const faltan = fila.slides - (desde - 1);
+  return { slides: fila.slides, desde, hechas: Math.min(estado.imagenes.length, fila.slides), gasto: { creditos_scrapecreators: 0, imagenes_codex: faltan, llamadas_claude: 0, cupo: cupo(db, marca_id, estado) } };
 }
 
 export interface PedidoCorregir {
@@ -823,10 +837,28 @@ export const quePasara = {
     que_pasara: `Se bajará el carrusel de Instagram ${enlace} con ScrapeCreators (1 crédito) y Claude redactará la ficha mirando sus slides.`,
     que_pasara_en: `The Instagram carousel ${enlace} will be downloaded with ScrapeCreators (1 credit) and Claude will write the card by looking at its slides.`,
   }),
-  generar: (n: number) => ({
-    que_pasara: `Codex hará ${n} ${n === 1 ? "imagen" : "imágenes"}, una por slide, con tu kit de marca.`,
-    que_pasara_en: `Codex will make ${n} ${n === 1 ? "image" : "images"}, one per slide, with your brand kit.`,
-  }),
+  /** F3-6: `desde` > 1 = solo las que faltan (las `desde - 1` primeras se conservan). Con imágenes hechas y `desde` 1, se dice que se rehacen. */
+  generar: (n: number, desde = 1, hechas = 0) => {
+    if (desde > 1) {
+      const ya = desde - 1;
+      const faltan = n - ya;
+      return {
+        que_pasara: `Ya hay ${ya} de ${n} imágenes ${ya === 1 ? "hecha y se conserva" : "hechas y se conservan"}. Codex hará solo ${faltan === 1 ? `la que falta (la ${n})` : `las ${faltan} que faltan (de la ${desde} a la ${n})`}, con tu kit de marca.`,
+        que_pasara_en: `${ya} of ${n} images ${ya === 1 ? "is already done and is kept" : "are already done and are kept"}. Codex will make only the ${faltan === 1 ? `one that is missing (${n})` : `${faltan} that are missing (${desde} to ${n})`}, with your brand kit.`,
+      };
+    }
+    if (hechas > 0 && n > 1) {
+      const todas = hechas >= n;
+      return {
+        que_pasara: `Codex hará las ${n} imágenes de nuevo, una por slide, con tu kit de marca. ${todas ? "Las que ya hay se sustituyen." : `${hechas === 1 ? "La que ya hay no se conserva" : `Las ${hechas} que ya hay no se conservan`}: la ficha cambió después de hacer${hechas === 1 ? "la" : "las"}.`}`,
+        que_pasara_en: `Codex will make all ${n} images again, one per slide, with your brand kit. ${todas ? "The ones you already have are replaced." : `The ${hechas === 1 ? "one you already have is not kept" : `${hechas} you already have are not kept`}: the card changed after ${hechas === 1 ? "it was" : "they were"} made.`}`,
+      };
+    }
+    return {
+      que_pasara: `Codex hará ${n} ${n === 1 ? "imagen" : "imágenes"}, una por slide, con tu kit de marca.`,
+      que_pasara_en: `Codex will make ${n} ${n === 1 ? "image" : "images"}, one per slide, with your brand kit.`,
+    };
+  },
   corregir: (n: number) => ({
     que_pasara: `Codex rehará el slide ${n} con el cambio que pides (1 imagen).`,
     que_pasara_en: `Codex will redo slide ${n} with the change you ask for (1 image).`,
@@ -853,8 +885,9 @@ export function exigirConfirmacion(cuerpo: Record<string, unknown>): string {
 }
 
 /** Al confirmar generar: la ficha no cambió de slides desde la vista previa (lo que se enseñó es lo que se gasta). */
-export function exigirMismosSlides(carga: { slides?: number }, slides: number): void {
-  if (carga.slides !== slides) {
+/** `desde` (F3-6): también tiene que ser la misma primera lámina que falta; si no, lo anunciado ya no es lo que se gastaría. */
+export function exigirMismosSlides(carga: { slides?: number; desde?: number }, slides: number, desde = 1): void {
+  if (carga.slides !== slides || (carga.desde ?? 1) !== desde) {
     throw new ErrorApiLocal("ficha_cambiada", "La ficha cambió desde la vista previa. Pide otra vista previa para ver lo que se gastará.", 409, {
       mensaje_en: "The card changed since the preview. Ask for another preview to see what will be spent.",
     });
