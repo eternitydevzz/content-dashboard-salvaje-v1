@@ -18,9 +18,11 @@ const DATOS: Record<string, unknown> = {
   "/api/ubicaciones": { ubicaciones: [] },
   "/api/marca": { ubicacion_defecto_id: null },
 };
+/** `recargas`: lecturas que pasan por «cargando» (desmontan las tarjetas). `refrescos`: las que no (F7-41). */
 let recargas = 0;
+let refrescos = 0;
 vi.mock("@/componentes/useCarga", () => ({
-  useCarga: (ruta: string) => ({ carga: { cargando: false, datos: DATOS[ruta] ?? {} }, recargar: () => void recargas++, refrescar: () => undefined }),
+  useCarga: (ruta: string) => ({ carga: { cargando: false, datos: DATOS[ruta] ?? {} }, recargar: () => void recargas++, refrescar: () => void refrescos++ }),
 }));
 const llamadas: { ruta: string; metodo?: string; cuerpo?: unknown }[] = [];
 let respuesta: { datos: unknown; error: { codigo: string; mensaje: string } | null } = { datos: {}, error: null };
@@ -39,6 +41,7 @@ afterEach(() => {
   raiz = null;
   llamadas.length = 0;
   recargas = 0;
+  refrescos = 0;
   respuesta = { datos: {}, error: null };
   document.body.innerHTML = "";
 });
@@ -68,7 +71,7 @@ describe("Cuentas (local) · poner y corregir el ID de Zernio", () => {
     await act(async () => (campoZernio(t).closest("form") as HTMLFormElement).requestSubmit());
     expect(llamadas).toEqual([{ ruta: "/api/cuentas/CA", metodo: "PUT", cuerpo: { zernio_cuenta_id: "66b2e19d8c3f5a7e9d0b1c2d" } }]);
     expect(c.textContent).toContain("Id de Zernio guardado.");
-    expect(recargas).toBe(1);
+    expect([recargas, refrescos]).toEqual([0, 1]); // F7-41: se pone al día sin desmontar las tarjetas
   });
 
   it("la cuenta que ya tiene ID lo enseña en sus ajustes y deja corregirlo; sin cambios, «Guardar» está apagado", async () => {
@@ -89,7 +92,7 @@ describe("Cuentas (local) · poner y corregir el ID de Zernio", () => {
     await act(async () => (campoZernio(t).closest("form") as HTMLFormElement).requestSubmit());
     expect(c.textContent).toContain("Esta cuenta tiene una publicación enviándose o programada.");
     expect(c.textContent).not.toContain("Id de Zernio guardado.");
-    expect(recargas).toBe(0);
+    expect([recargas, refrescos]).toEqual([0, 0]);
   });
 });
 
@@ -103,7 +106,7 @@ describe("Cuentas (local) · quitar una cuenta", () => {
     await act(async () => boton(t, "Sí, quitar")!.click());
     expect(llamadas).toEqual([{ ruta: "/api/cuentas/CB", metodo: "DELETE" }]);
     expect(c.textContent).toContain("@con.id quitada.");
-    expect(recargas).toBe(1);
+    expect([recargas, refrescos]).toEqual([0, 1]); // F7-41: se pone al día sin desmontar las tarjetas
   });
 
   it("«Cancelar» vuelve atrás sin quitar nada", () => {
@@ -131,5 +134,16 @@ describe("F7-56 · la ayuda describe bien el ID de Zernio", () => {
     const sugerencias = [...document.querySelectorAll("input")].map((i) => i.getAttribute("placeholder") ?? "");
     expect(sugerencias.filter((s) => s.includes("acc_"))).toEqual([]);
     expect((document.querySelector("#conectar-zernio") as HTMLInputElement).placeholder).toBe("66b2e19d8c3f5a7e9d0b1c2d");
+  });
+});
+
+describe("F7-41 · Cuentas (local): el ID a medio escribir de una cuenta no se pierde al tocar otra", () => {
+  it("quitar una cuenta no borra lo que se está escribiendo en la tarjeta de otra", async () => {
+    const c = montar();
+    act(() => escribir(campoZernio(tarjeta(c, "CA")), "66b2e19d8c3f"));
+    act(() => boton(tarjeta(c, "CB"), "Quitar cuenta")!.click());
+    await act(async () => boton(tarjeta(c, "CB"), "Sí, quitar")!.click());
+    expect(recargas).toBe(0); // ninguna lectura que desmonte las tarjetas
+    expect(campoZernio(tarjeta(c, "CA")).value).toBe("66b2e19d8c3f");
   });
 });

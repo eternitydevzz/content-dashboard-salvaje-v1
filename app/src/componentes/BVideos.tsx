@@ -358,7 +358,7 @@ export function BVideos() {
     }
     const clip = (fin.resultado as { datos?: { clip_id?: unknown } } | null)?.datos?.clip_id;
     if (s.etiqueta === "b.vid.completo_trabajo" && fin.estado === "hecho" && typeof clip === "string") setCompletos((c) => ({ ...c, [s.id]: clip }));
-    brutos.recargar();
+    brutos.refrescar(); // F7-41: sin desmontar las filas (no se pierde el número de clips que se está escribiendo)
     setClaveClips((n) => n + 1);
   };
 
@@ -381,7 +381,7 @@ export function BVideos() {
     setGuionSubida(null);
     if ("carpeta" in base) setResumen(resumenSubida(r.datos));
     if (r.datos.trabajo_id) setSeguidos((s) => [{ id: r.datos.trabajo_id!, etiqueta: "b.vid.descarga", ...("url" in base && !aceptarGrande ? { url: base.url } : {}) }, ...s]);
-    brutos.recargar();
+    brutos.refrescar(); // F7-41
   }
 
   /** F1-5: el vídeo elegido o soltado, sin escribir su ruta. */
@@ -395,7 +395,7 @@ export function BVideos() {
     if ("grande" in r) return setGrande({ cuerpo: { archivo: fichero.name }, gb: (fichero.size / 1024 ** 3).toFixed(1), fichero });
     if ("error" in r) return setFallo(r.error ? textoError(r.error) : t("app.error_red"));
     setGuionSubida(null);
-    brutos.recargar();
+    brutos.refrescar(); // F7-41
   }
 
   async function pedir(tipo: PedidoBruto, id: string, cuerpoRecorte: { max_clips?: number } = {}) {
@@ -532,11 +532,11 @@ export function BVideos() {
           ) : (
             <ul className="flex flex-col">
               {brutos.carga.datos.brutos.map((b) => (
-                <FilaBruto key={b.id} b={b} alPedir={(tipo, id, cuerpo) => void pedir(tipo, id, cuerpo)} alBorrado={brutos.recargar} claveClips={claveClips} resaltado={brutoPedido === b.id} pidiendo={pidiendo.includes(b.id)} />
+                <FilaBruto key={b.id} b={b} alPedir={(tipo, id, cuerpo) => void pedir(tipo, id, cuerpo)} alBorrado={brutos.refrescar} claveClips={claveClips} resaltado={brutoPedido === b.id} pidiendo={pidiendo.includes(b.id)} />
               ))}
             </ul>
           )}
-          <Papelera key={brutos.carga.cargando ? "" : brutos.carga.datos?.brutos.length} alRecuperar={brutos.recargar} />
+          <Papelera key={brutos.carga.cargando ? "" : brutos.carga.datos?.brutos.length} alRecuperar={brutos.refrescar} />
         </div>
       </div>
 

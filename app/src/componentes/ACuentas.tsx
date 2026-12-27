@@ -103,7 +103,7 @@ export function ACuentas() {
     const r = await llamar(`/api/cuentas/${c.id}`, { metodo: "PUT", cuerpo: { zernio_cuenta_id: valor.trim() } });
     if (r.error) return avisar(mensaje(r), null);
     avisar(null, t("v2.f3a.zernio_hecho"));
-    cuentas.recargar();
+    cuentas.refrescar(); // F7-41: sin desmontar las tarjetas (no se pierde el ID a medio escribir de otra cuenta)
   }
 
   /** F7-33 (local): quita la cuenta; sus publicaciones y métricas se quedan. */
@@ -112,7 +112,7 @@ export function ACuentas() {
     const r = await llamar(`/api/cuentas/${c.id}`, { metodo: "DELETE" });
     if (r.error) return avisar(mensaje(r), null);
     avisar(null, t("cue.quitada", { usuario: c.usuario }));
-    cuentas.recargar();
+    cuentas.refrescar(); // F7-41
   }
 
   async function guardarMeta(c: Cuenta, campo: "meta_reels_dia" | "meta_trials_dia", valor: string) {
@@ -319,7 +319,7 @@ export function ACuentas() {
               setConectando(false);
               avisar(null, t(central ? "v2.f3a.hecha" : "a.cue_hecha", { usuario }));
               setPestana("cuentas");
-              cuentas.recargar();
+              cuentas.refrescar(); // F7-41
             }}
             alCancelar={() => setConectando(false)}
           />
