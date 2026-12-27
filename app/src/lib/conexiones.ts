@@ -22,13 +22,16 @@ export const SERVICIOS: Servicio[] = ["claude", "codex", "zernio", "scrapecreato
 /** Claude y Codex usan la sesión del propio usuario (`claude auth status`, `codex login status`), no una clave. */
 export const SERVICIOS_SIN_CLAVE: Servicio[] = ["claude", "codex", "blender"];
 
+/** F7-2: el aviso de una clave guardada que este equipo ya no puede abrir. En inglés: texto `onb.con_ilegible_ayuda`. */
+export const CLAVE_ILEGIBLE = "Esta clave no se puede leer en este equipo. Ponla otra vez.";
+
 export function esServicio(s: string): s is Servicio {
   return (SERVICIOS as string[]).includes(s);
 }
 
 interface FilaConexion {
   servicio: Servicio;
-  estado: ConexionPublica["estado"];
+  estado: Exclude<ConexionPublica["estado"], "ilegible">;
   secreto_cifrado: string | null;
   comprobada_en: string | null;
 }
@@ -40,7 +43,9 @@ function aPublica(servicio: Servicio, f: FilaConexion | undefined): ConexionPubl
     try {
       ultimos4 = descifrar(f.secreto_cifrado, claveMaestra()).slice(-4);
     } catch {
-      ultimos4 = null; // no se puede leer: no se inventa
+      // F7-2: hay clave guardada, pero este equipo no la puede abrir (cambió la clave maestra: copia restaurada en otro
+      // equipo, Llavero cambiado). No está «configurada»: hay que ponerla otra vez.
+      return { servicio, estado: "ilegible", configurada: false, ultimos4: null, comprobada_en: f.comprobada_en };
     }
   }
   const configurada = SERVICIOS_SIN_CLAVE.includes(servicio) ? f.estado === "probada" : !!f.secreto_cifrado;
@@ -176,6 +181,9 @@ export async function probarConexion(db: Database.Database, ids: { marca_id: str
   if (!nombre) {
     const mensaje = `La prueba real de ${servicio} aún no está disponible: probarla gastaría créditos. No hace falta para empezar.`;
     return fallar("integracion_no_disponible", mensaje, 503, mensaje, false);
+  }
+  if (obtenerConexion(db, ids.marca_id, servicio).estado === "ilegible") {
+    return fallar("clave_ilegible", CLAVE_ILEGIBLE, 409, "la clave guardada no se puede descifrar con la clave maestra de este equipo", false);
   }
   const clave = () => leerSecreto(db, ids.marca_id, servicio);
   try {

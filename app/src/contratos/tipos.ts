@@ -47,7 +47,8 @@ export interface Marca extends Fila {
 /** Nunca incluye el secreto: solo si está configurada y sus últimos 4 caracteres. */
 export interface ConexionPublica {
   servicio: Servicio;
-  estado: 'sin_configurar' | 'configurada' | 'probada' | 'error';
+  /** «ilegible» (F7-2) no se guarda: sale cuando hay una clave guardada que este equipo ya no puede abrir. */
+  estado: 'sin_configurar' | 'configurada' | 'probada' | 'error' | 'ilegible';
   configurada: boolean;
   ultimos4: string | null;
   comprobada_en: FechaIso | null;

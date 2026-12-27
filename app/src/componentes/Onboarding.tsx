@@ -330,6 +330,7 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
     configurada: ["", "onb.con_configurada"],
     probada: ["ok", "onb.con_probada"],
     error: ["mal", "onb.con_error"],
+    ilegible: ["mal", "onb.con_ilegible"],
   };
   const [clase, texto] = chip[c.estado];
 
@@ -381,6 +382,7 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
         <span className={`chip ${clase}`}>{t(texto)}</span>
         {c.ultimos4 && <span className="sub">{t("onb.con_ultimos", { ultimos4: c.ultimos4 })}</span>}
       </div>
+      {c.estado === "ilegible" && <p role="alert" className="aviso-caja mt-2">{t("onb.con_ilegible_ayuda")}</p>}
       {sinClave ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <p className="sub flex-1">{c.servicio === "blender" ? t("onb.con_blender_ayuda") : t("onb.con_claude_ayuda", { servicio: NOMBRES[c.servicio] })}</p>

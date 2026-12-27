@@ -60,8 +60,10 @@ export function filasConexiones(d: DatosConexiones): FilaEstadoConexion[] {
     { id: "codex", ...sesion(de("codex")) },
     {
       id: "zernio",
-      ...(zernio?.estado === "error"
-        ? { semaforo: "mal" as const, motivo: "clave_mala" }
+      ...(zernio?.estado === "ilegible"
+        ? { semaforo: "mal" as const, motivo: "clave_ilegible" } // F7-2
+        : zernio?.estado === "error"
+          ? { semaforo: "mal" as const, motivo: "clave_mala" }
         : zernio?.configurada
           ? { semaforo: "ok" as const, motivo: "clave_guardada" }
           : { semaforo: "aviso" as const, motivo: "sin_clave" }),
