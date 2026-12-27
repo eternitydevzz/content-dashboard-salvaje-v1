@@ -68,6 +68,7 @@ function leerClipGaleria(v: unknown, bruto_id: string): ClipGaleria | null {
     ediciones: Math.max(0, Math.round(numero(o.ediciones) ?? 0)),
     edicion_id: texto(o.edicion_id),
     clip_origen_id: texto(o.clip_origen_id),
+    clip_editado_id: texto(o.clip_editado_id), // F7-7: sin esto la tarjeta abría el original
     poster: texto(o.poster),
     video: texto(o.video),
   };

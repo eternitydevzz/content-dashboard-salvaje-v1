@@ -291,3 +291,24 @@ describe("textoDeEdicion (historial de ediciones)", () => {
     expect(textoDeEdicion({ pedido: null, origen: "estilo", estilo: null })).toEqual({ clave: "v2.historial_sin_pedido" });
   });
 });
+
+// F7-7: el servidor manda `clip_editado_id` (el último clip editado de la tarjeta) y la lectura de la pantalla lo tiraba.
+describe("F7-7 · la tarjeta sabe cuál es su último clip editado", () => {
+  const respuesta = (clip_editado_id: unknown) => ({
+    brutos: [{ id: "B1", nombre: "v.mp4", duracion_s: 100, creado_en: "2026-12-27T00:00:00Z", clips: [{ id: "C1", bruto_id: "B1", inicio_s: 0, fin_s: 20, estado: "editado", ediciones: 1, edicion_id: "E1", clip_origen_id: "C1", clip_editado_id }] }],
+  });
+
+  it("leerGaleria conserva clip_editado_id", () => {
+    expect(leerGaleria(respuesta("C1-editado"))![0].clips[0].clip_editado_id).toBe("C1-editado");
+  });
+
+  it("sin edición llega null (y un valor que no es texto se trata como null)", () => {
+    expect(leerGaleria(respuesta(null))![0].clips[0].clip_editado_id).toBeNull();
+    expect(leerGaleria(respuesta(7))![0].clips[0].clip_editado_id).toBeNull();
+  });
+
+  it("buscar por el clip editado encuentra su tarjeta", () => {
+    const g = leerGaleria(respuesta("C1-editado"))!;
+    expect(buscarClip(g, "C1-editado")?.tarjeta.id).toBe("C1");
+  });
+});
