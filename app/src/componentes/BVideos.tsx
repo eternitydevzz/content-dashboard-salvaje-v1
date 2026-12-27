@@ -60,6 +60,8 @@ function Clips({ brutoId }: { brutoId: string }) {
 const COMPLETO_MAX_S = 90;
 
 type PedidoBruto = "transcribir" | "recortar" | "completo";
+/** Fase 4.3: `persona` = a quién sigue la cámara («izquierda» o «derecha»; sin ella, a quien habla). */
+type CuerpoRecorte = { max_clips?: number; persona?: "izquierda" | "derecha" };
 
 /** F5-5: los originales borrados, con «Recuperar». Vacía, no se ve. */
 function Papelera({ alRecuperar }: { alRecuperar: () => void }) {
@@ -95,7 +97,7 @@ function Papelera({ alRecuperar }: { alRecuperar: () => void }) {
   );
 }
 
-function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: { b: Bruto; alPedir: (tipo: PedidoBruto, id: string, cuerpo?: { max_clips?: number }) => void; alBorrado: () => void; claveClips: number; resaltado?: boolean; pidiendo?: boolean }) {
+function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: { b: Bruto; alPedir: (tipo: PedidoBruto, id: string, cuerpo?: CuerpoRecorte) => void; alBorrado: () => void; claveClips: number; resaltado?: boolean; pidiendo?: boolean }) {
   const { t, idioma } = useIdioma();
   const textoError = useTextoError();
   const titulo = tituloBruto(b, idioma);
@@ -103,6 +105,8 @@ function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: {
   /** N4 · SC-003: «Cuántos clips» opcional (vacío = según la duración). */
   const [cuantos, setCuantos] = useState("");
   const cuerpoCuantos = cuerpoRecortar(cuantos);
+  const [persona, setPersona] = useState<"auto" | "izquierda" | "derecha">("auto");
+  const conPersona = persona === "auto" ? {} : { persona };
   const transcrito = b.transcripcion_ruta !== null;
   /** Mejoras 19-dic: transcrito, «Transcribir» pasa a «Volver a transcribir» con confirmación; borrar el original, también. */
   const [confirmar, setConfirmar] = useState<"transcribir" | "borrar" | null>(null);
@@ -148,8 +152,8 @@ function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: {
         {!transcrito && <button className="btn btn-primario btn-peq" disabled={pidiendo} onClick={() => alPedir("transcribir", b.id)}><FileAudio className="i14" />{t("b.vid.transcribir")}</button>}
         {transcrito && (
           <>
-            <button className="btn btn-primario btn-peq" disabled={largo || pidiendo} aria-describedby={`completo-ayuda-${b.id}`} onClick={() => alPedir("completo", b.id)}><Film className="i14" />{t("b.vid.completo")}</button>
-            <button className="btn btn-borde btn-peq" disabled={!cuerpoCuantos || pidiendo} onClick={() => cuerpoCuantos && alPedir("recortar", b.id, cuerpoCuantos)}><Scissors className="i14" />{t("b.vid.recortar")}</button>
+            <button className="btn btn-primario btn-peq" disabled={largo || pidiendo} aria-describedby={`completo-ayuda-${b.id}`} onClick={() => alPedir("completo", b.id, conPersona)}><Film className="i14" />{t("b.vid.completo")}</button>
+            <button className="btn btn-borde btn-peq" disabled={!cuerpoCuantos || pidiendo} onClick={() => cuerpoCuantos && alPedir("recortar", b.id, { ...cuerpoCuantos, ...conPersona })}><Scissors className="i14" />{t("b.vid.recortar")}</button>
           </>
         )}
         <button className="btn btn-borde btn-peq" aria-expanded={verClips} onClick={() => setVerClips(!verClips)}>{verClips ? <ChevronUp className="i14" /> : <ChevronDown className="i14" />}{verClips ? t("b.vid.ocultar_clips") : t("b.vid.ver_clips")}</button>
@@ -183,6 +187,13 @@ function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: {
           <input id={`cuantos-${b.id}`} className="!w-28" inputMode="numeric" pattern="[0-9]*" maxLength={2} autoComplete="off" value={cuantos} onChange={(e) => setCuantos(e.target.value)} aria-invalid={!cuerpoCuantos} aria-describedby={`cuantos-ayuda-${b.id}`} />
           <p id={`cuantos-ayuda-${b.id}`} className="sub mt-1">{t("n4.cuantos_ayuda")}</p>
           {!cuerpoCuantos && <p role="alert" className="aviso-caja mt-2">{t("n4.cuantos_invalido")}</p>}
+          <label className="et" htmlFor={`persona-${b.id}`}>{t("b.vid.persona")}</label>
+          <select id={`persona-${b.id}`} className="max-w-full" value={persona} onChange={(e) => setPersona(e.target.value as typeof persona)} aria-describedby={`persona-ayuda-${b.id}`}>
+            <option value="auto">{t("b.vid.persona_auto")}</option>
+            <option value="izquierda">{t("b.vid.persona_izquierda")}</option>
+            <option value="derecha">{t("b.vid.persona_derecha")}</option>
+          </select>
+          <p id={`persona-ayuda-${b.id}`} className="sub mt-1">{t("b.vid.persona_ayuda")}</p>
         </div>
       )}
       {verClips && (
@@ -398,13 +409,13 @@ export function BVideos() {
     brutos.refrescar(); // F7-41
   }
 
-  async function pedir(tipo: PedidoBruto, id: string, cuerpoRecorte: { max_clips?: number } = {}) {
+  async function pedir(tipo: PedidoBruto, id: string, cuerpoRecorte: CuerpoRecorte = {}) {
     setFallo(null);
     setPidiendo((p) => [...p, id]);
     const r =
       tipo === "transcribir"
         ? await llamar<{ trabajo_id: string }>("/api/transcripciones", { metodo: "POST", cuerpo: { video: id } })
-        : await llamar<{ trabajo_id: string }>(`/api/brutos/${id}/recortar`, { metodo: "POST", cuerpo: tipo === "completo" ? { completo: true } : cuerpoRecorte });
+        : await llamar<{ trabajo_id: string }>(`/api/brutos/${id}/recortar`, { metodo: "POST", cuerpo: tipo === "completo" ? { completo: true, ...cuerpoRecorte } : cuerpoRecorte });
     setPidiendo((p) => p.filter((x) => x !== id));
     if (r.error) return setFallo(textoError(r.error));
     const etiqueta = tipo === "transcribir" ? "b.vid.transcripcion" : tipo === "completo" ? "b.vid.completo_trabajo" : "b.vid.recorte";

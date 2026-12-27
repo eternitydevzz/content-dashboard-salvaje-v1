@@ -38,7 +38,12 @@ export function encolarPreparar(db: Database.Database, cola: ColaParaEncolar, id
  * El recorte normal en clips puntuados (no el «Vídeo completo»): lo usan la ruta POST /api/brutos/:id/recortar y la
  * cadena. Misma entrada en los dos sitios: un doble clic, o la cadena y el botón a la vez, dan un solo trabajo.
  */
-export async function encolarRecorte(db: Database.Database, cola: ColaParaEncolar, ids: Ids, bruto_id: string, max_clips?: number): Promise<Trabajo> {
+/** Fase 4.3: a quién sigue la cámara al pasar un vídeo horizontal a vertical. «auto» (o nada) = a quien habla. */
+export const PERSONAS_RECORTE = ["auto", "izquierda", "derecha"] as const;
+export type PersonaRecorte = (typeof PERSONAS_RECORTE)[number];
+export const opcionPersona = (persona?: PersonaRecorte) => (persona && persona !== "auto" ? { persona } : {});
+
+export async function encolarRecorte(db: Database.Database, cola: ColaParaEncolar, ids: Ids, bruto_id: string, max_clips?: number, persona?: PersonaRecorte): Promise<Trabajo> {
   const b = leerBruto(db, ids.marca_id, bruto_id);
   if (!b) throw new ErrorApiLocal("no_encontrado", "No existe ese vídeo.", 404, { mensaje_en: "That video does not exist." });
   const video = rutaEnDatos(b.ruta);
@@ -50,7 +55,7 @@ export async function encolarRecorte(db: Database.Database, cola: ColaParaEncola
   return cola.encolar({
     ...ids,
     tipo: "recortar",
-    entrada: { entradas: { video, transcripcion }, opciones: { ...(max_clips === undefined ? {} : { max_clips }), ...(ganchos_medidos ? { ganchos_medidos } : {}) }, dominio: { bruto_id } },
+    entrada: { entradas: { video, transcripcion }, opciones: { ...(max_clips === undefined ? {} : { max_clips }), ...(ganchos_medidos ? { ganchos_medidos } : {}), ...opcionPersona(persona) }, dominio: { bruto_id } },
   });
 }
 

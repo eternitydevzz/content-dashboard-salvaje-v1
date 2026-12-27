@@ -93,9 +93,20 @@ def avisar_si_hdr(ctx: motor.Contexto, video: Path) -> None:
                   "Grabar vídeo → Vídeo HDR desactivado).")
 
 
-def filtro_con_cara(video: Path, ini: float, fin: float, ancho: int, alto: int, detector, tramos) -> tuple[str, str]:
+def leer_persona(opciones: dict) -> str:
+    """Fase 4.3: opciones.persona = «auto» (sigue a quien habla), «izquierda» o «derecha» (siempre esa persona)."""
     from recortar import reencuadre as r  # noqa: PLC0415
-    analisis = r.analyze_window(video, ini, fin, ancho, alto, detector, tramos)
+    persona = opciones.get("persona", "auto")
+    if persona not in r.PERSONAS:
+        raise motor.ErrorMotor("opciones_invalidas", "«persona» debe ser «auto», «izquierda» o «derecha».",
+                               f"persona={persona!r}"[:300])
+    return persona
+
+
+def filtro_con_cara(video: Path, ini: float, fin: float, ancho: int, alto: int, detector, tramos,
+                    persona: str = "auto") -> tuple[str, str]:
+    from recortar import reencuadre as r  # noqa: PLC0415
+    analisis = r.analyze_window(video, ini, fin, ancho, alto, detector, tramos, persona=persona)
     if analisis["mode"] != "face":
         return FILTRO, "centrado"
     cw, ch = r.crop_size(ancho, alto)
@@ -167,7 +178,7 @@ def cortar(ctx: motor.Contexto, video: Path, ini: float, fin: float, destino: Pa
     if detector is not None:
         ctx.progreso(progreso, f"buscando la cara del {cual}")
         try:
-            filtro, encuadre = filtro_con_cara(video, ini, fin, *medidas, detector, tramos)
+            filtro, encuadre = filtro_con_cara(video, ini, fin, *medidas, detector, tramos, leer_persona(ctx.opciones))
         except Exception as e:  # noqa: BLE001 - si falla la cara, este clip va al centro (FR-019)
             filtro, encuadre = FILTRO, "centrado"
             ctx.aviso(f"No se pudo seguir la cara en el {cual}: su encuadre vertical es el centro del plano. "
@@ -193,6 +204,7 @@ def preparar_cara(ctx: motor.Contexto, video: Path, palabras: list[dict]):
 def trabajo_tramo(ctx: motor.Contexto, video: Path, palabras: list[dict]) -> None:
     """opciones.tramo: un solo clip con exactamente ese tramo del bruto, sin puntuar."""
     inicio, fin = leer_tramo(ctx.opciones["tramo"])
+    leer_persona(ctx.opciones)  # una opción mala se dice antes de trabajar, no como «no se pudo seguir la cara»
     duracion = motor.duracion_imagen_s(video)
     if fin > duracion + HOLGURA_TRAMO_S:
         raise motor.ErrorMotor("tramo_invalido", f"El tramo acaba en {fin:.1f} s, pero el vídeo solo dura "
@@ -223,6 +235,7 @@ def trabajo(ctx: motor.Contexto) -> None:
         trabajo_tramo(ctx, video, palabras)
         return
     minimo, maximo, max_clips = leer_opciones(ctx.opciones)
+    leer_persona(ctx.opciones)
     notas = leer_ganchos_medidos(ctx.opciones)
     # Los clips se cortan donde hay imagen: si el audio (y con él la transcripción) sigue después de que acabe la
     # pista de vídeo, esas palabras no sirven para un clip (saldría sin fotogramas).

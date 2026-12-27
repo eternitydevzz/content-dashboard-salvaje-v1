@@ -90,3 +90,72 @@ def test_muchos_cortes_de_plano_no_cuelgan_los_puntos_clave():
     puntos = r.keyframes(tiempos, posiciones, cortes)
     assert 2 <= len(puntos) <= r.MAX_KEYFRAMES
     assert puntos[0][0] == 0.0 and puntos[-1][0] == round(tiempos[-1], 3)
+
+
+# ------------------------------------------------------------------ F1-14 y «a quién seguir» (fase 4.3), con caras inventadas
+def _dos_personas(n, actividad, grande="B", cut_en=()):
+    """Plano a dos: A a la izquierda (0,25) y B a la derecha (0,75), lejos (no entran juntas en el recorte).
+    `actividad(i)` = (la de A, la de B) en la muestra i. Pistas fijas: A = 1, B = 2."""
+    out = []
+    for i in range(n):
+        a, b = actividad(i)
+        ha, hb = (0.18, 0.24) if grande == "B" else (0.24, 0.18)
+        out.append(r.Sample(t=i / r.SAMPLE_FPS, cut=i in cut_en, faces=[
+            r.Face(cx=0.25, cy=0.4, w=ha * 0.6, h=ha, activity=a, track=1),
+            r.Face(cx=0.75, cy=0.4, w=hb * 0.6, h=hb, activity=b, track=2)]))
+    return out
+
+
+def test_f1_14_tras_un_corte_no_ensena_a_uno_y_salta_al_otro():
+    """Tras el corte, B sale más grande pero quien habla es A, que empieza a moverse 0,4 s después del corte. Antes: la
+    cámara enseñaba a B esos 0,4 s y saltaba a A."""
+    fps = r.SAMPLE_FPS
+    corte = int(5 * fps)
+    medio = corte + int(0.4 * fps)
+    s = _dos_personas(int(10 * fps), lambda i: (8.0, 0.0) if i < corte or i >= medio else (0.0, 0.0), cut_en={corte})
+    objetivos, cortes, _ = r.choose_targets(s, 0.3164, [(0.0, 10.0)])
+    dos_s = [objetivos[i] for i in range(corte, corte + int(2 * fps))]
+    assert set(dos_s) == {0.25}, "en los 2 s tras el corte la cámara no cambia de persona"
+    assert not any(cortes[corte + 1:corte + int(2 * fps)]), "ni hay un corte seco añadido en esos 2 s"
+
+
+def test_tras_un_corte_sin_nadie_hablando_sigue_a_la_cara_mas_grande():
+    fps = r.SAMPLE_FPS
+    corte = int(3 * fps)
+    s = _dos_personas(int(6 * fps), lambda i: (0.0, 0.0), cut_en={corte})
+    objetivos, _, cambios = r.choose_targets(s, 0.3164, [])
+    assert set(objetivos[corte:]) == {0.75} and cambios == 0
+
+
+def test_en_automatico_quien_habla_sigue_ganando_la_camara_pasado_el_principio():
+    fps = r.SAMPLE_FPS
+    # A habla 4 s; después habla B: la cámara cambia a B (el comportamiento de siempre, lejos de un corte).
+    s = _dos_personas(int(10 * fps), lambda i: (8.0, 0.0) if i < 4 * fps else (0.0, 8.0), grande="A")
+    objetivos, _, cambios = r.choose_targets(s, 0.3164, [(0.0, 10.0)])
+    assert objetivos[0] == 0.25 and objetivos[-1] == 0.75 and cambios == 1
+
+
+@pytest.mark.parametrize("persona, cx", [("izquierda", 0.25), ("derecha", 0.75)])
+def test_con_la_persona_elegida_no_cambia_nunca_aunque_hable_la_otra(persona, cx):
+    fps = r.SAMPLE_FPS
+    s = _dos_personas(int(10 * fps), lambda i: (8.0, 0.0) if i < 4 * fps else (0.0, 8.0))
+    objetivos, cortes, cambios = r.choose_targets(s, 0.3164, [(0.0, 10.0)], persona)
+    assert set(objetivos) == {cx} and cambios == 0 and not any(cortes)
+
+
+def test_persona_desconocida_es_automatico():
+    s = muestras([0.8] * 10)
+    r.assign_tracks(s)
+    assert r.choose_targets(s, 0.3164, [], "nadie") == r.choose_targets(s, 0.3164, [])
+
+
+def test_la_opcion_persona_del_motor_solo_admite_auto_izquierda_o_derecha():
+    from comun import motor
+    from recortar import ejecutar
+
+    assert ejecutar.leer_persona({}) == "auto"
+    assert ejecutar.leer_persona({"persona": "izquierda"}) == "izquierda"
+    with pytest.raises(motor.ErrorMotor) as e:
+        ejecutar.leer_persona({"persona": "arriba"})
+    assert e.value.codigo == "opciones_invalidas"
+

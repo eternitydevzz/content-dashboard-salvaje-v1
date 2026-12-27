@@ -291,8 +291,40 @@ def speech_spans(words: list[dict], gap: float = 0.5) -> list[tuple[float, float
     return spans
 
 
-def choose_targets(samples: list[Sample], crop_w: float, spans: list[tuple[float, float]]) -> tuple[list[float | None], list[bool], int]:
-    """Centro horizontal (0 a 1) que la cámara debería mirar en cada muestra, cortes secos y cambios de persona."""
+MIRAR_TRAS_CORTE = 1.0  # F1-14: segundos que se miran por delante al empezar un plano, antes de decidir a quién seguir
+PERSONAS = ("auto", "izquierda", "derecha")
+
+
+def _principales(s: Sample) -> list[Face]:
+    big = max(f.h for f in s.faces)
+    return [f for f in s.faces if f.h >= big * 0.5]  # caras chicas del fondo no cuentan
+
+
+def _quien_al_empezar(samples: list[Sample], i: int, spans: list[tuple[float, float]]) -> int:
+    """F1-14: a quién seguir al empezar un plano (o al perder a quien se seguía). Antes se cogía la cara más grande de esa
+    muestra y, si quien hablaba era otra, la cámara enseñaba a la primera unas décimas y saltaba. Ahora se mira el primer
+    segundo del plano (el vídeo ya está grabado): quien más se mueve mientras alguien habla; si nadie, la más grande."""
+    principales = _principales(samples[i])
+    pistas = {f.track for f in principales}
+    actividad: dict[int, float] = {}
+    for k in range(i, len(samples)):
+        if (k > i and samples[k].cut) or samples[k].t - samples[i].t >= MIRAR_TRAS_CORTE:
+            break
+        if speaking_at(spans, samples[k].t):
+            for f in samples[k].faces:
+                if f.track in pistas:
+                    actividad[f.track] = actividad.get(f.track, 0.0) + f.activity
+    grande = max(principales, key=lambda f: f.w * f.h).track
+    if not actividad:
+        return grande
+    mejor = max(actividad, key=lambda k: actividad[k])
+    resto = max((v for k, v in actividad.items() if k != mejor), default=0.0)
+    return mejor if actividad[mejor] > resto * SWITCH_RATIO and actividad[mejor] > 0 else grande
+
+
+def choose_targets(samples: list[Sample], crop_w: float, spans: list[tuple[float, float]], persona: str = "auto") -> tuple[list[float | None], list[bool], int]:
+    """Centro horizontal (0 a 1) que la cámara debería mirar en cada muestra, cortes secos y cambios de persona.
+    `persona` (fase 4.3): «auto» sigue a quien habla; «izquierda» o «derecha» siguen siempre a esa persona, sin cambiar."""
     n = len(samples)
     targets: list[float | None] = [None] * n
     hard = [s.cut for s in samples]
@@ -304,12 +336,16 @@ def choose_targets(samples: list[Sample], crop_w: float, spans: list[tuple[float
     for i, s in enumerate(samples):
         if s.cut:
             current, challenger, ema = None, None, {}
+            last_switch = s.t  # F1-14: recién empezado el plano no se cambia de persona (MIN_SHOT)
         for f in s.faces:
             ema[f.track] = 0.5 * ema.get(f.track, f.activity) + 0.5 * f.activity
         if not s.faces:
             continue
-        big = max(f.h for f in s.faces)
-        main = [f for f in s.faces if f.h >= big * 0.5]  # caras chicas del fondo no cuentan
+        main = _principales(s)
+        if persona in ("izquierda", "derecha"):
+            elegida = min(main, key=lambda f: f.cx) if persona == "izquierda" else max(main, key=lambda f: f.cx)
+            targets[i] = elegida.cx
+            continue
         by_track = {f.track: f for f in main}
         left, right = min(f.cx - f.w / 2 for f in main), max(f.cx + f.w / 2 for f in main)
         if len(main) >= 2 and right - left <= crop_w * GROUP_FILL:
@@ -317,7 +353,7 @@ def choose_targets(samples: list[Sample], crop_w: float, spans: list[tuple[float
             current, challenger = None, None
             continue
         if current not in by_track:
-            current = max(main, key=lambda f: f.w * f.h).track
+            current = _quien_al_empezar(samples, i, spans)
             challenger = None
         if len(main) >= 2 and speaking_at(spans, s.t):
             best = max(by_track, key=lambda k: ema.get(k, 0.0))
@@ -473,7 +509,7 @@ def crop_x_expression(points: list[list[float]], offset: float, src_w: int, crop
 # ─── Todo junto ────────────────────────────────────────────────────────────
 
 
-def analyze_window(src: Path, start: float, end: float, width: int, height: int, detector: Any, spans: list[tuple[float, float]], progress: Callable[[float], None] | None = None) -> dict[str, Any]:
+def analyze_window(src: Path, start: float, end: float, width: int, height: int, detector: Any, spans: list[tuple[float, float]], progress: Callable[[float], None] | None = None, persona: str = "auto") -> dict[str, Any]:
     """Camino de la cámara para el tramo [start, end] del original (tiempos absolutos del original)."""
     cw, ch = crop_size(width, height)
     crop_w = cw / width
@@ -481,7 +517,7 @@ def analyze_window(src: Path, start: float, end: float, width: int, height: int,
     if not samples:
         return framing_center(start, end, cw / width, ch / height)
     assign_tracks(samples)
-    targets, hard, switches = choose_targets(samples, crop_w, spans)
+    targets, hard, switches = choose_targets(samples, crop_w, spans, persona)
     times = [s.t for s in samples]
     positions = smooth_path(times, targets, hard, crop_w)
     with_face = sum(1 for s in samples if s.faces)

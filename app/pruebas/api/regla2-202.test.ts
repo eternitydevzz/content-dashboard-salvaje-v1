@@ -400,3 +400,32 @@ describe("regla 2: las rutas largas responden 202 con un trabajo_id que existe e
     expect(conTrabajo.sort()).toEqual(cubiertas.sort());
   });
 });
+
+// Fase 4.3: «a quién seguir» al recortar un vídeo horizontal con dos personas.
+describe("POST /api/brutos/:id/recortar { persona }", () => {
+  const opciones = async (r: Response) => {
+    expect(r.status, await r.clone().text()).toBe(202);
+    const { trabajo_id } = await r.json();
+    return JSON.parse((db.prepare("SELECT entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { entrada_json: string }).entrada_json).opciones;
+  };
+  const pedir = (cuerpo: unknown) => {
+    const { bruto } = brutoYClip();
+    db.prepare("UPDATE bruto SET duracion_s = 60 WHERE id = ?").run(bruto); // «Vídeo completo» admite de 8 a 90 s
+    return recortar.POST(peticion("POST", `/api/brutos/${bruto}/recortar`, { cookie, cuerpo }), params({ id: bruto }));
+  };
+
+  it("«izquierda» o «derecha» llegan al motor, en clips y en vídeo completo; «auto» o nada no añaden la opción", async () => {
+    expect(await opciones(await pedir({ max_clips: 1, persona: "izquierda" }))).toMatchObject({ max_clips: 1, persona: "izquierda" });
+    expect(await opciones(await pedir({ completo: true, persona: "derecha" }))).toMatchObject({ persona: "derecha" });
+    expect(await opciones(await pedir({ max_clips: 1, persona: "auto" }))).not.toHaveProperty("persona");
+    expect(await opciones(await pedir({ max_clips: 1 }))).not.toHaveProperty("persona");
+  });
+
+  it("otro valor: 400 datos_invalidos y no se encola nada", async () => {
+    const antes = (db.prepare("SELECT COUNT(*) AS n FROM trabajo").get() as { n: number }).n;
+    const r = await pedir({ persona: "arriba" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toMatchObject({ codigo: "datos_invalidos", campo: "persona" });
+    expect((db.prepare("SELECT COUNT(*) AS n FROM trabajo").get() as { n: number }).n).toBe(antes);
+  });
+});

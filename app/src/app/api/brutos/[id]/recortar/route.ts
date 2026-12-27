@@ -3,7 +3,7 @@ import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { leerBruto, rutaEnDatos } from "@/lib/brutos";
 import { colaDeLaApp } from "@/lib/trabajos";
-import { encolarRecorte } from "@/lib/cadena-preparar";
+import { encolarRecorte, opcionPersona, PERSONAS_RECORTE, type PersonaRecorte } from "@/lib/cadena-preparar";
 
 /** Lo que admite el modo `tramo` del motor recortar (motores/recortar/ejecutar.py). */
 const TRAMO_MIN_S = 8;
@@ -20,7 +20,10 @@ export const POST = conSesion<{ id: string }>("bruto.recortar", async (req, ctx,
   const transcripcion = rutaEnDatos(bruto.transcripcion_ruta);
   if (!transcripcion) throw new ErrorApiLocal("sin_transcripcion", "Primero hay que transcribir este vídeo.", 409);
   if (!video) throw new ErrorApiLocal("archivo_falta", "No encuentro el archivo de este vídeo.");
-  const { max_clips, completo } = await leerJson(req);
+  const { max_clips, completo, persona } = await leerJson(req);
+  if (persona !== undefined && !PERSONAS_RECORTE.includes(persona as PersonaRecorte)) {
+    throw new ErrorApiLocal("datos_invalidos", "«persona» debe ser «auto», «izquierda» o «derecha».", 400, { mensaje_en: "\"persona\" must be \"auto\", \"izquierda\" or \"derecha\".", campo: "persona" });
+  }
   // Mejoras 19-dic, «Vídeo completo»: un solo clip 0→duración (modo `tramo` del motor: sin puntuar ni mínimo de habla, 8–90 s).
   if (completo === true) {
     const d = bruto.duracion_s;
@@ -36,7 +39,7 @@ export const POST = conSesion<{ id: string }>("bruto.recortar", async (req, ctx,
       marca_id: ctx.marca_id,
       persona_id: ctx.persona_id,
       tipo: "recortar",
-      entrada: { entradas: { video, transcripcion }, opciones: { tramo: { inicio: 0, fin: d } }, dominio: { bruto_id: id, completo: "si" } },
+      entrada: { entradas: { video, transcripcion }, opciones: { tramo: { inicio: 0, fin: d }, ...opcionPersona(persona as PersonaRecorte | undefined) }, dominio: { bruto_id: id, completo: "si" } },
     });
     return ok({ trabajo_id: t.id }, 202);
   }
@@ -44,6 +47,6 @@ export const POST = conSesion<{ id: string }>("bruto.recortar", async (req, ctx,
     throw new ErrorApiLocal("datos_invalidos", "«max_clips» debe ser un número entero de 1 a 20.", 400, { mensaje_en: "\"max_clips\" must be a whole number from 1 to 20.", campo: "max_clips" });
   }
   // El mismo recorte que lanza el servidor al acabar la transcripción de un vídeo recién subido (F7-37).
-  const t = await encolarRecorte(ctx.db, colaDeLaApp(ctx.db), { marca_id: ctx.marca_id, persona_id: ctx.persona_id }, id, max_clips as number | undefined);
+  const t = await encolarRecorte(ctx.db, colaDeLaApp(ctx.db), { marca_id: ctx.marca_id, persona_id: ctx.persona_id }, id, max_clips as number | undefined, persona as PersonaRecorte | undefined);
   return ok({ trabajo_id: t.id }, 202);
 });
