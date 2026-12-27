@@ -67,6 +67,18 @@ describe("metas diarias por cuenta", () => {
     const datos = await (await cuentas.GET(peticion("GET", "/api/cuentas", { cookie }))).json();
     expect(datos.versiones_listas).toEqual({ CA: 1, CB: 3 });
   });
+
+  it("F7-12: las versiones de un clip borrado no cuentan en «Toca publicar»", async () => {
+    db.prepare("INSERT INTO bruto (id, marca_id, persona_id, origen, creado_en, actualizado_en) VALUES ('B1', ?, ?, 'archivo', ?, ?)").run(ids.marca_id, ids.persona_id, T, T);
+    const k = db.prepare("INSERT INTO clip (id, marca_id, persona_id, bruto_id, inicio_s, fin_s, creado_en, actualizado_en, eliminado_en) VALUES (?, ?, ?, 'B1', 0, 20, ?, ?, ?)");
+    k.run("K-vivo", ids.marca_id, ids.persona_id, T, T, null);
+    k.run("K-borrado", ids.marca_id, ids.persona_id, T, T, T);
+    const v = db.prepare("INSERT INTO version (id, marca_id, persona_id, clip_id, formato, creado_en, actualizado_en) VALUES (?, ?, ?, ?, 'vertical_completo', ?, ?)");
+    v.run("V-viva", ids.marca_id, ids.persona_id, "K-vivo", T, T);
+    v.run("V-de-borrado", ids.marca_id, ids.persona_id, "K-borrado", T, T); // la versión sigue viva; su clip, no
+    const datos = await (await cuentas.GET(peticion("GET", "/api/cuentas", { cookie }))).json();
+    expect(datos.versiones_listas).toEqual({ CA: 1, CB: 1 });
+  });
 });
 
 describe("ubicación sin coordenadas", () => {

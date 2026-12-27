@@ -162,7 +162,8 @@ export function quitarCuentaLocal(db: Database.Database, marca_id: string, id: s
 export function versionesListasPorCuenta(db: Database.Database, marca_id: string): Record<string, number> {
   const filas = db
     .prepare(
-      `SELECT c.id, (SELECT COUNT(*) FROM version v WHERE v.marca_id = c.marca_id AND v.eliminado_en IS NULL
+      `SELECT c.id, (SELECT COUNT(*) FROM version v JOIN clip k ON k.id = v.clip_id AND k.eliminado_en IS NULL -- F7-12: el clip sigue vivo
+                      WHERE v.marca_id = c.marca_id AND v.eliminado_en IS NULL
                        AND NOT EXISTS (SELECT 1 FROM publicacion p WHERE p.version_id = v.id AND p.cuenta_social_id = c.id
                                          AND p.estado IN ('pendiente','publicada') AND p.eliminado_en IS NULL)) AS n
          FROM cuenta_social c WHERE c.marca_id = ? AND c.eliminado_en IS NULL`,
