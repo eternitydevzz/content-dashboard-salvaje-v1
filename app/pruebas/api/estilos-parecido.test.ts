@@ -120,7 +120,7 @@ describe("parecido tras validar un estilo copiado", () => {
     await validarYEsperar(id);
     expect(motor.pedidos.map((x) => x.motor)).toEqual(["reelkit"]);
     expect((db.prepare("SELECT estado FROM estilo WHERE id = ?").get(id) as { estado: string }).estado).toBe("validado");
-    expect(await (await leer(id)).json()).toEqual({ disponible: false, calculando: false, parecido: null });
+    expect(await (await leer(id)).json()).toEqual({ disponible: false, calculando: false, parecido: null, puede_deshacer: false });
   });
 
   it("si el motor devuelve algo que no es una nota, el parecido falla y analisis.json no cambia; el estilo queda validado", async () => {
@@ -143,7 +143,7 @@ describe("parecido tras validar un estilo copiado", () => {
     );
     const { olvidarParecido } = await import("@/lib/parecido");
     olvidarParecido(path.join(datos, "estilos", id));
-    expect(await (await leer(id)).json()).toEqual({ disponible: true, calculando: true, parecido: null });
+    expect(await (await leer(id)).json()).toEqual({ disponible: true, calculando: true, parecido: null, puede_deshacer: false });
   });
 
   it("401 sin sesión; 404 si no existe o está borrado", async () => {
