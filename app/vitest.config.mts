@@ -1,8 +1,14 @@
 import { defineConfig } from "vitest/config";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Las pruebas esperan la hora de Mazatlán; la app usa la del equipo (F5-4). Aquí y no en `env`: los procesos hijos la heredan.
 process.env.TZ = "America/Mazatlan";
+
+// Los motores que lanzan las pruebas van con el Python de .venv si existe, como hace mac/lanzar.sh al abrir la app. Sin esto
+// arrancaban con el python3 del sistema, que no trae los paquetes de motores/requirements.txt. MCLIPS_PYTHON manda.
+const pythonDeVenv = fileURLToPath(new URL("../.venv/bin/python3", import.meta.url));
+if (!process.env.MCLIPS_PYTHON && fs.existsSync(pythonDeVenv)) process.env.MCLIPS_PYTHON = pythonDeVenv;
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
