@@ -410,7 +410,7 @@ export function FormConectar({
               {t("cue.donde")}
             </button>
           </span>
-          <input id="conectar-zernio" value={zernio} onChange={(e) => setZernio(e.target.value)} maxLength={100} autoComplete="off" spellCheck={false} placeholder="acc_…" />
+          <input id="conectar-zernio" value={zernio} onChange={(e) => setZernio(e.target.value)} maxLength={100} autoComplete="off" spellCheck={false} placeholder="66b2e19d8c3f5a7e9d0b1c2d" />
           <p id="conectar-zernio-ayuda" className="sub" hidden={!ayuda}>{t("cue.donde_ayuda")}</p>
         </div>
       )}
@@ -637,7 +637,7 @@ function CuentasCentral({
           <span className="w-full">{t("cue.falta")}</span>
           <input
             aria-label={t("v2.f3a.zernio_de", { usuario: c.usuario })}
-            placeholder="acc_…"
+            placeholder="66b2e19d8c3f5a7e9d0b1c2d"
             value={zernioDe[c.id] ?? ""}
             onChange={(e) => setZernioDe({ ...zernioDe, [c.id]: e.target.value })}
             maxLength={100}

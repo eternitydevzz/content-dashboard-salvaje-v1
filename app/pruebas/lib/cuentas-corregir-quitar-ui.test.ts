@@ -115,3 +115,21 @@ describe("Cuentas (local) · quitar una cuenta", () => {
     expect(llamadas).toEqual([]);
   });
 });
+
+describe("F7-56 · la ayuda describe bien el ID de Zernio", () => {
+  it("no dice que empieza por «acc_» y enseña un ejemplo como los de la documentación de Zernio, en los dos idiomas", () => {
+    for (const idioma of ["es", "en"] as const) {
+      const ayuda = traducir(idioma, "cue.donde_ayuda");
+      expect(ayuda).not.toContain("acc_");
+      expect(ayuda).toContain("66b2e19d8c3f5a7e9d0b1c2d");
+    }
+  });
+
+  it("ningún campo del ID sugiere «acc_…»", () => {
+    const c = montar();
+    act(() => (c.querySelector("button[data-conectar]") as HTMLButtonElement).click());
+    const sugerencias = [...document.querySelectorAll("input")].map((i) => i.getAttribute("placeholder") ?? "");
+    expect(sugerencias.filter((s) => s.includes("acc_"))).toEqual([]);
+    expect((document.querySelector("#conectar-zernio") as HTMLInputElement).placeholder).toBe("66b2e19d8c3f5a7e9d0b1c2d");
+  });
+});
