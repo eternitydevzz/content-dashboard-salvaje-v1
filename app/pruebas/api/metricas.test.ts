@@ -129,7 +129,7 @@ describe("H28: tope de páginas de analíticas", () => {
     return fetchFalso((_m, url) => {
       const pagina = Number(url.searchParams.get("page") ?? 1);
       const posts = Array.from({ length: porPagina(pagina) }, (_, i) => ({ _id: `OTRO-${pagina}-${i}`, analytics: { views: 1 } }));
-      return { _origen: "prueba", status: 200, cuerpo: { posts, pagination: { page: pagina, limit: 50 } } };
+      return { _origen: "prueba", status: 200, cuerpo: { posts, pagination: { page: pagina, limit: 50, total: 9999, pages: 200 } } };
     });
   }
   const avisos = () => db.prepare("SELECT texto FROM error_app WHERE sitio = 'metricas.leer'").all() as { texto: string }[];
@@ -158,11 +158,11 @@ describe("H28: tope de páginas de analíticas", () => {
 
 describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
   const estadoDe = (id: string) => db.prepare("SELECT estado, publicada_en, error_id FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null; error_id: string | null };
-  /** Zernio falso: GET /v1/posts devuelve `posts` (forma supuesta, NO VERIFICADA) y GET /v1/analytics, la grabada. */
+  /** Zernio falso: GET /v2/posts devuelve `posts` y GET /v1/analytics, la grabada. */
   function zernioFalso(posts: Record<string, unknown>[]) {
     return fetchFalso((_m, url) =>
-      url.pathname.endsWith("/v1/posts")
-        ? { _origen: "prueba", status: 200, cuerpo: { posts, pagination: { page: 1, limit: 50, pages: 1 } } }
+      url.pathname.endsWith("/v2/posts")
+        ? { _origen: "prueba", status: 200, cuerpo: { data: posts, pagination: { nextCursor: null, hasMore: false } } }
         : (analiticasGrabadas as never),
     );
   }
@@ -192,7 +192,7 @@ describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
   });
 
   it("simulado: la pendiente que Zernio da por publicada pasa a publicada (con la hora de la lectura) y se mide en la misma lectura", async () => {
-    const p = publicacion({ publicada_hace_h: 1, estado: "pendiente", zernio: "65f1c0a9e2b5af0012ab34cd" });
+    const p = publicacion({ publicada_hace_h: 1, estado: "pendiente", zernio: "65f1c0a9e2b5af0012ab34cd~simulada" });
     const antes = new Date().toISOString();
     const j = await (await leerAhora.POST(peticion("POST", "/api/metricas/leer-ahora", { cookie }))).json();
     expect(j).toEqual({ lecturas: 1, sin_datos: [], actualizadas: 1, retiradas: [], a_cero: [] });
@@ -209,9 +209,9 @@ describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
     const espera = publicacion({ publicada_hace_h: 1, estado: "pendiente", zernio: "ZP" });
     const sinId = publicacion({ publicada_hace_h: 1, estado: "pendiente", zernio: null });
     const f = zernioFalso([
-      { _id: "65f1c0a9e2b5af0012ab34cd", status: "published", publishedAt: "2026-12-08T18:00:05Z", platforms: [{ platform: "instagram", status: "published" }] },
-      { _id: "ZF", status: "failed", platforms: [{ platform: "instagram", status: "failed", errorMessage: "Media processing failed" }] },
-      { _id: "ZP", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] },
+      { id: "65f1c0a9e2b5af0012ab34cd", status: "published", publishedAt: "2026-12-08T18:00:05Z", platforms: [{ platform: "instagram", status: "published" }] },
+      { id: "ZF", status: "failed", platforms: [{ platform: "instagram", status: "failed", error: { message: "Media processing failed" } }] },
+      { id: "ZP", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] },
     ]);
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
     expect(r).toEqual({ lecturas: 1, sin_datos: [], actualizadas: 2, retiradas: [], a_cero: [] });
@@ -223,7 +223,7 @@ describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
     expect(err.texto).toContain("Media processing failed");
     expect(estadoDe(espera)).toMatchObject({ estado: "pendiente", publicada_en: null, error_id: null });
     expect(estadoDe(sinId)).toMatchObject({ estado: "pendiente", publicada_en: null });
-    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1);
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/posts"))).toHaveLength(1);
   });
 
   it("si no hay pendientes con id, no pregunta a Zernio por ellas; si Zernio falla al listarlas, queda en Logs y no se mide nada", async () => {
@@ -231,7 +231,7 @@ describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
     publicacion({ publicada_hace_h: 5, zernio: "65f1c0a9e2b5af0012ab34cd" });
     const f = zernioFalso([]);
     await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
-    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v2/posts"))).toBe(false);
     publicacion({ publicada_hace_h: 1, estado: "pendiente", zernio: "ZP" });
     const caido = fetchFalso(() => ({ _origen: "p", status: 500, cuerpo: {} }));
     const e = await leerMetricasAhora(db, ids, { fetch: caido.fetch, simular: false }).catch((x) => x);

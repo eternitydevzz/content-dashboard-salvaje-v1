@@ -1,6 +1,6 @@
 // Dos flujos encadenados por las rutas (noche A2), con dobles y sin renderizar (versiones = filas + archivo mínimo):
 //  (a) escribir descripciones (Claude falso) → vista previa de publicar → confirmar → lo que llega a Zernio (falso) en
-//      /v1/posts es la descripción guardada (descripción + línea en blanco + 5 hashtags; el gancho no va: contrato,
+//      /v2/posts es la descripción guardada (descripción + línea en blanco + 5 hashtags; el gancho no va: contrato,
 //      regla 24) y, en español latino, con «AI» y nunca «IA» (FR-008).
 //  (b) varias lecturas de métricas seguidas (POST /api/metricas/leer-ahora, cada una con analíticas distintas) →
 //      GET /api/ganadores: el 20 % mejor (P80) con 48 h y la ÚLTIMA lectura (FR-029), «pegando» (FR-030, umbral de la
@@ -106,9 +106,9 @@ describe("(a) descripciones → publicar: el texto que llega a Zernio", () => {
 
   function zernio() {
     return fetchFalso((metodo, url) => {
-      if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+      if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
       if (metodo === "PUT") return grabada(200, null);
-      if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return grabada(201, { post: { _id: "P_DESC", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(202, { id: "P_DESC", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
       return grabada(404, { error: "no previsto" });
     });
   }
@@ -140,7 +140,7 @@ describe("(a) descripciones → publicar: el texto que llega a Zernio", () => {
     const f = zernio();
     const c = await sinSimular(f, () => publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: vp.token_confirmacion } })));
     expect(c.status, await c.clone().text()).toBe(201);
-    const enviados = f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"));
+    const enviados = f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"));
     expect(enviados).toHaveLength(1);
     expect((enviados[0].cuerpo as { content: string }).content).toBe(elegida.descripcion);
   });
@@ -157,7 +157,7 @@ describe("(a) descripciones → publicar: el texto que llega a Zernio", () => {
     const f = zernio();
     const c = await sinSimular(f, () => publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: vp.token_confirmacion } })));
     expect(c.status, await c.clone().text()).toBe(201);
-    expect((f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!.cuerpo as { content: string }).content).toBe(propio);
+    expect((f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!.cuerpo as { content: string }).content).toBe(propio);
   });
 });
 

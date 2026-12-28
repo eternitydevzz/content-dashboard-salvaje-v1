@@ -1,5 +1,16 @@
 {
-  "_origen": "Forma de https://zernio.com/openapi.json (POST /v1/tools/validate/post → 200 { valid, message, warnings }), consultada el 21-dic-2026. NO es una respuesta real: no se ha llamado con una cuenta.",
+  "_origen": "POST /v2/posts/validations → 200 { valid, issues, destinations } (validate-post). Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
   "status": 200,
-  "cuerpo": { "valid": true, "message": "No validation issues found.", "warnings": [] }
+  "cuerpo": {
+    "valid": true,
+    "issues": [],
+    "destinations": [
+      {
+        "platform": "instagram",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
+        "characters": null,
+        "tiktokDirectPost": null
+      }
+    ]
+  }
 }

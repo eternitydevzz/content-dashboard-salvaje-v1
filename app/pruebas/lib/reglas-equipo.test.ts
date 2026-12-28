@@ -163,7 +163,7 @@ describe("Reglas FR-031 con lo de todos (Review Focus 2)", () => {
     const { version } = crearVersion(db, datos, ids);
     const p = prepararPublicacion(db, ids.marca_id, { version_id: version, cuenta_social_id: cuenta, tipo: "trial" });
     const hecha = await publicar(db, ids, p, { tokenCentral: token });
-    expect(hecha.estado).toBe("publicada");
+    expect(hecha.estado).toBe("pendiente"); // 202 de Zernio: sale después
     expect(hecha.avisos.join(" ")).toMatch(/servidor central/);
     expect(hecha.avisos_en.join(" ")).toMatch(/central server/);
   });
@@ -271,7 +271,7 @@ describe("Encargos escalonados de «Aprobar y publicar» (B3): las reglas miran 
     expect(await atenderEncargos(db, token)).toBe(5);
     expect(encargos.map((id) => doble.tabla("encargo").get(id)!.estado)).toEqual(Array(5).fill("hecho"));
     const estados = db.prepare("SELECT estado FROM publicacion ORDER BY publicada_en").all() as { estado: string }[];
-    expect(estados.map((e) => e.estado)).toEqual(["publicada", "pendiente", "pendiente", "pendiente", "pendiente"]);
+    expect(estados.map((e) => e.estado)).toEqual(Array(5).fill("pendiente")); // 6.2: el que sale ya también empieza pendiente (202)
   });
 
   // P4-1 (auditoría 17-dic): ya no se para; se reprograma a 31–45 min del otro (la regla se cumple igual).

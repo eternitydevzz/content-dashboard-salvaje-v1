@@ -69,7 +69,7 @@ describe("lo programado sube al central (V2-FR-026)", () => {
     const hecha = await programar(120);
     db.prepare("DELETE FROM bandeja_central").run();
     const cuando = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    expect(aplicarEstadoPost(db, ids, hecha.id, { _id: hecha.zernio_post_id!, status: "published", publishedAt: cuando }, "prueba")).toBe("publicada");
+    expect(aplicarEstadoPost(db, ids, hecha.id, { id: hecha.zernio_post_id!, status: "published", publishedAt: cuando }, "prueba")).toBe("publicada");
     expect(enBandeja("publicacion")).toMatchObject([{ id: hecha.id, estado: "publicada", publicada_en: cuando }]);
     expect(enBandeja("evento_clip")).toMatchObject([{ id: hecha.id, tipo: "subido" }]);
   });
@@ -77,20 +77,20 @@ describe("lo programado sube al central (V2-FR-026)", () => {
   it("al fallar una programada, sube como fallida (deja de contar en las reglas del central)", async () => {
     const hecha = await programar(120);
     db.prepare("DELETE FROM bandeja_central").run();
-    expect(aplicarEstadoPost(db, ids, hecha.id, { _id: hecha.zernio_post_id!, status: "failed", platforms: [{ platform: "instagram", status: "failed", errorMessage: "x" }] }, "prueba")).toBe("fallida");
+    expect(aplicarEstadoPost(db, ids, hecha.id, { id: hecha.zernio_post_id!, status: "failed", platforms: [{ platform: "instagram", status: "failed", error: { message: "x" } }] }, "prueba")).toBe("fallida");
     expect(enBandeja("publicacion")).toMatchObject([{ id: hecha.id, estado: "fallida" }]);
     expect(enBandeja("evento_clip")).toEqual([]);
   });
 
-  it("una «pendiente» sin hora (en curso, nunca subida) que falla no sube al central", () => {
+  it("6.2: una «pendiente» sin hora que Zernio aceptó ya estaba en el central: si falla, sube como fallida", () => {
     const { version } = crearVersion(db, datos, ids);
     const id = nuevoId();
     const t = new Date().toISOString();
     db.prepare(
       "INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, zernio_post_id, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'trial', 'pendiente', 'z-curso', ?, ?)",
     ).run(id, ids.marca_id, ids.persona_id, version, cuenta, t, t);
-    expect(aplicarEstadoPost(db, ids, id, { _id: "z-curso", status: "failed" }, "prueba")).toBe("fallida");
-    expect(enBandeja("publicacion")).toEqual([]);
+    expect(aplicarEstadoPost(db, ids, id, { id: "z-curso", status: "failed" }, "prueba")).toBe("fallida");
+    expect(enBandeja("publicacion")).toMatchObject([{ id, estado: "fallida" }]);
   });
 
   it("una programada dudosa que a las 24 h no aparece en Zernio sube como fallida", async () => {

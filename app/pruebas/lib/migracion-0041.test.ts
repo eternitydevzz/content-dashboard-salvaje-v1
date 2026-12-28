@@ -41,8 +41,8 @@ describe("migración 0041 · versión de la API de Zernio", () => {
     expect(db.pragma("foreign_key_check")).toEqual([]);
   });
 
-  it("puedeReenviarse: solo se bloquea lo dudoso de otra versión; la app sigue en v1", () => {
-    expect(API_ZERNIO).toBe("v1");
+  it("puedeReenviarse: solo se bloquea lo dudoso de otra versión; la app envía por v2", () => {
+    expect(API_ZERNIO).toBe("v2");
     expect(puedeReenviarse({ zernio_api: "v1", dudosa: true }, "v2")).toBe(false);
     expect(puedeReenviarse({ zernio_api: null, dudosa: true }, "v2")).toBe(false);
     expect(puedeReenviarse({ zernio_api: "v1", dudosa: true }, "v1")).toBe(true);

@@ -1,5 +1,16 @@
 {
-  "_origen": "Construida a partir de la documentación de Zernio (docs_search, 8 dic 2026). NO es una respuesta real. Código 401 invalid_credentials según la tabla de errores de la documentación.",
+  "_origen": "401 invalid_credentials (guía error-handling). El mensaje es inventado. Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
   "status": 401,
-  "cuerpo": { "error": "Invalid API key", "code": "invalid_credentials" }
+  "cuerpo": {
+    "error": {
+      "code": "invalid_credentials",
+      "type": "authentication_error",
+      "message": "Invalid API key",
+      "param": null,
+      "issues": [],
+      "requestId": "3f2b8c1e-7d4a-4b9e-9a61-0c5d2e8f4a17",
+      "retryable": false,
+      "docUrl": "https://docs.zernio.com/errors/invalid_credentials"
+    }
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatoMetrica, formatoRetencion, vistaVigente, puedeConfirmar, clavePedido, enlacePublicar, seleccionInicial, etiquetaVersion, etiquetaClip, urlVideoVersion, marcasPublicacion, filasConBotonGanador, buscarClipDeVersion, etiquetaVersionReserva, textoIdioma, claveReintento, ofreceReintento, leerUmbral, enlaceVersionRoto } from "@/lib/publicar-ui";
+import { formatoMetrica, formatoRetencion, vistaVigente, puedeConfirmar, clavePedido, enlacePublicar, seleccionInicial, etiquetaVersion, etiquetaClip, urlVideoVersion, marcasPublicacion, programadaPara, filasConBotonGanador, buscarClipDeVersion, etiquetaVersionReserva, textoIdioma, claveReintento, ofreceReintento, leerUmbral, enlaceVersionRoto } from "@/lib/publicar-ui";
 
 describe("publicar-ui", () => {
   it("una métrica null es «no disponible» (null), no 0", () => {
@@ -238,5 +238,13 @@ describe("front fácil · Publicar en tres pasos", async () => {
     expect(clipsVisibles(clips, "listos", "C2").map((c) => c.id)).toEqual(["C1", "C2"]);
     expect(clipsVisibles(clips, "todos", "").map((c) => c.id)).toEqual(["C1", "C2", "C3"]);
     expect(clipsVisibles([{ id: "C2", estado: "publicado" }], "listos", "").map((c) => c.id)).toEqual(["C2"]);
+  });
+});
+
+describe("6.2: programadaPara", () => {
+  it("una programada dudosa que ya no se puede reintentar (v1, con la app en v2) no sale como «programada»", () => {
+    const p = { estado: "pendiente", publicada_en: "2026-12-30T10:00:00Z", reintentable: false };
+    expect(programadaPara({ ...p, error: null })).toBe("2026-12-30T10:00:00Z");
+    expect(programadaPara({ ...p, error: "sin_respuesta: Zernio no ha respondido a tiempo." })).toBeNull();
   });
 });

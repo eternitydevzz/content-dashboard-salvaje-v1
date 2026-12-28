@@ -39,18 +39,18 @@ beforeEach(() => {
   guardarClave(db, ids, "zernio", "zk_clave_de_prueba_texto");
 });
 
-/** Zernio falso: lista `posts` en GET /v1/posts; POST /v1/posts responde `crear`. */
+/** Zernio falso: lista `posts` en GET /v2/posts; POST /v2/posts responde `crear`. */
 function zernio(posts: Record<string, unknown>[], crear: { status: number; cuerpo: unknown }) {
   return fetchFalso((metodo, url) => {
-    if (url.pathname.endsWith("/media/presign")) return g(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+    if (url.pathname.startsWith("/v2/media/uploads")) return g(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return g(200, null);
-    if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return g(200, { posts, pagination: { page: 1, pages: 1 } });
-    if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return g(crear.status, crear.cuerpo);
+    if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return g(200, { data: posts, pagination: { nextCursor: null, hasMore: false } });
+    if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return g(crear.status, crear.cuerpo);
     return g(404, {});
   });
 }
-const post = (id: string, texto: string) => ({ _id: id, content: texto, status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: ZC, status: "published" }] });
-const creada = (id: string) => ({ status: 201, cuerpo: { post: { _id: id, status: "published", platforms: [{ platform: "instagram", status: "published" }] } } });
+const post = (id: string, texto: string) => ({ id: id, content: texto, status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: ZC, status: "published" }] });
+const creada = (id: string) => ({ status: 202, cuerpo: { id: id, status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
 const filaDe = (id: string) => db.prepare("SELECT estado, zernio_post_id, texto FROM publicacion WHERE id = ?").get(id) as { estado: string; zernio_post_id: string | null; texto: string | null };
 
 /** Una dudosa enviada con `texto` (500 de Zernio al crear). */
@@ -78,7 +78,7 @@ describe("publicacion.texto: el texto enviado de verdad", () => {
     const f = zernio([post("PX", "Texto propio")], { status: 201, cuerpo: {} });
     const r = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { reintentar_id: id }), { fetch: f.fetch, simular: false });
     expect(r).toMatchObject({ id, estado: "publicada", zernio_post_id: "PX" });
-    expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+    expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(false);
   });
 
   it("al reintentar guarda el texto que se manda ahora", async () => {
@@ -123,15 +123,15 @@ describe("reintento de una dudosa programada (P4-2)", () => {
     const r = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { reintentar_id: id }), { fetch: f.fetch, simular: false });
     expect(r).toMatchObject({ id, estado: "pendiente", zernio_post_id: "PPROG", publicada_en: hora });
     expect(db.prepare("SELECT estado, publicada_en FROM publicacion WHERE id = ?").get(id)).toEqual({ estado: "pendiente", publicada_en: hora });
-    expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+    expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(false);
   });
 
   it("si no se halla, se reenvía programada para su hora (scheduledFor), no ya", async () => {
     const hora = manana();
     const id = await dudosaProgramada(hora);
-    const f = zernio([], { status: 201, cuerpo: { post: { _id: "PN", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } } });
+    const f = zernio([], { status: 201, cuerpo: { id: "PN", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
     await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { reintentar_id: id }), { fetch: f.fetch, simular: false });
-    const envio = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"));
+    const envio = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"));
     expect((envio?.cuerpo as { scheduledFor?: string }).scheduledFor).toBe(hora);
   });
 });

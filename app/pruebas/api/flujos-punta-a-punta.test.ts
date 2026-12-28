@@ -265,7 +265,7 @@ describe("flujo 3: publicar en simulado las versiones del flujo 2 (Zernio grabad
     cuenta = (await r.json()).cuenta.id;
   });
 
-  it("vista previa → confirmar: queda publicada (Zernio simulado) y GET /api/publicaciones la da como publicada", async () => {
+  it("vista previa → confirmar: queda pendiente (202 de Zernio simulado) y GET /api/publicaciones la da como pendiente", async () => {
     const p = await previa.POST(peticion("POST", "/api/publicaciones/vista-previa", { cookie, cuerpo: { version_id: vers[0], cuenta_social_id: cuenta, tipo: "trial", texto: "Gancho de prueba #uno" } }));
     expect(p.status, await p.clone().text()).toBe(200);
     const { token_confirmacion, que_pasara } = await p.json();
@@ -275,7 +275,7 @@ describe("flujo 3: publicar en simulado las versiones del flujo 2 (Zernio grabad
     expect(r.status, await r.clone().text()).toBe(201);
     publicada = (await r.json()).publicacion.id;
     const lista = (await (await publicar.GET(peticion("GET", "/api/publicaciones", { cookie }))).json()).publicaciones;
-    expect(lista.find((x: { id: string }) => x.id === publicada)).toMatchObject({ estado: "publicada", version_id: vers[0], cuenta_social_id: cuenta });
+    expect(lista.find((x: { id: string }) => x.id === publicada)).toMatchObject({ estado: "pendiente", version_id: vers[0], cuenta_social_id: cuenta });
   });
 
   // FALLO-NOCHE (arreglado por A4): en simulación, una programada usa la grabada crear-post-programada.json («scheduled»).
@@ -291,7 +291,7 @@ describe("flujo 3: publicar en simulado las versiones del flujo 2 (Zernio grabad
     expect(Date.parse(pub.publicada_en)).toBe(Date.parse(manana));
   });
 
-  it("leer métricas ahora: la publicada se mide con las analíticas grabadas y GET /api/metricas la devuelve", async () => {
+  it("leer métricas ahora: la pendiente ya ha salido, se mide con las analíticas grabadas y GET /api/metricas la devuelve", async () => {
     const r = await leerAhora.POST(peticion("POST", "/api/metricas/leer-ahora", { cookie }));
     expect(r.status, await r.clone().text()).toBe(200);
     expect((await r.json()).lecturas).toBeGreaterThanOrEqual(1);
@@ -303,7 +303,7 @@ describe("flujo 3: publicar en simulado las versiones del flujo 2 (Zernio grabad
   it("error de Zernio (sin simulación, Zernio falso que rechaza con 400): por la API queda fallida, reintentable y en Errores", async () => {
     guardarClave(db, ids, "zernio", "zk_clave_de_prueba_flujos_1234");
     const f = fetchFalso((metodo, url) => {
-      if (url.pathname.endsWith("/media/presign")) return { _origen: "prueba", status: 200, cuerpo: { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 } };
+      if (url.pathname.startsWith("/v2/media/uploads")) return { _origen: "prueba", status: 200, cuerpo: { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 } };
       if (metodo === "PUT") return { _origen: "prueba", status: 200, cuerpo: null };
       return { _origen: "prueba", status: 400, cuerpo: { error: "contenido no válido" } };
     });
@@ -324,7 +324,7 @@ describe("flujo 3: publicar en simulado las versiones del flujo 2 (Zernio grabad
     }
     expect(r.status).toBeGreaterThanOrEqual(400);
     expect((await r.json()).error.codigo).toBe("publicacion_fallida");
-    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1); // no reintenta sola
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/posts"))).toHaveLength(1); // no reintenta sola
     const lista = (await (await publicar.GET(peticion("GET", "/api/publicaciones", { cookie }))).json()).publicaciones;
     const fallida = lista.find((x: { version_id: string; cuenta_social_id: string }) => x.version_id === vers[2] && x.cuenta_social_id === otraCuenta);
     expect(fallida).toMatchObject({ estado: "fallida", reintentable: true });

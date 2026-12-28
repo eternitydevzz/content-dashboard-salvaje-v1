@@ -16,6 +16,7 @@ import { leerMetricasAhora } from "@/lib/metricas";
 import { seguirPublicacion } from "@/lib/estado-publicacion";
 import { prepararPublicacion, publicar } from "@/lib/publicaciones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
+import obtenerParcial from "@/integraciones/zernio/grabadas/obtener-post-parcial.json";
 import type Database from "better-sqlite3";
 
 let db: Database.Database;
@@ -58,13 +59,13 @@ function pub(o: { estado: "publicada" | "pendiente"; zernio: string; publicada_e
 
 const fila = (id: string) => db.prepare("SELECT estado, publicada_en, retirada_en, error_id FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null; retirada_en: string | null; error_id: string | null };
 
-/** Zernio falso: GET /v1/posts/{id} responde con `posts[id]`; analíticas con vistas para todos los ids. */
+/** Zernio falso: GET /v2/posts/{id} responde con `posts[id]`; analíticas con vistas para todos los ids. */
 function zernio(posts: Record<string, unknown>, analiticas: string[] = []) {
   return fetchFalso((metodo, url) => {
-    const m = url.pathname.match(/^\/api\/v1\/posts\/([^/]+)$/);
+    const m = url.pathname.match(/^\/v2\/posts\/([^/]+)$/);
     if (metodo === "GET" && m) {
       const p = posts[decodeURIComponent(m[1])];
-      return p ? g(200, { post: p }) : g(404, { error: "Post not found" });
+      return p ? g(200, p) : g(404, { error: "Post not found" });
     }
     if (url.pathname === "/api/v1/analytics") return g(200, { posts: analiticas.map((id) => ({ _id: id, platform: "instagram", analytics: { views: 10, likes: 1, comments: 0, shares: 0, saves: 0 } })), pagination: { page: 1, limit: 50, total: analiticas.length, pages: 1 } });
     return g(404, { error: "no previsto" });
@@ -77,8 +78,8 @@ describe("hallazgo 1: Reel borrado en Instagram", () => {
     const vivo = pub({ estado: "publicada", zernio: "PV" });
     const f = zernio(
       {
-        PB: { _id: "PB", status: "published", platforms: [{ platform: "instagram", status: "published", removedFromPlatformAt: "2026-12-12T20:45:00Z" }] },
-        PV: { _id: "PV", status: "published", platforms: [{ platform: "instagram", status: "published" }] },
+        PB: { id: "PB", status: "published", platforms: [{ platform: "instagram", status: "published", removedFromPlatformAt: "2026-12-12T20:45:00Z" }] },
+        PV: { id: "PV", status: "published", platforms: [{ platform: "instagram", status: "published" }] },
       },
       ["PB", "PV"],
     );
@@ -96,13 +97,13 @@ describe("hallazgo 1: Reel borrado en Instagram", () => {
     const f = zernio({}, ["PB"]);
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
     expect(r).toMatchObject({ lecturas: 0, retiradas: [] });
-    expect(f.llamadas.some((l) => l.url.pathname.startsWith("/api/v1/posts/"))).toBe(false);
+    expect(f.llamadas.some((l) => l.url.pathname.startsWith("/v2/posts/"))).toBe(false);
   });
 
   it("si Zernio no responde al comprobar, se leen las métricas igual y el fallo queda en Logs", async () => {
     const vivo = pub({ estado: "publicada", zernio: "PV" });
     const f = fetchFalso((metodo, url) =>
-      url.pathname.startsWith("/api/v1/posts/") ? g(500, { error: "caído" }) : g(200, { posts: [{ _id: "PV", platform: "instagram", analytics: { views: 3 } }], pagination: { page: 1, limit: 50, total: 1, pages: 1 } }),
+      url.pathname.startsWith("/v2/posts/") ? g(500, { error: "caído" }) : g(200, { posts: [{ _id: "PV", platform: "instagram", analytics: { views: 3 } }], pagination: { page: 1, limit: 50, total: 1, pages: 1 } }),
     );
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
     expect(r.lecturas).toBe(1);
@@ -125,23 +126,34 @@ describe("hallazgo 2: seguir una publicación que Zernio aún no ha terminado", 
     const f = fetchFalso(() => {
       n++;
       return n < 3
-        ? g(200, { post: { _id: "PP", status: "publishing", platforms: [{ platform: "instagram", status: "processing" }] } })
-        : g(200, { post: { _id: "PP", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] } });
+        ? g(200, { id: "PP", status: "publishing", platforms: [{ platform: "instagram", status: "processing" }] })
+        : g(200, { id: "PP", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] });
     });
     const estado = await seguirPublicacion(db, ids, p, { fetch: f.fetch, simular: false, ...sinEspera });
     expect(estado).toBe("publicada");
     expect(fila(p)).toMatchObject({ estado: "publicada", publicada_en: "2026-12-12T20:35:44Z" });
     expect(f.llamadas).toHaveLength(3);
-    expect(f.llamadas[0].url.pathname).toBe("/api/v1/posts/PP");
+    expect(f.llamadas[0].url.pathname).toBe("/v2/posts/PP");
   });
 
   it("si Instagram la rechaza, queda fallida con su motivo en Logs", async () => {
     const p = pub({ estado: "pendiente", zernio: "PF", publicada_en: null });
-    const f = zernio({ PF: { _id: "PF", status: "failed", platforms: [{ platform: "instagram", status: "failed", errorMessage: "Trial Reels require 200+ followers" }] } });
+    const f = zernio({ PF: { id: "PF", status: "failed", platforms: [{ platform: "instagram", status: "failed", error: { message: "Trial Reels require 200+ followers" } }] } });
     expect(await seguirPublicacion(db, ids, p, { fetch: f.fetch, simular: false, ...sinEspera })).toBe("fallida");
     const r = fila(p);
     expect(r.estado).toBe("fallida");
     expect((db.prepare("SELECT texto FROM error_app WHERE id = ?").get(r.error_id) as { texto: string }).texto).toContain("200+ followers");
+  });
+
+  it("6.2: si falla una red (partial), queda fallida con el motivo de esa red; si Zernio la cancela, también (no pendiente para siempre)", async () => {
+    const parcial = pub({ estado: "pendiente", zernio: "PPAR", publicada_en: null });
+    const cancelada = pub({ estado: "pendiente", zernio: "PCAN", publicada_en: null });
+    const f = zernio({ PPAR: { ...obtenerParcial.cuerpo, id: "PPAR" }, PCAN: { id: "PCAN", status: "cancelled", platforms: [{ platform: "instagram", status: "cancelled" }] } });
+    const motivo = (id: string) => (db.prepare("SELECT texto FROM error_app WHERE id = ?").get(fila(id).error_id) as { texto: string }).texto;
+    expect(await seguirPublicacion(db, ids, parcial, { fetch: f.fetch, simular: false, ...sinEspera })).toBe("fallida");
+    expect(motivo(parcial)).toContain("instagram: Media processing failed: video too short for Reels");
+    expect(await seguirPublicacion(db, ids, cancelada, { fetch: f.fetch, simular: false, ...sinEspera })).toBe("fallida");
+    expect(motivo(cancelada)).toContain("cancelled");
   });
 
   it("un fallo de red no lanza: sigue pendiente (la lectura horaria lo recoge)", async () => {
@@ -161,13 +173,13 @@ describe("hallazgo 2: seguir una publicación que Zernio aún no ha terminado", 
   it("publicar lanza el seguimiento solo si queda pendiente y no está programada", async () => {
     const respuesta = (post: unknown) =>
       fetchFalso((metodo, url) => {
-        if (url.pathname === "/api/v1/media/presign") return g(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/temp/v.mp4", expiresIn: 3600 });
+        if (url.pathname.startsWith("/v2/media/uploads")) return g(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/temp/v.mp4", expiresIn: 3600 });
         if (metodo === "PUT") return g(200, null);
-        return g(201, { post });
+        return g(201, post);
       });
     const seguir = vi.fn();
     const enCurso = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { version_id: version(), cuenta_social_id: cuenta, tipo: "normal" }), {
-      fetch: respuesta({ _id: "Q1", status: "publishing", platforms: [{ platform: "instagram", status: "processing" }] }).fetch,
+      fetch: respuesta({ id: "Q1", status: "publishing", platforms: [{ platform: "instagram", status: "processing" }] }).fetch,
       simular: false,
       seguir,
     });
@@ -176,7 +188,7 @@ describe("hallazgo 2: seguir una publicación que Zernio aún no ha terminado", 
     seguir.mockClear();
     db.prepare("UPDATE publicacion SET creado_en = '2026-01-01T00:00:00Z', publicada_en = '2026-01-01T00:00:00Z'").run(); // fuera de la regla de 30 min
     const hecha = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { version_id: version(), cuenta_social_id: cuenta, tipo: "normal" }), {
-      fetch: respuesta({ _id: "Q2", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] }).fetch,
+      fetch: respuesta({ id: "Q2", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] }).fetch,
       simular: false,
       seguir,
     });
@@ -189,10 +201,10 @@ describe("hallazgo 3: la hora real de publicación", () => {
   it("al pasar de pendiente a publicada en la lectura, guarda la publishedAt de Instagram", async () => {
     const p = pub({ estado: "pendiente", zernio: "65f1c0a9e2b5af0012ab34cd", publicada_en: null });
     const f = fetchFalso((metodo, url) => {
-      if (url.pathname === "/api/v1/posts" && metodo === "GET")
-        return g(200, { posts: [{ _id: "65f1c0a9e2b5af0012ab34cd", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] }], pagination: { page: 1, limit: 50, total: 1, pages: 1 } });
-      if (url.pathname.startsWith("/api/v1/posts/")) return g(200, { post: { _id: "65f1c0a9e2b5af0012ab34cd", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
-      return g(200, { posts: [], pagination: { page: 1, limit: 50, total: 0, pages: 1 } });
+      if (url.pathname === "/v2/posts" && metodo === "GET")
+        return g(200, { data: [{ id: "65f1c0a9e2b5af0012ab34cd", status: "published", platforms: [{ platform: "instagram", status: "published", publishedAt: "2026-12-12T20:35:44Z" }] }], pagination: { nextCursor: null, hasMore: false } });
+      if (url.pathname.startsWith("/v2/posts/")) return g(200, { id: "65f1c0a9e2b5af0012ab34cd", status: "published", platforms: [{ platform: "instagram", status: "published" }] });
+      return g(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
     });
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
     expect(r.actualizadas).toBe(1);
@@ -206,8 +218,8 @@ describe("hallazgo 3: la hora real de publicación", () => {
 describe("mejora 2: lectura a 0 de un Reel que ya tenía vistas", () => {
   const analiticas = (vistas: Record<string, number>) =>
     fetchFalso((metodo, url) => {
-      const m = url.pathname.match(/^\/api\/v1\/posts\/([^/]+)$/);
-      if (metodo === "GET" && m) return g(200, { post: { _id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      const m = url.pathname.match(/^\/v2\/posts\/([^/]+)$/);
+      if (metodo === "GET" && m) return g(200, { id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] });
       if (url.pathname === "/api/v1/analytics")
         return g(200, { posts: Object.entries(vistas).map(([id, v]) => ({ _id: id, platform: "instagram", analytics: { views: v, likes: 0, comments: 0, shares: 0, saves: 0 } })), pagination: { page: 1, limit: 50, total: 1, pages: 1 } });
       return g(404, { error: "no previsto" });

@@ -81,21 +81,26 @@ export function alQuedarPublicada(db: Database.Database, id: string): void {
 
 /**
  * T4 (V2-FR-026): una publicación programada (pendiente con su hora) va al central tal cual, sin evento «subido»: así
- * las reglas de los otros equipos (4 días, 30–45 min, 10 al día) la ven. Si aún no tiene hora (en curso), no sube.
+ * las reglas de los otros equipos (4 días, 30–45 min, 10 al día) la ven. 6.2: una inmediata que Zernio ya aceptó (tiene
+ * su id) y aún no ha salido sube también, con la hora del envío; en este equipo sigue sin hora (no es una programada).
  */
 export function alQuedarProgramada(db: Database.Database, id: string): void {
   if (!hayCentral()) return;
   const fila = filaPublicacion(db, id);
-  if (!fila || fila.estado !== "pendiente" || !fila.publicada_en) return;
+  if (!fila || fila.estado !== "pendiente") return;
+  if (!fila.publicada_en) {
+    if (!fila.zernio_post_id) return;
+    fila.publicada_en = (db.prepare("SELECT actualizado_en FROM publicacion WHERE id = ?").get(id) as { actualizado_en: string }).actualizado_en;
+  }
   encolarCentral(db, "publicacion", fila);
 }
 
 /**
- * T4: una publicación que ya estaba en el central como programada (`antes`: pendiente con hora) ha fallado: sube como
- * fallida para que deje de contar en las reglas. Una que nunca subió (en curso, sin hora) no sube al fallar.
+ * T4: una publicación que ya estaba en el central (`antes`: pendiente con hora o, 6.2, con su id de Zernio) ha fallado:
+ * sube como fallida para que deje de contar en las reglas. Una que nunca subió no sube al fallar.
  */
-export function alQuedarFallida(db: Database.Database, id: string, antes: { estado: string; publicada_en: string | null } | undefined): void {
-  if (!hayCentral() || !antes || antes.estado !== "pendiente" || !antes.publicada_en) return;
+export function alQuedarFallida(db: Database.Database, id: string, antes: { estado: string; publicada_en: string | null; zernio_post_id?: string | null } | undefined): void {
+  if (!hayCentral() || !antes || antes.estado !== "pendiente" || !(antes.publicada_en || antes.zernio_post_id)) return;
   const fila = filaPublicacion(db, id);
   if (!fila || fila.estado !== "fallida") return;
   encolarCentral(db, "publicacion", fila);

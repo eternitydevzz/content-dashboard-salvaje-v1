@@ -1,5 +1,16 @@
 {
-  "_origen": "Inventada para probar el manejo de un fallo del servidor. NO es una respuesta de Zernio.",
+  "_origen": "500 internal_error (guía error-handling). El mensaje es inventado. Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
   "status": 500,
-  "cuerpo": { "error": "Internal error" }
+  "cuerpo": {
+    "error": {
+      "code": "internal_error",
+      "type": "api_error",
+      "message": "Internal error",
+      "param": null,
+      "issues": [],
+      "requestId": "3f2b8c1e-7d4a-4b9e-9a61-0c5d2e8f4a17",
+      "retryable": false,
+      "docUrl": "https://docs.zernio.com/errors/internal_error"
+    }
+  }
 }

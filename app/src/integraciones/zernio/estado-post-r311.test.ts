@@ -1,5 +1,5 @@
 // R3-11 (12-dic): lo que Zernio dice de una publicación ya enviada. Forma sacada de https://zernio.com/openapi.json
-// (PostGetResponse = { post }; PlatformTarget.publishedAt y PlatformTarget.removedFromPlatformAt).
+// y, desde la 6.2, de docs.zernio.com/v2/posts/get-post (la publicación en la raíz, con `id`).
 import { describe, expect, it } from 'vitest';
 import { crearClienteZernio, horaPublicacion, retiradaEn, type PostZernio } from './cliente';
 import { fetchFalso } from '../comun/fetch-falso';
@@ -16,29 +16,29 @@ const g = (cuerpo: unknown, status = 200): Grabada => ({ _origen: 'prueba', stat
 
 describe('Zernio · hora real y Reel borrado', () => {
   it('horaPublicacion: la publishedAt de la entrada de Instagram; si no, la del post; si no es fecha, null', () => {
-    const p: PostZernio = { _id: 'a', publishedAt: '2026-12-12T20:35:50Z', platforms: [{ platform: 'instagram', status: 'published', publishedAt: '2026-12-12T20:35:44Z' }] };
+    const p: PostZernio = { id: 'a', publishedAt: '2026-12-12T20:35:50Z', platforms: [{ platform: 'instagram', status: 'published', publishedAt: '2026-12-12T20:35:44Z' }] };
     expect(horaPublicacion(p)).toBe('2026-12-12T20:35:44Z');
-    expect(horaPublicacion({ _id: 'b', publishedAt: '2026-12-12T20:35:50Z', platforms: [{ platform: 'instagram' }] })).toBe('2026-12-12T20:35:50Z');
-    expect(horaPublicacion({ _id: 'c', publishedAt: 'ayer', platforms: [] })).toBeNull();
-    expect(horaPublicacion({ _id: 'd' })).toBeNull();
+    expect(horaPublicacion({ id: 'b', publishedAt: '2026-12-12T20:35:50Z', platforms: [{ platform: 'instagram' }] })).toBe('2026-12-12T20:35:50Z');
+    expect(horaPublicacion({ id: 'c', publishedAt: 'ayer', platforms: [] })).toBeNull();
+    expect(horaPublicacion({ id: 'd' })).toBeNull();
   });
 
   it('horaPublicacion devuelve la hora sin milisegundos, como el resto de la base', () => {
-    expect(horaPublicacion({ _id: 'a', platforms: [{ platform: 'instagram', publishedAt: '2026-12-12T20:35:44.123Z' }] })).toBe('2026-12-12T20:35:44Z');
+    expect(horaPublicacion({ id: 'a', platforms: [{ platform: 'instagram', publishedAt: '2026-12-12T20:35:44.123Z' }] })).toBe('2026-12-12T20:35:44Z');
   });
 
   it('retiradaEn: removedFromPlatformAt de la entrada; ausente o null → null', () => {
-    expect(retiradaEn({ _id: 'a', status: 'published', platforms: [{ platform: 'instagram', status: 'published', removedFromPlatformAt: '2026-12-12T22:10:00Z' }] })).toBe('2026-12-12T22:10:00Z');
-    expect(retiradaEn({ _id: 'b', status: 'published', platforms: [{ platform: 'instagram', status: 'published', removedFromPlatformAt: null }] })).toBeNull();
-    expect(retiradaEn({ _id: 'c', status: 'published', platforms: [{ platform: 'instagram', status: 'published' }] })).toBeNull();
+    expect(retiradaEn({ id: 'a', status: 'published', platforms: [{ platform: 'instagram', status: 'published', removedFromPlatformAt: '2026-12-12T22:10:00Z' }] })).toBe('2026-12-12T22:10:00Z');
+    expect(retiradaEn({ id: 'b', status: 'published', platforms: [{ platform: 'instagram', status: 'published', removedFromPlatformAt: null }] })).toBeNull();
+    expect(retiradaEn({ id: 'c', status: 'published', platforms: [{ platform: 'instagram', status: 'published' }] })).toBeNull();
   });
 
-  it('obtenerPublicacion hace GET /v1/posts/{id} con la clave y devuelve el post de { post }', async () => {
-    const { c, llamadas } = cliente(() => g({ post: { _id: 'P/1', status: 'publishing', platforms: [{ platform: 'instagram', status: 'processing' }] } }));
+  it('obtenerPublicacion hace GET /v2/posts/{id} con la clave y devuelve la publicación de la raíz', async () => {
+    const { c, llamadas } = cliente(() => g({ id: 'P/1', status: 'publishing', platforms: [{ platform: 'instagram', status: 'processing' }] }));
     const p = await c.obtenerPublicacion('P/1');
-    expect(p).toMatchObject({ _id: 'P/1', status: 'publishing' });
+    expect(p).toMatchObject({ id: 'P/1', status: 'publishing' });
     expect(llamadas[0].metodo).toBe('GET');
-    expect(llamadas[0].url.href).toBe('https://zernio.com/api/v1/posts/P%2F1');
+    expect(llamadas[0].url.href).toBe('https://api.zernio.com/v2/posts/P%2F1');
     expect(llamadas[0].cabeceras.authorization).toBe(`Bearer ${CLAVE}`);
   });
 
@@ -48,11 +48,11 @@ describe('Zernio · hora real y Reel borrado', () => {
   });
 
   it('crearPublicacion devuelve la hora real de Instagram (publicadaEn)', async () => {
-    const post = { _id: 'P2', status: 'published', platforms: [{ platform: 'instagram', status: 'published', publishedAt: '2026-12-12T20:35:44Z', platformPostUrl: 'https://www.instagram.com/reel/X/' }] };
-    const { c } = cliente((m, u) => (m === 'PUT' ? subida : u.pathname.endsWith('/presign') ? presign : g({ post }, 201)));
+    const post = { id: 'P2', status: 'published', platforms: [{ platform: 'instagram', status: 'published', publishedAt: '2026-12-12T20:35:44Z', platformPostUrl: 'https://www.instagram.com/reel/X/' }] };
+    const { c } = cliente((m, u) => (m === 'PUT' ? subida : u.pathname.includes('/media/uploads') ? presign : g(post, 201)));
     const r = await c.crearPublicacion({ cuentaId: 'Z1', texto: 't', videoUrl: 'https://x/v.mp4', trial: null, claveIdempotencia: 'k1' });
     expect(r).toMatchObject({ estado: 'publicada', publicadaEn: '2026-12-12T20:35:44Z' });
-    const pendiente = cliente(() => g({ post: { _id: 'P3', status: 'publishing', platforms: [{ platform: 'instagram', status: 'processing' }] } }, 201));
+    const pendiente = cliente(() => g({ id: 'P3', status: 'publishing', platforms: [{ platform: 'instagram', status: 'processing' }] }, 201));
     const r2 = await pendiente.c.crearPublicacion({ cuentaId: 'Z1', texto: 't', videoUrl: 'https://x/v.mp4', trial: null, claveIdempotencia: 'k2' });
     expect(r2).toMatchObject({ estado: 'pendiente', postId: 'P3', publicadaEn: null });
   });

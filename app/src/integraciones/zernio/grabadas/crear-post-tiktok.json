@@ -1,20 +1,29 @@
 {
-  "_origen": "Construida a partir de crear-post.json (forma del 201 de POST /v1/posts) cambiando la plataforma a tiktok para el modo simulado (F4b, 15 dic 2026). NO es una respuesta real: la forma por plataforma NO está verificada.",
-  "status": 201,
+  "_origen": "POST /v2/posts con publishNow → 202 con la publicación en la raíz, «scheduled» (create-post y post-lifecycle). Forma de Post acortada a los campos que lee la app, construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
+  "status": 202,
   "cuerpo": {
-    "message": "Post published successfully",
-    "post": {
-      "_id": "65f1c0a9e2b5af0012ab3tik",
-      "content": "Texto de prueba",
-      "status": "published",
-      "platforms": [
-        {
-          "platform": "tiktok",
-          "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
-          "status": "published",
-          "platformPostUrl": "https://www.tiktok.com/@john.clips/video/7451234567890123456"
-        }
-      ]
-    }
+    "id": "65f1c0a9e2b5af0012ab3tik",
+    "status": "scheduled",
+    "content": "Texto de prueba",
+    "scheduledFor": "2026-12-08T18:00:00.000Z",
+    "createdAt": "2026-12-08T18:00:00.000Z",
+    "mediaItems": [
+      {
+        "type": "video",
+        "url": "https://media.zernio.com/temp/1234567890_abc123_clip.mp4"
+      }
+    ],
+    "platforms": [
+      {
+        "platform": "tiktok",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
+        "status": "pending",
+        "publishedAt": null,
+        "platformPostId": null,
+        "platformPostUrl": null,
+        "error": null,
+        "removedFromPlatformAt": null
+      }
+    ]
   }
 }

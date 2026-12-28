@@ -1,4 +1,4 @@
-// FR-034 (P2 de la matriz de A1): nada se publica solo. Lo único que envía a Zernio (crearPublicacion, POST /v1/posts) es
+// FR-034 (P2 de la matriz de A1): nada se publica solo. Lo único que envía a Zernio (crearPublicacion, POST /v2/posts) es
 // POST /api/publicaciones con confirmar:true y el token de una vista previa. El lector horario de métricas, la cola de
 // trabajos y el arranque (recuperarTrasCierre) nunca publican ni reintentan, aunque haya publicaciones fallidas, dudosas,
 // huérfanas o programadas. Una programada confirmada se envía UNA vez, al confirmar (Zernio la publica a su hora: lo
@@ -41,8 +41,8 @@ let cuenta: string;
 let zernio: ReturnType<typeof fetchFalso>;
 let simularAntes: string | undefined;
 
-/** Envíos a Zernio que publican o preparan publicar (subida del vídeo o crear el post). */
-const envios = () => zernio.llamadas.filter((l) => (l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts")) || l.url.pathname.endsWith("/media/presign") || l.metodo === "PUT");
+/** Envíos a Zernio que publican o preparan publicar: todo lo que no es leer (GET) ni la prueba en seco, en cualquier versión de la API. */
+const envios = () => zernio.llamadas.filter((l) => l.metodo !== "GET" && !l.url.pathname.endsWith("/posts/validations"));
 
 function archivosTs(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -124,11 +124,11 @@ beforeEach(async () => {
   guardarClave(db, ids, "zernio", "zk_clave_de_prueba_fr034_1234");
   // Zernio falso: lista de posts (la programada sigue «scheduled»), analíticas vacías, y crea/sube si alguien lo pide.
   zernio = fetchFalso((metodo, url) => {
-    if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return grabada(200, { posts: [{ _id: "PROG1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] }], pagination: { page: 1, pages: 1 } });
+    if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(200, { data: [{ id: "PROG1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] }], pagination: { nextCursor: null, hasMore: false } });
     if (url.pathname.endsWith("/v1/analytics")) return grabada(200, { overview: {}, posts: [] });
-    if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+    if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return grabada(200, null);
-    if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return grabada(201, { post: { _id: "NUEVO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
+    if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(201, { id: "NUEVO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
     return grabada(404, { error: "no previsto" });
   });
   simularAntes = process.env.MCLIPS_SIMULAR;
@@ -241,7 +241,13 @@ describe("FR-034: nada se publica solo", () => {
     expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(0);
     const c = await publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: (await r.json()).token_confirmacion } }));
     expect(c.status, await c.clone().text()).toBe(201);
-    expect(envios().filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1);
+    // El contador ve un envío v2 entero: si no lo viera, los «0 envíos» de este archivo no demostrarían nada.
+    expect(envios().map((l) => `${l.metodo} ${l.url.host}${l.url.pathname}`)).toEqual([
+      "POST api.zernio.com/v2/media/uploads",
+      "PUT almacen.invalid/s",
+      "POST api.zernio.com/v2/media/uploads/SUB1/complete",
+      "POST api.zernio.com/v2/posts",
+    ]);
   });
 
   it("programada: se envía UNA vez al confirmar (con su fecha, Zernio la publica a su hora); luego el lector solo pregunta su estado", async () => {
@@ -250,7 +256,7 @@ describe("FR-034: nada se publica solo", () => {
     const r = await previa.POST(peticion("POST", "/api/publicaciones/vista-previa", { cookie, cuerpo: { version_id: v, cuenta_social_id: cuenta, tipo: "trial", programada_para: manana } }));
     const c = await publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: (await r.json()).token_confirmacion } }));
     expect(c.status, await c.clone().text()).toBe(201);
-    const posts = () => zernio.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"));
+    const posts = () => zernio.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"));
     expect(posts()).toHaveLength(1);
     expect((posts()[0].cuerpo as { scheduledFor?: string }).scheduledFor).toBe(new Date(manana).toISOString());
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -274,7 +280,7 @@ describe("FR-034: nada se publica solo", () => {
     db.prepare("UPDATE publicacion SET texto = 'Texto #uno', actualizado_en = ? WHERE id = ?").run(new Date(Date.now() - horas * 3_600_000).toISOString(), id);
     version_api.actual = "v2";
     await resolverDudosas(db, ids);
-    expect(zernio.llamadas.some((l) => l.metodo === "GET" && l.url.pathname.endsWith("/v1/posts"))).toBe(true);
+    expect(zernio.llamadas.some((l) => l.metodo === "GET" && l.url.pathname.endsWith("/v2/posts"))).toBe(true);
     expect(estados()[id]).toBe(estado);
     const v = await (await previa.POST(peticion("POST", "/api/publicaciones/vista-previa", { cookie, cuerpo: { reintentar_id: id } }))).json();
     if (v.token_confirmacion) await publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: v.token_confirmacion } }));
