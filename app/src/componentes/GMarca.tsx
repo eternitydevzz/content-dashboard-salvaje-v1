@@ -432,8 +432,47 @@ function frenarArchivoSuelto(e: DragEvent) {
   e.dataTransfer.dropEffect = "none";
 }
 
+/** 5B.8 · «Volver a la marca Maestria»: quita el logo y los colores propios, tras confirmarlo. Solo sale con marca propia. */
+export function VolverMaestria({ alVolver }: { alVolver: () => void }) {
+  const { t, idioma, marca } = useIdioma();
+  const [preguntando, setPreguntando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<{ texto: string; mal: boolean } | null>(null);
+  async function volver() {
+    setOcupado(true);
+    setAviso(null);
+    const colores = await llamar("/api/marca/branding", { metodo: "PUT", cuerpo: { branding: null } });
+    const r = colores.error ? colores : await llamar("/api/marca/logo", { metodo: "DELETE" });
+    setOcupado(false);
+    setPreguntando(false);
+    // Aunque falle el segundo, el primero pudo quitarse: la app y las tarjetas se vuelven a leer siempre.
+    window.dispatchEvent(new Event(EVENTO_LOGO));
+    alVolver();
+    setAviso(r.error ? { texto: r.error.codigo === "error_red" ? t("app.error_red") : traducirError(r.error, idioma).mensaje, mal: true } : { texto: t("v2.f9.marca_volver_hecho"), mal: false });
+  }
+  if (!marca.propia && !aviso) return null;
+  return (
+    <div className="flex flex-col gap-3" data-volver-maestria>
+      {preguntando ? (
+        <div role="group" aria-label={t("v2.f9.marca_volver")} className="aviso-caja flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 basis-56">{t("v2.f9.marca_volver_pregunta")}</p>
+          <button type="button" className="btn btn-borde text-[var(--texto)]" autoFocus disabled={ocupado} onClick={() => setPreguntando(false)}>{t("v2.f9.marca_volver_no")}</button>
+          <button type="button" className="btn btn-peligro" disabled={ocupado} onClick={() => void volver()}>{t("v2.f9.marca_volver_si")}</button>
+        </div>
+      ) : marca.propia ? (
+        <button type="button" className="btn btn-borde self-start" onClick={() => setPreguntando(true)}>
+          <RotateCcw aria-hidden="true" />
+          {t("v2.f9.marca_volver")}
+        </button>
+      ) : null}
+      {aviso && <p role={aviso.mal ? "alert" : "status"} className={aviso.mal ? "aviso-caja" : "aviso-caja info"}>{aviso.texto}</p>}
+    </div>
+  );
+}
+
 export function GMarca() {
   const { t } = useIdioma();
+  const [vuelta, setVuelta] = useState(0); // al volver a la marca Maestria, logo y colores se vuelven a leer
   useEffect(() => {
     window.addEventListener("dragover", frenarArchivoSuelto);
     window.addEventListener("drop", frenarArchivoSuelto);
@@ -452,7 +491,7 @@ export function GMarca() {
       <GProgresoMarca />
       {/* Como la maqueta: a la izquierda el logo (Branding); a la derecha el perfil y sus textos (cada bloque sube sus documentos). */}
       <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:sticky min-[1100px]:top-3"><Logo /><GColoresMarca /></div>
+        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:sticky min-[1100px]:top-3"><Logo key={`l${vuelta}`} /><GColoresMarca key={`c${vuelta}`} /><VolverMaestria alVolver={() => setVuelta((n) => n + 1)} /></div>
         <div className="flex min-w-0 flex-col gap-4">
           <Perfil />
           <GMusicaMarca />

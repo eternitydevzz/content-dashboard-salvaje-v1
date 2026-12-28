@@ -626,7 +626,7 @@ export async function cargarMarcaPublica(): Promise<MarcaPublica> {
   return { nombre, tiene_logo: r.datos.tiene_logo === true };
 }
 
-/** Título de la bienvenida con el logo y el nombre de la marca; sin marca (o mientras carga), el logo de Maestria y «Maestria Clips». */
+/** Título de la bienvenida con el logo y el nombre de la marca; sin marca (o mientras carga), el logo de Maestria y el nombre de la app. */
 export function EncabezadoBienvenida({ marca }: { marca: MarcaPublica | null }) {
   const { t } = useIdioma();
   const [logoRoto, setLogoRoto] = useState(false);

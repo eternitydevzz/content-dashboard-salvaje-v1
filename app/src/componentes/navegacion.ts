@@ -117,8 +117,8 @@ export function claveTitulo(ruta: string, pestana: string | null, enlaces: Enlac
 }
 
 /**
- * Título de la pestaña del navegador (opción d): «<pantalla> · Maestria Clips», así VoiceOver dice en qué pantalla estás.
- * Inicio usa «Inicio» (no el saludo de la cabecera); una ruta sin entrada en el menú, solo «Maestria Clips».
+ * Título de la pestaña del navegador (opción d): «<pantalla> · <nombre de la app>», así VoiceOver dice en qué pantalla estás.
+ * Inicio usa «Inicio» (no el saludo de la cabecera); una ruta sin entrada en el menú, solo el nombre de la app.
  */
 export function tituloDocumento(ruta: string, pestana: string | null, t: (clave: ClaveTexto) => string, enlaces: EnlaceNav[] = NAVEGACION): string {
   const app = t("app.nombre");

@@ -7,6 +7,7 @@ import { ahoraIso } from "./fechas";
 import { ErrorApiLocal, marcaActual } from "./api";
 import { rutaEnDatos } from "./brutos";
 import { carpetaDatos } from "./base";
+import { leerBranding } from "./branding";
 import { limpiarLogo } from "./logo-limpio";
 import { nuevoId } from "./ulid";
 
@@ -187,9 +188,9 @@ export function logoDeLaMarca(db: Database.Database): { bytes: Buffer; tipo: For
   return tipo ? { bytes, tipo } : null;
 }
 
-/** Lo único de la marca que sale sin sesión: el nombre y si tiene logo propio. Sin cuenta, null/false. */
-export function marcaPublica(db: Database.Database): { nombre: string | null; tiene_logo: boolean } {
+/** Lo único de la marca que sale sin sesión: el nombre, si tiene logo propio y su color. Sin cuenta, null/false. */
+export function marcaPublica(db: Database.Database): { nombre: string | null; tiene_logo: boolean; color: string | null } {
   const marca_id = marcaActual(db);
-  if (!marca_id) return { nombre: null, tiene_logo: false };
-  return { nombre: leerMarca(db, marca_id).nombre, tiene_logo: logoDeLaMarca(db) !== null };
+  if (!marca_id) return { nombre: null, tiene_logo: false, color: null };
+  return { nombre: leerMarca(db, marca_id).nombre, tiene_logo: logoDeLaMarca(db) !== null, color: leerBranding(marca_id)?.accent ?? null };
 }

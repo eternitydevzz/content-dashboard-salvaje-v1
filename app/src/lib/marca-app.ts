@@ -1,0 +1,101 @@
+// 5B.8 · La marca que enseña la app: la del cliente (nombre, logo y color de «Mi marca») o, sin ella, la de Maestria.
+// Sin "use client" ni imports: la usan el servidor (layout.tsx, rutas), los textos ({app}) y las pantallas.
+export interface MarcaApp {
+  nombre: string;
+  logo: string;
+  color: string;
+  /** El cliente ha puesto logo o color: se quita la bandera. Solo con el nombre, se queda el fondo de Maestria. */
+  propia: boolean;
+}
+
+export const MARCA_MAESTRIA: MarcaApp = { nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false };
+/** 5B.9 · Firma fija, igual en los dos idiomas: ni es un texto de i18n ni la cambia la marca del cliente. */
+export const FIRMA = "by Maestria";
+/** El nombre con el que se crea la marca de una cuenta nueva (sesion): no lo ha puesto el cliente. */
+const NOMBRE_DE_SERIE = "Maestria";
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color: string | null } | null): MarcaApp {
+  const color = p?.color && HEX.test(p.color) ? p.color : null;
+  const nombre = p?.nombre?.trim();
+  return {
+    nombre: nombre && nombre !== NOMBRE_DE_SERIE ? nombre : MARCA_MAESTRIA.nombre,
+    logo: p?.tiene_logo ? "/api/marca/logo" : MARCA_MAESTRIA.logo,
+    color: color ?? MARCA_MAESTRIA.color,
+    propia: !!color || !!p?.tiene_logo,
+  };
+}
+
+const canales = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+/** Luminancia relativa (WCAG). */
+function luminancia(c: string): number {
+  const [r, g, b] = canales(c).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Blanco o negro, el que más contraste dé sobre `color` (siempre 4,58:1 o más). */
+export function textoSobre(color: string): "#ffffff" | "#000000" {
+  const l = luminancia(color);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? "#ffffff" : "#000000";
+}
+
+/** El color con la claridad del azul de Maestria, para las luces del fondo: ni un amarillo ni un negro estropean el texto de encima. */
+export function luzDe(color: string): string {
+  const meta = luminancia(MARCA_MAESTRIA.color);
+  const hacia = luminancia(color) > meta ? 0 : 255;
+  const mezcla = (k: number) => "#" + canales(color).map((c) => Math.round(c + (hacia - c) * k).toString(16).padStart(2, "0")).join("");
+  let [a, b] = [0, 1];
+  for (let i = 0; i < 10; i++) {
+    const k = (a + b) / 2;
+    if (luminancia(mezcla(k)) > meta === (hacia === 0)) a = k;
+    else b = k;
+  }
+  return mezcla(b);
+}
+
+/** Variables que la marca pone en <html>. Las de Maestria ya están en globals.css: sin color propio no se toca ninguna de color. */
+export function variablesMarca(m: MarcaApp): Record<string, string> {
+  return {
+    ...(m.logo !== MARCA_MAESTRIA.logo ? { "--logo": `url("${m.logo}")` } : {}),
+    ...(m.color !== MARCA_MAESTRIA.color ? { "--primario": m.color, "--sobre-primario": textoSobre(m.color), "--luz": luzDe(m.color) } : {}),
+  };
+}
+
+export const CLAVE_MARCA = "mclips_marca";
+/** En <html>: con marca propia (marca.css quita la bandera) y mientras React no pinta aún el nombre y el logo guardados. */
+export const ATRIBUTO_PROPIA = "data-marca-propia";
+export const ATRIBUTO_MARCA_PENDIENTE = "data-marca-pendiente";
+const VARIABLES = ["--logo", "--primario", "--sobre-primario", "--luz"];
+
+export function aplicarMarca(raiz: HTMLElement, m: MarcaApp): void {
+  const vars = variablesMarca(m);
+  for (const v of VARIABLES) {
+    if (vars[v]) raiz.style.setProperty(v, vars[v]);
+    else raiz.style.removeProperty(v);
+  }
+  raiz.toggleAttribute(ATRIBUTO_PROPIA, m.propia);
+}
+
+export function guardarMarcaApp(almacen: Pick<Storage, "setItem">, m: MarcaApp): void {
+  try {
+    almacen.setItem(CLAVE_MARCA, JSON.stringify({ ...m, vars: variablesMarca(m) }));
+  } catch {
+    // Sin almacén (modo privado estricto): vale para esta visita.
+  }
+}
+
+/** La marca guardada en este navegador, o la de Maestria si no hay o no se entiende. */
+export function leerMarcaApp(almacen: Pick<Storage, "getItem"> | null | undefined): MarcaApp {
+  try {
+    const m = JSON.parse(almacen?.getItem(CLAVE_MARCA) ?? "null");
+    if (typeof m?.nombre === "string" && typeof m.logo === "string" && HEX.test(m.color) && typeof m.propia === "boolean") {
+      return { nombre: m.nombre, logo: m.logo, color: m.color, propia: m.propia };
+    }
+  } catch {
+    // datos rotos o sin permiso para leer
+  }
+  return MARCA_MAESTRIA;
+}
+
+/** En el <head>, como SCRIPT_TEMA: color y fondo antes de pintar, y el nombre y el logo tapados hasta que React pinta los guardados (3 s como mucho). */
+export const SCRIPT_MARCA = `(function(){try{var m=JSON.parse(localStorage.getItem(${JSON.stringify(CLAVE_MARCA)}));if(!m||typeof m.nombre!=="string"||typeof m.logo!=="string"||!/^#[0-9a-f]{6}$/i.test(m.color)||typeof m.propia!=="boolean"||!m.vars)return;var r=document.documentElement;${JSON.stringify(VARIABLES)}.forEach(function(v){if(typeof m.vars[v]==="string")r.style.setProperty(v,m.vars[v])});if(m.propia)r.setAttribute(${JSON.stringify(ATRIBUTO_PROPIA)},"");r.setAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)},"");setTimeout(function(){r.removeAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)})},3000)}catch(e){}})()`;

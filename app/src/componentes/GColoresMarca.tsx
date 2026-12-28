@@ -165,6 +165,7 @@ export function GColoresMarca() {
     if (!r.datos.branding) { setF(DE_SERIE); setLogo(null); }
     setHecho(t(accion === "guardar" ? "brand.guardado" : "brand.quitado"));
     window.dispatchEvent(new Event(EVENTO_MARCA_CAMBIADA));
+    window.dispatchEvent(new Event(EVENTO_LOGO)); // 5B.8: el color tiñe la app al momento
   }
 
   const handleMal = !!f.handle?.trim() && !handleValido(f.handle);

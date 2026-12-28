@@ -17,7 +17,7 @@ describe("5B.3 · Fondo", () => {
     expect(renderToStaticMarkup(createElement(Fondo, { propia: true }))).toBe(LUCES);
   });
   it("layout.tsx lo pone como primer hijo de <body>", () => {
-    expect(leer("layout.tsx")).toMatch(/<body>\s*<Fondo \/>/);
+    expect(leer("layout.tsx")).toMatch(/<body>\s*<ProveedorIdioma>\s*<FondoMarca \/>/);
   });
   it("las luces tardan 22, 26, 30 y 32 s y la bandera no alarga la página en ventanas bajas", () => {
     const css = leer("marca.css");

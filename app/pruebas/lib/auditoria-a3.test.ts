@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { traducir, type ClaveTexto } from "@/i18n/textos";
+import { MARCA_MAESTRIA } from "@/lib/marca-app";
 import type { Resultado } from "@/lib/llamar";
 
 // La interfaz en inglés para las pruebas de etiquetas (useIdioma lee el idioma en un efecto, que aquí no corre).
@@ -12,14 +13,14 @@ vi.mock("@/componentes/Idioma", async (original) => {
   const real = await original<typeof import("@/componentes/Idioma")>();
   return {
     ...real,
-    useIdioma: () => ({ idioma: idiomaPrueba.actual, cambiar: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir(idiomaPrueba.actual, k, v) }),
+    useIdioma: () => ({ idioma: idiomaPrueba.actual, cambiar: () => undefined, marca: MARCA_MAESTRIA, ponerMarca: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir(idiomaPrueba.actual, k, v) }),
   };
 });
 
 import { SeguirTrabajoVista } from "@/componentes/SeguirTrabajo";
 import { leerCarga, type Carga } from "@/componentes/useCarga";
 import { textoFalloLimpieza } from "@/componentes/GSistema";
-import { CabeceraVista, urlLogoCabecera } from "@/componentes/Cabecera";
+import { CabeceraVista, pedirMarcaApp } from "@/componentes/Cabecera";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { IntroEntrada } from "@/componentes/Onboarding";
 
@@ -136,17 +137,17 @@ describe("A3 · el logo de la cabecera solo se pide si la marca tiene logo", () 
 
   it("sin logo no hay petición a /api/marca/logo (antes: dos 404 en la consola en cada pantalla)", async () => {
     const pedidas = fetchFalso({ status: 200, cuerpo: { nombre: "Maestria", tiene_logo: false } });
-    expect(await urlLogoCabecera()).toBeNull();
+    expect((await pedirMarcaApp())?.logo).toBe(MARCA_MAESTRIA.logo);
     expect(pedidas).toEqual(["/api/marca/publica"]);
   });
 
   it("con logo, la URL con un ?v= nuevo para no reutilizar el anterior", async () => {
     fetchFalso({ status: 200, cuerpo: { nombre: "Maestria", tiene_logo: true } });
-    expect(await urlLogoCabecera()).toMatch(/^\/api\/marca\/logo\?v=\d+$/);
+    expect((await pedirMarcaApp())?.logo).toMatch(/^\/api\/marca\/logo\?v=\d+$/);
   });
 
-  it("si /api/marca/publica falla, el de Maestria (null)", async () => {
+  it("si /api/marca/publica falla, null: se queda la marca que había", async () => {
     fetchFalso({ status: 500, cuerpo: { error: { codigo: "interno", mensaje: "x" } } });
-    expect(await urlLogoCabecera()).toBeNull();
+    expect(await pedirMarcaApp()).toBeNull();
   });
 });
