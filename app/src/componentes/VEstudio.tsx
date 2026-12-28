@@ -21,7 +21,6 @@ import { idiomaGuardado, traducirError, type ErrorApi } from "@/lib/errores-ui";
 import type { Resultado } from "@/lib/llamar";
 import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import type { Cambio } from "@/lib/edicion-cambios";
-import { TOPE_DIA_POR_DEFECTO } from "@/lib/edicion-chat";
 import { clipDeEdicion } from "@/lib/edicion-ui";
 import { errorDeResultado } from "@/lib/pantallas-b";
 import { sonar } from "@/lib/sfx";
@@ -109,7 +108,6 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
   const [render, setRender] = useState<{ trabajo: string; edicion: string | null } | null>(null);
   const [error, setError] = useState<{ mensaje: string; motivos: string[] } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [tope, setTope] = useState(TOPE_DIA_POR_DEFECTO);
   const [enfocar, setEnfocar] = useState(0);
   const focoPedido = useRef(false);
   // Trabajos ya terminados: la lista de ediciones puede tardar en decir «hecha» y no hay que volver a seguirlos.
@@ -190,16 +188,8 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
 
   function tratarError(e: ErrorConExtras) {
     if (e.codigo === "edicion_en_curso" && typeof e.trabajo_id === "string" && e.trabajo_id) setRender({ trabajo: e.trabajo_id, edicion: null });
-    let mensaje: string;
-    if (e.codigo === "tope_chat") {
-      const n = typeof e.tope === "number" ? e.tope : tope;
-      setTope(n);
-      const hora = horaLocal(e.reinicia_en);
-      mensaje = hora ? t("v2.err.tope_chat", { tope: n, hora }) : t("v2.err.tope_chat_sin_hora", { tope: n });
-    } else {
-      const clave = claveErrorChat(e.codigo);
-      mensaje = clave ? t(clave) : e.mensaje;
-    }
+    const clave = claveErrorChat(e.codigo);
+    const mensaje = clave ? t(clave) : e.mensaje;
     const motivos = motivosDelError(e.motivos, idioma);
     setError({ mensaje, motivos });
   }
@@ -352,7 +342,6 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
           clip={det?.duracion_reel_s != null ? duracion(det.duracion_reel_s) : null}
           ocupado={ocupado}
           hoy={estudio.hoy?.usados ?? contarHoy(estudio.chat)}
-          tope={estudio.hoy?.tope ?? tope}
           velocidad={det ? det.velocidad : null}
           palabra={det && typeof det.editable["cta.keyword"] === "string" ? det.editable["cta.keyword"] : ""}
           a40={recorteA40(det)}

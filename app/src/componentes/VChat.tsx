@@ -69,7 +69,6 @@ export function VChat({
   vivo = null,
   ocupado,
   hoy,
-  tope,
   numero,
   estilo,
   clip,
@@ -93,7 +92,6 @@ export function VChat({
   vivo?: EnVivo | null;
   ocupado: boolean;
   hoy: number;
-  tope: number;
   /** Barra de arriba: número de la edición que se ve, nombre del estilo y duración del clip («0:49»). */
   numero: number;
   estilo?: string | null;
@@ -183,7 +181,7 @@ export function VChat({
           {clip && ` · ${clip}`}
         </span>
         <span className="sp" />
-        <span className="tabular-nums">{t("chat3.edicion_hoy", { n: numero, h: hoy, m: tope })}</span>
+        <span className="tabular-nums">{t("chat3.edicion_hoy", { n: numero, h: hoy })}</span>
       </div>
 
       <div ref={hiloRef} className="chat max-h-[520px] min-h-[240px] flex-1 content-start overflow-auto" role="log" aria-live="polite" aria-label={t("v2.est.hilo_aria")}>

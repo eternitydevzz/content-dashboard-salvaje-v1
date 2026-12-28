@@ -54,7 +54,7 @@ export interface Estudio {
   ediciones: EdicionEstudio[];
   chat: MensajeEstudio[];
   /** Mensajes al chat de hoy y tope, de TODA la marca (el tope es por marca); null si la API no lo da. */
-  hoy: { usados: number; tope: number } | null;
+  hoy: { usados: number } | null;
 }
 
 function leerCambios(o: Record<string, unknown>): Cambio[] | null {
@@ -137,8 +137,7 @@ export function leerEstudio(datos: unknown): Estudio | null {
     .map(([m]) => m);
   const h = objeto(o.hoy);
   const usados = numero(h?.usados);
-  const tope = numero(h?.tope);
-  return { clip_origen_id: texto(o.clip_origen_id), ediciones, chat, hoy: usados !== null && tope !== null ? { usados, tope } : null };
+  return { clip_origen_id: texto(o.clip_origen_id), ediciones, chat, hoy: usados !== null ? { usados } : null };
 }
 
 /** La edición que enseña el estudio: la del clip de la dirección; si es el original, la más nueva ya hecha. */
@@ -204,7 +203,6 @@ const ERRORES_CHAT: Record<string, ClaveTexto> = {
   edicion_en_curso: "v2.err.edicion_en_curso",
   claude_no_conectado: "v2.err.claude_no_conectado",
   cambio_invalido: "v2.err.cambio_invalido",
-  tope_chat: "v2.err.tope_chat",
   respuesta_invalida: "v2.err.respuesta_invalida",
   sin_conexion: "v2.err.sin_conexion",
   no_encontrado: "v2.err.no_encontrado",

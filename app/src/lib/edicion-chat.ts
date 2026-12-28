@@ -25,8 +25,6 @@ export const TOPE_ESTILO = 2000;
 export const TOPE_HISTORIAL_MENSAJES = 6;
 export const TOPE_HISTORIAL = 3000;
 export const TOPE_PROMPT_BYTES = 100 * 1024;
-export const TOPE_DIA_POR_DEFECTO = 40;
-const TOPE_DIA_MAXIMO = 1000;
 const ERRORES_REINTENTO = 10;
 const LARGO_ERROR = 300;
 
@@ -408,16 +406,6 @@ export function respuestaSimuladaChat(prompt: string): Record<string, unknown> {
   }
   if (tiene("rapido", "faster", "quicker")) return responder("Hecho. El Reel va ahora un poco más rápido.", [{ op: "poner", clave: "velocidad", valor: 1.15 }]);
   return responder("No sé qué cambio quieres. ¿Puedes concretarlo? Por ejemplo: «quita el silencio del segundo 12».");
-}
-
-// ------------------------------------------------------------------ tope diario (§8)
-
-/** Mensajes al chat por marca y día: MCLIPS_CHAT_TOPE_DIA (entero 1–1000) o 40. */
-export function topeDiario(entorno: Record<string, string | undefined> = process.env): number {
-  const v = (entorno.MCLIPS_CHAT_TOPE_DIA ?? "").trim();
-  if (!/^\d+$/.test(v)) return TOPE_DIA_POR_DEFECTO;
-  const n = Number(v);
-  return n >= 1 && n <= TOPE_DIA_MAXIMO ? n : TOPE_DIA_POR_DEFECTO;
 }
 
 /** ISO UTC de las 00:00 hora local del día de `ahora` (desde ahí cuenta el tope). */

@@ -141,10 +141,8 @@ export async function prepararGanchosDelTrabajo(
 
 export interface GanchosAprenden extends Medidos {
   ganchos_ia: boolean;
-  claude_tope_dia: number;
   gancho_aspecto: AspectoGancho;
   llamadas_hoy: number;
-  quedan_hoy: number;
   minimo: number;
   por_origen: MediaPorOrigen[];
 }
@@ -157,7 +155,6 @@ export async function leerGanchosAprenden(db: Database.Database, marca_id: strin
   return {
     ...ajustes,
     llamadas_hoy,
-    quedan_hoy: Math.max(0, ajustes.claude_tope_dia - llamadas_hoy),
     ...elegirMedidos(medidas, ahora),
     minimo: MINIMO_MEDIDOS,
     por_origen: mediaPorOrigen(medidas, ahora),

@@ -24,9 +24,9 @@ import {
   respuestaEnCurso,
   type EdicionCargada,
 } from "@/lib/cambiar-edicion";
-import { construirPromptChat, construirPromptReintento, inicioDelDiaLocal, respuestaParcial, SITIO_CHAT, TOPE_PEDIDO, topeDiario } from "@/lib/edicion-chat";
+import { construirPromptChat, construirPromptReintento, inicioDelDiaLocal, respuestaParcial, SITIO_CHAT, TOPE_PEDIDO } from "@/lib/edicion-chat";
 import { leerRespuestaChat } from "@/lib/edicion-cambios";
-import { chatEnVuelo, datosDelPrompt, guardarMensaje, historialReciente, mensajesDeHoy, reiniciaEn } from "@/lib/chat-edicion";
+import { chatEnVuelo, datosDelPrompt, guardarMensaje, historialReciente } from "@/lib/chat-edicion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -133,22 +133,6 @@ export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { 
   const base = await cargarEdicionMedida(ctx.db, ctx.marca_id, id);
   if (!base) return fallo("no_encontrado", "No existe esa edición.", 404, {}, { mensaje_en: "That edit does not exist." });
 
-  const ahora = new Date();
-  const tope = topeDiario();
-  if (mensajesDeHoy(ctx.db, ctx.marca_id, inicioDelDiaLocal(ahora)) >= tope) {
-    return ok(
-      {
-        error: {
-          codigo: "tope_chat",
-          mensaje: `Hoy ya has usado los ${tope} cambios con Claude. Se reinicia a las 00:00.`,
-          mensaje_en: `You have used today's ${tope} changes with Claude. It resets at 00:00.`,
-          tope,
-          reinicia_en: reiniciaEn(ahora),
-        },
-      },
-      429,
-    );
-  }
   const enVuelo = chatEnVuelo();
   if (enVuelo.has(ctx.marca_id)) {
     throw new ErrorApiLocal("chat_en_curso", "Claude todavía está con el cambio anterior. Espera a que responda.", 409, { mensaje_en: "Claude is still working on the previous change. Wait for its answer." });

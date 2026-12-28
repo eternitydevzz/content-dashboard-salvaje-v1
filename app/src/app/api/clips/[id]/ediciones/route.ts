@@ -4,7 +4,7 @@ import { ok, fallo, conSesion } from "@/lib/api";
 import { leerClip } from "@/lib/brutos";
 import { clipOrigenDe, historialDeClip } from "@/lib/ediciones";
 import { mensajesDeHoy } from "@/lib/chat-edicion";
-import { inicioDelDiaLocal, topeDiario } from "@/lib/edicion-chat";
+import { inicioDelDiaLocal } from "@/lib/edicion-chat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const GET = conSesion<{ id: string }>("clip.listar", async (_req, ctx, { id }) => {
   if (!leerClip(ctx.db, ctx.marca_id, id)) return fallo("no_encontrado", "No existe ese clip.", 404, {}, { mensaje_en: "That clip does not exist." });
   const clip_origen_id = clipOrigenDe(ctx.db, ctx.marca_id, id);
-  // hoy: el tope del chat es por MARCA (POST /api/ediciones/:id/chat), no por clip: el contador del estudio lo usa tal cual.
-  const hoy = { usados: mensajesDeHoy(ctx.db, ctx.marca_id, inicioDelDiaLocal(new Date())), tope: topeDiario() };
+  // hoy: los mensajes al chat de toda la MARCA (no del clip); sin tope desde el 28-dic. El contador del estudio lo usa tal cual.
+  const hoy = { usados: mensajesDeHoy(ctx.db, ctx.marca_id, inicioDelDiaLocal(new Date())) };
   return ok({ clip_origen_id, ...historialDeClip(ctx.db, ctx.marca_id, clip_origen_id), hoy });
 });

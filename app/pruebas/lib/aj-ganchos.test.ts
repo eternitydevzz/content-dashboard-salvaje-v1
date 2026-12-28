@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Decisión 3.6 (diseño 2026-12-16-ganchos-que-aprenden §6): tarjeta «Ganchos que aprenden» de Ajustes. Lee GET
-// /api/ganchos/aprenden, guarda con PUT /api/marca (interruptor, tope diario de Claude y aspecto) y enseña lo que verá
+// /api/ganchos/aprenden, guarda con PUT /api/marca (interruptor y aspecto; sin tope diario desde el 28-dic) y enseña lo que verá
 // Claude: los medidos, los mejores, los peores y la media por origen. No llama a Claude.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
@@ -36,10 +36,8 @@ async function esperar(condicion: () => unknown, que: string) {
 
 const BASE = {
   ganchos_ia: false,
-  claude_tope_dia: 20,
   gancho_aspecto: "maestria",
   llamadas_hoy: 3,
-  quedan_hoy: 17,
   medidos: 0,
   minimo: 5,
   mejores: [] as unknown[],
@@ -73,29 +71,25 @@ async function pintar() {
   document.body.appendChild(caja);
   raiz = createRoot(caja);
   await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(AjGanchos))));
-  await esperar(() => caja.querySelector("#gan-tope"), "el formulario");
+  await esperar(() => caja.querySelector("#gan-aspecto"), "el formulario");
 }
 
 const t = (clave: Parameters<typeof traducir>[1], vars?: Record<string, string | number>) => traducir("es", clave, vars);
 
 describe("Ajustes · Ganchos que aprenden", () => {
-  it("sin medidos: lo dice, enseña las llamadas de hoy y guarda los tres ajustes", async () => {
+  it("sin medidos: lo dice, enseña las llamadas de hoy, sin campo de tope, y guarda los dos ajustes", async () => {
     const puts = servidor(BASE);
     await pintar();
     // Apagado: sin «Claude escribirá…» (Claude no escribe). U6-4: el bloque dice lo guardado, no lo marcado sin guardar.
     expect(caja.textContent).toContain(t("v2.gan.sin_medidos_apagado"));
     expect(caja.textContent).not.toContain(t("v2.gan.sin_medidos", { minimo: 5 }));
-    expect(caja.textContent).toContain(t("v2.gan.hoy", { usadas: 3, tope: 20 }));
+    expect(caja.textContent).toContain(t("v2.gan.hoy", { usadas: 3 }));
+    expect(caja.querySelector("#gan-tope")).toBeNull();
+    expect(caja.textContent).not.toMatch(/tope/i);
     const interruptor = caja.querySelector("#gan-activar") as HTMLInputElement;
     expect(interruptor.checked).toBe(false);
     await act(async () => interruptor.click());
     expect(caja.textContent).not.toContain(t("v2.gan.sin_medidos", { minimo: 5 }));
-    const tope = caja.querySelector("#gan-tope") as HTMLInputElement;
-    await act(async () => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      set.call(tope, "7");
-      tope.dispatchEvent(new Event("input", { bubbles: true }));
-    });
     const aspecto = caja.querySelector("#gan-aspecto") as HTMLSelectElement;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
@@ -104,27 +98,12 @@ describe("Ajustes · Ganchos que aprenden", () => {
     });
     await act(async () => (caja.querySelector("form") as HTMLFormElement).requestSubmit());
     await esperar(() => puts.length === 1, "el PUT");
-    expect(puts[0]).toEqual({ ganchos_ia: true, claude_tope_dia: 7, gancho_aspecto: "classic" });
+    expect(puts[0]).toEqual({ ganchos_ia: true, gancho_aspecto: "classic" });
     await esperar(() => caja.textContent?.includes(t("g.aju_guardado")), "el guardado");
-    // U6-4: tras guardar se vuelve a leer: el tope nuevo en «Hoy» y el bloque ya encendido.
-    await esperar(() => caja.textContent?.includes(t("v2.gan.hoy", { usadas: 3, tope: 7 })), "el tope nuevo");
+    // U6-4: tras guardar se vuelve a leer: el bloque ya encendido.
+    await esperar(() => caja.textContent?.includes(t("v2.gan.sin_medidos", { minimo: 5 })), "el bloque encendido");
     expect(caja.textContent).toContain(t("v2.gan.sin_medidos", { minimo: 5 }));
     expect(caja.textContent).toContain(t("g.aju_guardado"));
-  });
-
-  it("un tope que no vale no se envía", async () => {
-    const puts = servidor(BASE);
-    await pintar();
-    const tope = caja.querySelector("#gan-tope") as HTMLInputElement;
-    await act(async () => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      set.call(tope, "500");
-      tope.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => (caja.querySelector("form") as HTMLFormElement).requestSubmit());
-    await esperar(() => caja.querySelector("[role=alert]"), "el error");
-    expect(caja.querySelector("[role=alert]")!.textContent).toBe(t("v2.gan.tope_mal"));
-    expect(puts).toEqual([]);
   });
 
   it("con medidos: los mejores y los peores con sus vistas y la media por origen", async () => {
@@ -167,17 +146,14 @@ describe("Versiones · aviso de Ganchos que aprenden debajo de «Crear las 5 ver
     expect(caja.textContent).toBe("");
   });
 
-  it("encendido: cuántos medidos y las llamadas que quedan hoy; sin ejemplos lo dice; con el tope, que van plantillas", async () => {
+  it("encendido: cuántos medidos; sin ejemplos lo dice; nunca habla de tope ni de llamadas que quedan", async () => {
     await pintarAviso({ ...BASE, ganchos_ia: true, medidos: 14, mejores: [{ gancho: "a", vistas_24h: 1, tipo: null }] });
-    expect(caja.textContent).toBe(t("v2.gan.aviso_con", { n: 14, quedan: 17 }));
+    expect(caja.textContent).toBe(t("v2.gan.aviso_con", { n: 14 }));
     await act(async () => raiz!.unmount());
     caja.remove();
     await pintarAviso({ ...BASE, ganchos_ia: true });
-    expect(caja.textContent).toBe(t("v2.gan.aviso_sin", { minimo: 5, quedan: 17 }));
-    await act(async () => raiz!.unmount());
-    caja.remove();
-    await pintarAviso({ ...BASE, ganchos_ia: true, quedan_hoy: 0 });
-    expect(caja.textContent).toBe(t("v2.gan.aviso_tope"));
+    expect(caja.textContent).toBe(t("v2.gan.aviso_sin", { minimo: 5 }));
+    expect(caja.textContent).not.toMatch(/quedan|tope/i);
   });
 
   it("U6-4: con 5 medidos dice «los 5 mejores» (no «6 mejores y 4 peores»)", async () => {

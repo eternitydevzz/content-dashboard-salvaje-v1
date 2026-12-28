@@ -51,10 +51,8 @@ describe("GET /api/ganchos/aprenden", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({
       ganchos_ia: false,
-      claude_tope_dia: 20,
       gancho_aspecto: "maestria",
       llamadas_hoy: 0,
-      quedan_hoy: 20,
       medidos: 0,
       minimo: 5,
       mejores: [],

@@ -10,8 +10,7 @@ import { ErrorApiLocal } from "./api";
 import { carpetaDatos } from "./base";
 import { emitirToken, consumirToken } from "./confirmacion";
 import { pedirJsonAClaude, respuestaInvalida } from "./ia";
-import { ajustesGanchos, contarLlamada, descontarSiNoLlego, llamadasClaudeHoy } from "./ganchos-aprenden";
-import { llamadasApartadas } from "./jugo";
+import { contarLlamada, descontarSiNoLlego } from "./ganchos-aprenden";
 import { carpetaDeEstilo, encolarValidacion, faltanParaValidar } from "./estilos";
 import { validarSpecCopiado } from "./spec-reelkit";
 import { CAMARAS, EJEMPLO_REPLICA, ENERGIAS, MOMENTOS_SFX, TIPOS_CORTE, TIPOS_SFX } from "./replica";
@@ -136,16 +135,6 @@ export function promptAfinar(spec: Obj, parecido: Parecido): string {
   ].join("\n");
 }
 
-function exigirTope(db: Database.Database, marca_id: string): void {
-  const { claude_tope_dia } = ajustesGanchos(db, marca_id);
-  const hoy = llamadasClaudeHoy(db, marca_id) + llamadasApartadas(db, marca_id);
-  if (hoy + 1 > claude_tope_dia) {
-    throw new ErrorApiLocal("tope_claude", `No cabe 1 llamada a Claude: hoy llevas ${hoy} de ${claude_tope_dia}. Espera a mañana.`, 429, {
-      mensaje_en: `1 Claude call doesn't fit: today you have used ${hoy} of ${claude_tope_dia}. Wait until tomorrow.`,
-    });
-  }
-}
-
 /** El estilo, su spec y su parecido con algo que afinar; si no, el error que toca. */
 function preparar(db: Database.Database, marca_id: string, estilo_id: string): { carpeta: string; spec: Obj; parecido: Parecido } {
   const carpeta = carpetaDeEstilo(db, marca_id, estilo_id);
@@ -184,14 +173,11 @@ export interface VistaAfinar {
 /** Paso 1 de 2: qué se afinará y lo que cuesta (1 llamada a tu Claude · 0 créditos). No llama a Claude. */
 export function vistaPreviaAfinar(db: Database.Database, marca_id: string, estilo_id: string): VistaAfinar {
   const { parecido } = preparar(db, marca_id, estilo_id);
-  exigirTope(db, marca_id);
   const aspectos = parecido.afinable;
-  const { claude_tope_dia } = ajustesGanchos(db, marca_id);
-  const hoy = llamadasClaudeHoy(db, marca_id);
   const { token, caduca_en } = emitirToken(ACCION, marca_id, { estilo_id, aspectos });
   return {
-    que_pasara: `1 llamada a tu Claude · 0 créditos. Claude vuelve a mirar solo ${aspectos.map((a) => NOMBRES[a]).join(", ")} con lo medido en el reel original y en tu prueba, cambia esos ajustes del estilo y se prueba otra vez. No se vuelve a descargar el reel. Cuenta en tu tope diario de Claude (hoy llevas ${hoy} de ${claude_tope_dia}).`,
-    que_pasara_en: `1 call to your Claude · 0 credits. Claude looks again only at ${aspectos.map((a) => NOMBRES_EN[a]).join(", ")} with what was measured in the original reel and in your test, changes those style settings and the style is tested again. The reel isn't downloaded again. It counts towards your daily Claude limit (today you have used ${hoy} of ${claude_tope_dia}).`,
+    que_pasara: `1 llamada a tu Claude · 0 créditos. Claude vuelve a mirar solo ${aspectos.map((a) => NOMBRES[a]).join(", ")} con lo medido en el reel original y en tu prueba, cambia esos ajustes del estilo y se prueba otra vez. No se vuelve a descargar el reel.`,
+    que_pasara_en: `1 call to your Claude · 0 credits. Claude looks again only at ${aspectos.map((a) => NOMBRES_EN[a]).join(", ")} with what was measured in the original reel and in your test, changes those style settings and the style is tested again. The reel isn't downloaded again.`,
     aspectos,
     llamadas_claude: 1,
     coste_creditos: 0,
@@ -207,7 +193,7 @@ export const TIPO_AFINAR = "estilo_afinar";
 export interface EntradaAfinar {
   estilo_id: string;
   aspectos: Aspecto[];
-  /** La llamada ya apuntada en el tope al confirmar (se quita si no llega a Claude). */
+  /** La llamada ya apuntada al confirmar (se quita si no llega a Claude). */
   gasto: string;
   dominio: { afinar_estilo_id: string };
 }
@@ -220,7 +206,7 @@ export function afinandoEstilo(db: Database.Database, marca_id: string, estilo_i
 }
 
 /**
- * Paso 2 de 2 (regla 2: la ruta no espera a Claude): gasta el token, mira otra vez el tope, apunta la llamada y devuelve
+ * Paso 2 de 2 (regla 2: la ruta no espera a Claude): gasta el token, apunta la llamada y devuelve
  * la entrada del trabajo `estilo_afinar` que la ruta encola. 409 afinando si ya hay uno de este estilo en marcha.
  */
 export function pedidoAfinar(db: Database.Database, ids: { marca_id: string; persona_id: string }, estilo_id: string, token: unknown): EntradaAfinar {
@@ -228,8 +214,6 @@ export function pedidoAfinar(db: Database.Database, ids: { marca_id: string; per
   if (carga.estilo_id !== estilo_id) throw new ErrorApiLocal("token_invalido", "El token de confirmación no es válido. Pide otra vista previa.", 400);
   if (afinandoEstilo(db, ids.marca_id, estilo_id)) throw new ErrorApiLocal("afinando", "Ya se está afinando este estilo. Espera a que acabe.", 409, { mensaje_en: "This style is already being fine-tuned. Wait for it to finish." });
   preparar(db, ids.marca_id, estilo_id);
-  exigirTope(db, ids.marca_id);
-  // Se apunta ya, en el mismo tramo síncrono que la comprobación del tope (como los ganchos y el jugo).
   const gasto = contarLlamada(db, ids, `afinar ${estilo_id}`, "claude_afinar");
   return { estilo_id, aspectos: carga.aspectos, gasto, dominio: { afinar_estilo_id: estilo_id } };
 }

@@ -98,7 +98,7 @@ describe("accion: texto (Transcribir de Vídeos, sin Claude)", () => {
     expect((await pedir(id, { accion: "texto" })).cuerpo.error.codigo).toBe("sin_confirmacion");
     expect(gastos("scrapecreators")).toBe(0);
 
-    topeClaude(0); // «texto» no mira el tope de Claude
+    topeClaude(0); // el tope antiguo ya no cuenta para nada
     const r = await pedir(id, { accion: "texto", confirmar: true, token_confirmacion: v.cuerpo.token_confirmacion });
     expect(r.status, JSON.stringify(r.cuerpo)).toBe(200);
     expect(r.cuerpo).toEqual({ de: "transcripcion" });
@@ -227,13 +227,12 @@ describe("accion: gancho", () => {
     }
   });
 
-  it("tope diario de Claude → 429 tope_claude en la vista previa y al pedirlo", async () => {
+  it("sin tope diario (28-dic): con el tope antiguo de la marca a 0, la vista previa del gancho pasa sin gastar", async () => {
     const id = reel({ transcripcion: TRANSCRIPCION });
     topeClaude(0);
     const v = await pedirPrevia(id, "gancho");
-    expect(v.status).toBe(429);
-    expect(v.cuerpo.error).toMatchObject({ codigo: "tope_claude", mensaje_en: expect.any(String) });
-    expect((await pedir(id, { accion: "gancho" })).status).toBe(429);
+    expect(v.status).toBe(200);
+    expect(v.cuerpo.llamadas_claude).toBe(1);
     expect(gastos("claude_competencia")).toBe(0);
   });
 });
@@ -316,22 +315,12 @@ describe("accion: guion (trabajo competencia_guion)", () => {
     expect(gastos("scrapecreators")).toBe(1);
   });
 
-  it("tope diario con 1 llamada libre y el guion necesita 2 → 429", async () => {
-    const id = reel({ transcripcion: TRANSCRIPCION });
-    topeClaude(1);
-    expect((await pedirPrevia(id, "guion")).status).toBe(429);
-    expect((await pedir(id, { accion: "guion" })).cuerpo.error.codigo).toBe("tope_claude");
-  });
-
-  it("tope: las llamadas de los guiones y clones aún en cola cuentan (no se pasa del tope encolando seguido)", async () => {
-    topeClaude(4);
+  it("sin tope diario (28-dic): con el tope antiguo a 0 y guiones y clones en cola, la vista previa del guion pasa", async () => {
+    topeClaude(0);
     const meter = db.prepare("INSERT INTO trabajo (id, marca_id, persona_id, tipo, pesado, estado, entrada_json, creado_en, actualizado_en) VALUES (?, ?, ?, ?, 0, 'en_cola', ?, ?, ?)");
     meter.run(nuevoId(), ids.marca_id, ids.persona_id, "competencia_guion", JSON.stringify({ video_competencia_id: reel({ transcripcion: TRANSCRIPCION }) }), T, T);
-    const b = reel({ transcripcion: TRANSCRIPCION });
-    expect((await pedirPrevia(b, "guion")).status).toBe(200); // 2 en cola + 2 = 4: aún cabe
     meter.run(nuevoId(), ids.marca_id, ids.persona_id, "estilo_enlace", JSON.stringify({ estilo_id: nuevoId(), url: "u", nombre: "n", video_competencia_id: reel() }), T, T);
-    expect((await pedirPrevia(b, "guion")).status).toBe(429); // + el clon en cola (2): no cabe
-    expect((await pedir(b, { accion: "guion" })).cuerpo.error.codigo).toBe("tope_claude");
+    expect((await pedirPrevia(reel({ transcripcion: TRANSCRIPCION }), "guion")).status).toBe(200);
   });
 
   it("doble toque: con un guion de ese reel en marcha → 409 guion_en_curso", async () => {

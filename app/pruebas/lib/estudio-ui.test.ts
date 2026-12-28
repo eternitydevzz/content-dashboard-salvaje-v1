@@ -291,7 +291,6 @@ describe("Estudio: chat", () => {
   });
 
   const ERRORES: [string, number, Record<string, unknown>, (t: string) => void][] = [
-    ["tope_chat", 429, { tope: 40, reinicia_en: new Date(2026, 11, 14, 0, 0).toISOString() }, (t) => expect(t).toContain(ES("v2.err.tope_chat", { tope: 40, hora: "00:00" }))],
     ["chat_en_curso", 409, {}, (t) => expect(t).toContain(ES("v2.err.chat_en_curso"))],
     ["claude_no_conectado", 409, {}, (t) => expect(t).toContain(ES("v2.err.claude_no_conectado"))],
     ["cambio_invalido", 422, { motivos: [{ indice: 0, motivo: "Estas palabras no salen en el Reel: «hola»." }] }, (t) => {
@@ -312,7 +311,6 @@ describe("Estudio: chat", () => {
       await esperar(() => caja.querySelector('[role="alert"]'), "el error");
       comprobar(caja.querySelector('[role="alert"]')!.textContent ?? "");
       expect(campo.value).toBe("Hazlo más corto");
-      if (codigo === "tope_chat") expect(caja.textContent).toContain(ES("chat3.edicion_hoy", { n: 2, h: 1, m: 40 }));
     });
 
   it("409 edicion_en_curso con trabajo: avisa y sigue ese render", async () => {
@@ -374,11 +372,12 @@ describe("Estudio: revisión v2", () => {
     expect(enviados("/chat")).toHaveLength(0);
   });
 
-  it("el contador «Hoy N de M» sale de hoy { usados, tope } de la API (por marca), no del chat de este clip", async () => {
-    estudio = { ...datosEstudio(), hoy: { usados: 17, tope: 30 } } as ReturnType<typeof datosEstudio>;
+  it("el contador «hoy N» sale de hoy { usados } de la API (por marca), no del chat de este clip, y no enseña ningún tope", async () => {
+    estudio = { ...datosEstudio(), hoy: { usados: 17 } } as ReturnType<typeof datosEstudio>;
     await pintar("/versiones?clip=c2&estudio=1", api());
     await listo();
-    expect(caja.textContent).toContain(ES("chat3.edicion_hoy", { n: 2, h: 17, m: 30 }));
+    expect(caja.textContent).toContain(ES("chat3.edicion_hoy", { n: 2, h: 17 }));
+    expect(ES("chat3.edicion_hoy", { n: 2, h: 17 })).toBe("edición 2 · hoy 17");
   });
 
   it("Claude sin cambios ni «no se puede» (pide aclarar): sin el chip «No se puede todavía»", async () => {

@@ -6,9 +6,8 @@ import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { consumirToken } from "@/lib/confirmacion";
 import { estadoTope } from "@/lib/competencia";
-import { leerVideoContenido, llamadasClaudeReservadas } from "@/lib/competencia-contenido";
+import { leerVideoContenido } from "@/lib/competencia-contenido";
 import { CREDITOS_ESTILO_ENLACE, type EntradaEnlace } from "@/lib/estilo-enlace";
-import { ajustesGanchos, llamadasClaudeHoy } from "@/lib/ganchos-aprenden";
 import { colaDeLaApp, MENSAJE_SIN_ESPACIO, MINIMO_LIBRE_PESADO_BYTES } from "@/lib/trabajos";
 import { espacioLibre } from "@/lib/sistema";
 import { nuevoId } from "@/lib/ulid";
@@ -16,18 +15,12 @@ import { nuevoId } from "@/lib/ulid";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const LLAMADAS_CLAUDE_CLON = 2;
-
 export const POST = conSesion<{ id: string }>("video_competencia.clonar", async (req, ctx, { id }) => {
   exigirCrearEstilos(ctx);
   const cuerpo = await leerJson(req);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {
     throw new ErrorApiLocal("sin_confirmacion", "Esto gasta 1 crédito: pide antes la vista previa y confirma con su token.", 409, { mensaje_en: "This spends 1 credit: ask for the preview first and confirm with its token." });
-  }
-  const { claude_tope_dia } = ajustesGanchos(ctx.db, ctx.marca_id);
-  if (llamadasClaudeHoy(ctx.db, ctx.marca_id) + llamadasClaudeReservadas(ctx.db, ctx.marca_id) + LLAMADAS_CLAUDE_CLON > claude_tope_dia) {
-    throw new ErrorApiLocal("tope_claude", `Hoy ya has usado las ${claude_tope_dia} ideas con IA. Vuelve mañana.`, 429, { mensaje_en: `You have already used today's ${claude_tope_dia} AI ideas. Come back tomorrow.` });
   }
   if (estadoTope(ctx.db, ctx.marca_id, CREDITOS_ESTILO_ENLACE).supera && cuerpo.confirmar_tope !== true) {
     throw new ErrorApiLocal("tope_alcanzado", "Con esto alcanzarías o superarías tu tope mensual de créditos. Si de verdad quieres gastarlo, confirma también «confirmar_tope».", 409, {

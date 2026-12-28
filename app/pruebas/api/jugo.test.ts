@@ -1,6 +1,6 @@
 // Tanda 3 §16 · «Sacar todo el jugo» (diseño 2026-12-16 §7): rutas con el ejecutor falso (fijarEjecutorIA): nunca `claude -p`
 // de verdad. Sin confirmar → 0 llamadas y el gasto; con las 3 partes → 3 llamadas; sin guiones → 2; una parte mala → 1
-// reintento y las otras quedan bien; tope → 429 sin llamar; sin sesión de Claude → la parte falla con su código; sin
+// reintento y las otras quedan bien; sin tope diario desde el 28-dic; sin sesión de Claude → la parte falla con su código; sin
 // transcripción → 409; el carrusel queda en ficha y no se encola «generar».
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
@@ -172,12 +172,11 @@ describe("POST /api/jugo", () => {
     expect(j.partes.guiones.estado).toBe("hecha");
   });
 
-  it("tope diario de Claude: 429 sin llamar", async () => {
+  it("sin tope diario (28-dic): con el tope antiguo de la marca a 0, la vista previa pasa y no llama", async () => {
     const llamadas = claudeFalso();
-    db.prepare("UPDATE marca SET claude_tope_dia = 2").run();
+    db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
     const r = await previa({ bruto_id: bruto() });
-    expect(r.status).toBe(429);
-    expect((await r.json()).error.codigo).toBe("tope_claude");
+    expect(r.status).toBe(200);
     expect(llamadas).toEqual([]);
   });
 
@@ -382,16 +381,6 @@ describe("POST /api/jugo", () => {
     expect(fila).toMatchObject({ aviso_codigo: "transcripcion_recortada", contenido_nombre: "charla.mp4" });
   });
 
-  it("JD8: el tope reserva el máximo (2 por parte): 3 partes con tope 5 → 429", async () => {
-    const llamadas = claudeFalso();
-    db.prepare("UPDATE marca SET claude_tope_dia = 5").run();
-    const r = await previa({ bruto_id: bruto() });
-    expect(r.status).toBe(429);
-    expect((await r.json()).error).toMatchObject({ codigo: "tope_claude", mensaje_en: expect.any(String) });
-    expect((await previa({ bruto_id: bruto(), partes: ["textos", "guiones"] })).status).toBe(200);
-    expect(llamadas).toEqual([]);
-  });
-
   it("JD7: los 404 y el 409 sin_transcripcion llevan mensaje_en", async () => {
     claudeFalso();
     for (const r of [await previa({ bruto_id: bruto(false) }), await previa({ bruto_id: "NO" }), await previa({ clip_id: "NO" }), await jugoId.GET(peticion("GET", "/api/jugo/NO", { cookie }), params({ id: "NO" }))]) {
@@ -406,19 +395,19 @@ describe("POST /api/jugo", () => {
     expect(tipos).toEqual(["jugo.vista_previa", "jugo.sacar"]);
   });
 
-  it("revisión de B: «Reintentar» reserva el peor caso (2 llamadas): si no caben, 429 tope_claude con mensaje_en y no se encola", async () => {
+  it("revisión de B: «Reintentar» valida la parte y, sin tope diario (28-dic), se encola aunque el tope antiguo esté gastado", async () => {
     claudeFalso({ textos: [{ textos: {} }, { textos: {} }] });
     const j = await sacar({ bruto_id: bruto(), partes: ["textos"] }); // 2 llamadas gastadas
-    db.prepare("UPDATE marca SET claude_tope_dia = 3").run(); // cabe 1 más, no 2
+    db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
     const trabajos = () => (db.prepare("SELECT COUNT(*) n FROM trabajo WHERE tipo = 'jugo'").get() as { n: number }).n;
     const antes = trabajos();
     const mala = await reintentar.POST(peticion("POST", `/api/jugo/${j.id}/reintentar`, { cookie, cuerpo: { parte: "videos" } }), params({ id: j.id }));
     expect((await mala.json()).error).toMatchObject({ codigo: "datos_invalidos", mensaje_en: "The part is textos, guiones or carrusel." });
+    expect(trabajos()).toBe(antes);
     const r = await reintentar.POST(peticion("POST", `/api/jugo/${j.id}/reintentar`, { cookie, cuerpo: { parte: "textos" } }), params({ id: j.id }));
-    expect(r.status).toBe(429);
-    expect((await r.json()).error).toMatchObject({ codigo: "tope_claude", mensaje_en: expect.any(String) });
-    expect((db.prepare("SELECT estado FROM jugo WHERE id = ?").get(j.id) as { estado: string }).estado).toBe("con_fallos");
-    expect(trabajos()).toBe(antes); // no se encoló nada
+    expect(r.status).toBe(202);
+    expect(trabajos()).toBe(antes + 1);
+    await colaDeLaApp(db).esperarVacia();
   });
 });
 
@@ -443,54 +432,14 @@ describe("revisión de los arreglos de la tanda 3 (J1, J2, JD9, J4)", () => {
     return llamadas;
   }
 
-  it("J1: dos paquetes de contenidos distintos a la vez, tope 6 y cada parte con su reintento: nunca más de 6 llamadas", async () => {
+  it("sin tope diario (28-dic): dos paquetes a la vez con el tope antiguo a 0 se aceptan los dos y cada llamada se apunta", async () => {
     const llamadas = claudeLento();
-    db.prepare("UPDATE marca SET claude_tope_dia = 6").run();
-    const [a, b] = [bruto(), bruto()];
-    const ra = await confirmar(a, ["textos", "guiones"]);
-    const rb = await confirmar(b, ["textos", "carrusel"]);
-    expect(ra.status).toBe(202);
-    // A tiene apartadas 4 (2 partes × 2): las 4 de B no caben.
-    expect(rb.status).toBe(429);
-    expect((await rb.json()).error.codigo).toBe("tope_claude");
+    db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
+    expect((await confirmar(bruto(), ["textos", "guiones"])).status).toBe(202);
+    expect((await confirmar(bruto(), ["textos", "carrusel"])).status).toBe(202);
     await colaDeLaApp(db).esperarVacia();
-    expect(llamadas.length).toBeLessThanOrEqual(6);
+    expect(llamadas.length).toBeGreaterThanOrEqual(4);
     expect(gastos()).toBe(llamadas.length);
-  });
-
-  it("J1: la llamada se apunta antes de esperar a Claude: dos paquetes que corren a la vez no pasan del tope", async () => {
-    const llamadas = claudeLento();
-    const [a, b] = [bruto(), bruto()];
-    expect((await confirmar(a, ["textos"])).status).toBe(202);
-    expect((await confirmar(b, ["textos"])).status).toBe(202);
-    db.prepare("UPDATE marca SET claude_tope_dia = 3").run(); // el tope baja con los dos en marcha
-    await colaDeLaApp(db).esperarVacia();
-    expect(llamadas.length).toBeLessThanOrEqual(3);
-    expect(gastos()).toBe(llamadas.length);
-  });
-
-  it("revisión J1·1: dos confirmaciones en paralelo (brutos distintos, tope 6, 2 partes cada una): una 202 y otra 429", async () => {
-    const llamadas = claudeLento();
-    db.prepare("UPDATE marca SET claude_tope_dia = 6").run();
-    const partes = ["textos", "guiones"];
-    const brutos = [bruto(), bruto()];
-    const tokens = await Promise.all(brutos.map(async (bruto_id) => (await (await previa({ bruto_id, partes })).json()).token_confirmacion));
-    const rs = await Promise.all(brutos.map((bruto_id, i) => jugoRuta.POST(peticion("POST", "/api/jugo", { cookie, cuerpo: { bruto_id, partes, confirmar: true, token_confirmacion: tokens[i] } }))));
-    expect(rs.map((r) => r.status).sort()).toEqual([202, 429]);
-    await colaDeLaApp(db).esperarVacia();
-    expect(llamadas.length).toBeLessThanOrEqual(6);
-  });
-
-  it("revisión J1·2: la parte en curso no se aparta dos veces (tope 8, A de 3 partes en su primera llamada, B de 1 parte cabe)", async () => {
-    const llamadas = claudeLento(60);
-    db.prepare("UPDATE marca SET claude_tope_dia = 8").run();
-    expect((await confirmar(bruto(), ["textos", "guiones", "carrusel"])).status).toBe(202);
-    await new Promise((r) => setTimeout(r, 10)); // A ya apuntó su primera llamada y espera a Claude
-    expect(gastos()).toBe(1);
-    const rb = await confirmar(bruto(), ["textos"]); // 1 gastada + 5 apartadas de A + 2 de B = 8
-    expect(rb.status, await rb.clone().text()).toBe(202);
-    await colaDeLaApp(db).esperarVacia();
-    expect(llamadas.length).toBeLessThanOrEqual(8);
   });
 
   it("revisión J1·3: ganchos y jugo a la vez no pasan del tope (los ganchos también apuntan antes de esperar)", async () => {
@@ -503,29 +452,6 @@ describe("revisión de los arreglos de la tanda 3 (J1, J2, JD9, J4)", () => {
     await colaDeLaApp(db).esperarVacia();
     expect(llamadas.length).toBeLessThanOrEqual(3);
     expect(llamadasClaudeHoy(db, ids.marca_id)).toBe(llamadas.length);
-  });
-
-  it("anotado 1: a medianoche, las llamadas de ayer de un paquete en marcha no se restan de lo que aparta hoy", async () => {
-    db.prepare("UPDATE marca SET claude_tope_dia = 3").run();
-    // Un paquete en marcha desde ayer (sin trabajo: no se sanea) con su parte pendiente y 1 llamada apuntada ayer.
-    const j = nuevoId(), b = bruto();
-    const ayer = new Date(Date.now() - 30 * 3600e3).toISOString(), ayerLlamada = new Date(Date.now() - 29 * 3600e3).toISOString();
-    const partes = { textos: { estado: "pendiente", motivo: null }, guiones: { estado: "no_pedida", motivo: null }, carrusel: { estado: "no_pedida", motivo: null } };
-    db.prepare("INSERT INTO jugo (id, marca_id, persona_id, bruto_id, partes_json, estado, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'en_curso', ?, ?)").run(j, ids.marca_id, ids.persona_id, b, JSON.stringify(partes), ayer, ayer);
-    db.prepare("INSERT INTO credito_gasto (id, marca_id, persona_id, servicio, creditos, mes, referencia, creado_en, actualizado_en) VALUES (?, ?, ?, 'claude_jugo', 1, '2026-12', ?, ?, ?)").run(nuevoId(), ids.marca_id, ids.persona_id, `jugo ${j} textos`, ayerLlamada, ayerLlamada);
-    // Hoy: 0 gastadas + 2 apartadas por ese paquete (su parte aún puede llamar 2 veces hoy) + 2 del nuevo = 4 > 3.
-    expect((await confirmar(bruto(), ["textos"])).status).toBe(429);
-  });
-
-  it("anotado 2: «Ganchos que aprenden» no gasta lo que tiene apartado un paquete en marcha", async () => {
-    claudeLento(60);
-    db.prepare("UPDATE marca SET claude_tope_dia = 2, ganchos_ia = 1").run();
-    expect((await confirmar(bruto(), ["textos"])).status).toBe(202);
-    await new Promise((r) => setTimeout(r, 10)); // el paquete ya apuntó su 1.ª llamada y tiene apartada la 2.ª (el reintento)
-    const g = await pedirGanchos(db, ids, { clip_id: "C", transcripcion: "Hola", medidos: { medidos: 0, mejores: [], peores: [] } });
-    expect(g.llamadas).toBe(0);
-    expect(g.aviso).toMatch(/Tope de Claude/);
-    await colaDeLaApp(db).esperarVacia();
   });
 
   it("anotado 3: el motivo de una parte fallida se guarda con un tope de largo (el detalle entero va al registro de errores)", async () => {

@@ -329,7 +329,7 @@ describe("GET /api/clips/:id/ediciones", () => {
     expect(cuerpo.ediciones.map((x: { cambios: unknown }) => x.cambios)).toEqual([null, lista, null]);
   });
 
-  it("hoy = { usados, tope }: los mensajes de la persona en TODA la marca desde las 00:00 locales (no solo los de este clip)", async () => {
+  it("hoy = { usados } (sin tope): los mensajes de la persona en TODA la marca desde las 00:00 locales (no solo los de este clip)", async () => {
     const c1 = clip(bruto(), 10, 30), c2 = clip(bruto(), 40, 60);
     const e1 = edicion(c1), e2 = edicion(c2);
     const hoy = new Date().toISOString();
@@ -340,17 +340,12 @@ describe("GET /api/clips/:id/ediciones", () => {
     msg(c1, e1.id, "claude", hoy);
     msg(c2, e2.id, "persona", hoy);
     msg(c2, e2.id, "persona", ayer);
-    process.env.MCLIPS_CHAT_TOPE_DIA = "12";
-    try {
-      expect((await pedir(c1)).cuerpo.hoy).toEqual({ usados: 2, tope: 12 });
-    } finally {
-      delete process.env.MCLIPS_CHAT_TOPE_DIA;
-    }
+    expect((await pedir(c1)).cuerpo.hoy).toEqual({ usados: 2 });
   });
 
   it("un clip sin ediciones: listas vacías; 404 si no existe o es de otra marca", async () => {
     const c = clip(bruto(), 0, 10);
-    expect((await pedir(c)).cuerpo).toEqual({ clip_origen_id: c, ediciones: [], chat: [], hoy: { usados: 0, tope: 40 } });
+    expect((await pedir(c)).cuerpo).toEqual({ clip_origen_id: c, ediciones: [], chat: [], hoy: { usados: 0 } });
     expect((await pedir("NOEXISTE")).status).toBe(404);
     const otra = nuevoId();
     db.prepare("INSERT INTO marca (id, nombre, creado_en, actualizado_en) VALUES (?, 'Otra', ?, ?)").run(otra, fecha(), fecha());

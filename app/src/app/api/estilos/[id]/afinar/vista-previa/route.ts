@@ -1,5 +1,5 @@
 // POST /api/estilos/:id/afinar/vista-previa (Fase 7, R8): paso 1 de 2 de «Afinar». Dice qué aspectos se afinan y lo que
-// cuesta (1 llamada a tu Claude · 0 créditos, dentro del tope diario) y da un token. No llama a Claude.
+// cuesta (1 llamada a tu Claude · 0 créditos) y da un token. No llama a Claude.
 import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion } from "@/lib/api";
 import { vistaPreviaAfinar } from "@/lib/afinar-estilo";

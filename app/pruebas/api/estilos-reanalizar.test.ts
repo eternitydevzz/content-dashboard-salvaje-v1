@@ -154,7 +154,7 @@ describe("POST /api/estilos/:id/reanalizar", () => {
     expect((await reanalizarYLeer({ analisis: { parecido } })).analisis.parecido).toBeUndefined();
   });
 
-  it("L6: volver a analizar siempre cuenta la llamada a Claude en el tope diario (clon de Competencia o de enlace), sin ScrapeCreators", async () => {
+  it("L6: volver a analizar siempre apunta la llamada a Claude (clon de Competencia o de enlace), sin ScrapeCreators", async () => {
     await reanalizarYLeer({ video_competencia_id: nuevoId() });
     expect(contadas("claude_competencia")).toBe(1);
     await reanalizarYLeer({});

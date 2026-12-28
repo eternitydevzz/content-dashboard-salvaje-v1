@@ -1,7 +1,7 @@
 // «Sacar todo el jugo» de un contenido (docs/superpowers/specs/2026-12-16-sacar-todo-el-jugo-design.md; tanda 3 §16):
 // con una sola confirmación prepara un paquete con los textos por red, 3 guiones y un carrusel (solo la ficha: generar los
-// slides con Codex es otro paso, con su propio sí). 1 llamada a Claude por parte (+1 reintento si no vale), contadas en el
-// mismo tope diario que «Ganchos que aprenden» (credito_gasto, servicio claude_jugo). Vive en este equipo: el central no cambia.
+// slides con Codex es otro paso, con su propio sí). 1 llamada a Claude por parte (+1 reintento si no vale), apuntadas en
+// credito_gasto (servicio claude_jugo), sin tope diario desde el 28-dic. Vive en este equipo: el central no cambia.
 import fs from "node:fs";
 import type Database from "better-sqlite3";
 import type { IdiomaTextos } from "@/contratos/tipos";
@@ -12,7 +12,6 @@ import { LIMITES_RED, motivoDescripcionRed, palabraDelCierre, type RedSocial } f
 import { crearDesdeGuion, GUION_MAXIMO } from "./carruseles";
 import { leerBruto, leerClip, rutaEnDatos } from "./brutos";
 import { leerMarca } from "./marca";
-import { ajustesGanchos, diaLocal, llamadasClaudeHoy } from "./ganchos-aprenden";
 import { mesLocal, ahoraIso } from "./fechas";
 import { nuevoId } from "./ulid";
 import { registrarError } from "./registro";
@@ -175,14 +174,13 @@ const enLista = (xs: string[], y: string) => (xs.length > 1 ? `${xs.slice(0, -1)
 /** El único aviso que hay: la transcripción recortada. */
 const avisoCodigo = (aviso: string | null) => (aviso ? ("transcripcion_recortada" as const) : null);
 
-/** Sin llamar al modelo: qué se hará y cuánto gasta. 429 `tope_claude` si no cabe el máximo (cada parte puede reintentar 1 vez:
- *  decisión del dueño del 18-dic); 409 `claude_no_conectado` si Claude no está listo. */
+/** Sin llamar al modelo: qué se hará y cuánto gasta (cada parte puede reintentar 1 vez: decisión del dueño del 18-dic);
+ *  409 `claude_no_conectado` si Claude no está listo. */
 export async function prepararJugo(db: Database.Database, marca_id: string, cuerpo: Record<string, unknown>): Promise<VistaPreviaJugo & { contenido: Contenido }> {
   const partes = leerPartes(cuerpo.partes);
   const contenido = contenidoDe(db, marca_id, cuerpo);
   const llamadas = partes.length;
   const max = llamadas * INTENTOS;
-  exigirTopeJugo(db, marca_id, llamadas);
   await exigirClaude();
   const s = llamadas > 1 ? "s" : "";
   return {
@@ -201,36 +199,6 @@ export async function prepararJugo(db: Database.Database, marca_id: string, cuer
     que_pasara_en: `Gets ${enLista(partes.map((p) => PARTE_EN[p]), "and")} from this content: ${llamadas} call${s} to your Claude (up to ${max} if a retry is needed).`,
     contenido,
   };
-}
-
-/** 429 `tope_claude` si no caben `llamadas` partes con su reintento sobre lo gastado hoy y lo apartado (JD8, J1). */
-function exigirTopeJugo(db: Database.Database, marca_id: string, llamadas: number): void {
-  const max = llamadas * INTENTOS;
-  const { claude_tope_dia } = ajustesGanchos(db, marca_id);
-  const hoy = llamadasClaudeHoy(db, marca_id) + llamadasApartadas(db, marca_id);
-  if (hoy + max > claude_tope_dia) {
-    throw new ErrorApiLocal("tope_claude", `No caben hasta ${max} llamadas a Claude (${llamadas} y un reintento por parte): hoy llevas ${hoy} de ${claude_tope_dia}. Quita partes o espera a mañana.`, 429, {
-      mensaje_en: `Up to ${max} Claude calls (${llamadas} and one retry per part) don't fit: today you have used ${hoy} of ${claude_tope_dia}. Remove parts or wait until tomorrow.`,
-    });
-  }
-}
-
-/** Lo que tienen apartado los paquetes en marcha de la marca: por cada parte pendiente, 2 menos las llamadas que ya apuntó
- *  en esta ejecución (las de después del último guardado del paquete), que ya cuentan en lo gastado hoy (revisión: J1). */
-export function llamadasApartadas(db: Database.Database, marca_id: string): number {
-  sanearEnMarcha(db, marca_id);
-  const filas = db.prepare("SELECT id, partes_json, actualizado_en FROM jugo WHERE marca_id = ? AND eliminado_en IS NULL AND estado IN ('pendiente','en_curso')").all(marca_id) as { id: string; partes_json: string; actualizado_en: string }[];
-  const apuntadas = db.prepare("SELECT creado_en FROM credito_gasto WHERE marca_id = ? AND referencia = ? AND creado_en >= ? AND eliminado_en IS NULL");
-  const hoy = diaLocal(new Date());
-  // Solo las apuntadas hoy: las de ayer ya no cuentan en lo gastado hoy, así que tampoco se restan de lo apartado (medianoche).
-  const deHoy = (id: string, x: Parte, desde: string) =>
-    (apuntadas.all(marca_id, `jugo ${id} ${x}`, desde) as { creado_en: string }[]).filter((r) => diaLocal(new Date(r.creado_en)) === hoy).length;
-  let n = 0;
-  for (const f of filas) {
-    const p = partesDe(f.partes_json);
-    for (const x of PARTES) if (p[x]?.estado === "pendiente") n += Math.max(0, INTENTOS - deHoy(f.id, x, f.actualizado_en));
-  }
-  return n;
 }
 
 /** Saca de «en marcha» los paquetes cuyo trabajo ya no vive (con el filtro dado; sin filtro, todos los de la marca). */
@@ -257,8 +225,6 @@ export function exigirSinJugoEnMarcha(db: Database.Database, marca_id: string, c
 export function crearJugo(db: Database.Database, ids: Ids, p: VistaPreviaJugo & { contenido: Contenido }, encolar: (entrada: { jugo_id: string }) => string): { jugo_id: string; trabajo_id: string } {
   return db.transaction(() => {
     exigirSinJugoEnMarcha(db, ids.marca_id, p.contenido);
-    // Otra vez aquí, en el tramo síncrono: entre la vista previa y esto hay un await y otra confirmación pudo apartar antes.
-    exigirTopeJugo(db, ids.marca_id, p.partes.length);
     const id = nuevoId();
     const ahora = ahoraIso();
     const partes = Object.fromEntries(PARTES.map((x) => [x, { estado: p.partes.includes(x) ? "pendiente" : "no_pedida", motivo: null, codigo: null }])) as Partes;
@@ -358,9 +324,6 @@ async function hacerParte(db: Database.Database, j: FilaJugo, parte: Parte, ids:
     : promptCarrusel(db, j.marca_id, contenido.transcripcion, palabra);
   let motivo = "";
   for (let intento = 0; intento < INTENTOS; intento++) {
-    const { claude_tope_dia } = ajustesGanchos(db, j.marca_id);
-    if (llamadasClaudeHoy(db, j.marca_id) >= claude_tope_dia) return { codigo: "tope_claude", motivo: `tope de Claude de hoy alcanzado (${claude_tope_dia} llamadas)` };
-    // Se apunta en el mismo tramo síncrono que la comprobación, antes del await: dos paquetes a la vez no pasan del tope (J1).
     const gasto = contarLlamada(db, ids, j.id, parte);
     let r: Record<string, unknown>;
     try {
@@ -472,14 +435,6 @@ export function reintentarParte(db: Database.Database, marca_id: string, id: str
   const partes = partesDe(j.partes_json);
   exigirSinJugoEnMarcha(db, marca_id, { bruto_id: j.bruto_id, clip_id: j.clip_id }, id);
   if (partes[parte as Parte].estado !== "fallida") throw new ErrorApiLocal("parte_no_fallida", "Solo se reintenta una parte que ha fallado.", 409, { mensaje_en: "Only a failed part can be retried." });
-  const { claude_tope_dia } = ajustesGanchos(db, marca_id);
-  // Reserva el peor caso: la llamada y su reintento (decisión del dueño del 18-dic).
-  const hoy = llamadasClaudeHoy(db, marca_id) + llamadasApartadas(db, marca_id);
-  if (hoy + INTENTOS > claude_tope_dia) {
-    throw new ErrorApiLocal("tope_claude", `No caben hasta ${INTENTOS} llamadas a Claude (1 y su reintento): hoy llevas ${hoy} de ${claude_tope_dia}. Espera a mañana.`, 429, {
-      mensaje_en: `Up to ${INTENTOS} Claude calls (1 and its retry) don't fit: today you have used ${hoy} of ${claude_tope_dia}. Wait until tomorrow.`,
-    });
-  }
   partes[parte as Parte] = { estado: "pendiente", motivo: null, codigo: null };
   db.prepare("UPDATE jugo SET partes_json = ?, estado = 'pendiente', actualizado_en = ? WHERE id = ?").run(JSON.stringify(partes), ahoraIso(), id);
   const trabajo_id = encolar({ jugo_id: id });

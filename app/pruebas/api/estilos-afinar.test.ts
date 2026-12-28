@@ -113,11 +113,13 @@ describe("POST /api/estilos/:id/afinar/vista-previa", () => {
     expect(gastos()).toEqual([]);
   });
 
-  it("tope de Claude lleno: 429 tope_claude", async () => {
+  it("sin tope diario (28-dic): con el tope antiguo a 0 la vista previa pasa y no habla de tope", async () => {
     db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
     const r = await pedirVista(estilo());
-    expect(r.status).toBe(429);
-    expect((await r.json()).error.codigo).toBe("tope_claude");
+    expect(r.status).toBe(200);
+    const cuerpo = await r.json();
+    expect(cuerpo.que_pasara).not.toMatch(/tope/i);
+    expect(cuerpo.que_pasara_en).not.toMatch(/limit/i);
   });
 
   it("sin nota o sin nada afinable: 409 nada_que_afinar; 404 si no existe; 401 sin sesión", async () => {
@@ -214,12 +216,11 @@ describe("POST /api/estilos/:id/afinar", () => {
     expect(prompts).toEqual([]);
   });
 
-  it("el tope se mira también al confirmar", async () => {
+  it("sin tope diario (28-dic): confirmar con el tope antiguo a 0 encola igual", async () => {
     const id = estilo();
     const { token_confirmacion } = await (await pedirVista(id)).json();
     db.prepare("UPDATE marca SET claude_tope_dia = 0").run();
-    expect((await (await confirmar(id, { confirmar: true, token_confirmacion })).json()).error.codigo).toBe("tope_claude");
-    expect(prompts).toEqual([]);
+    expect((await confirmar(id, { confirmar: true, token_confirmacion })).status).toBe(202);
   });
 });
 

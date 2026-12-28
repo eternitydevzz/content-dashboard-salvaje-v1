@@ -21,7 +21,8 @@ const EDITABLES = new Set<string>([
 export const UMBRAL_PEGANDO_MINIMO = 100;
 export const UMBRAL_PEGANDO_MAXIMO = 10_000_000;
 
-/** Decisión 3.6: tope diario de llamadas a Claude (común con «Sacar todo el jugo»). */
+/** Decisión 3.6: tope diario de llamadas a Claude. Sin efecto desde el 28-dic (Claude va por el CLI de cada persona): la
+ *  columna sigue y la API lo acepta, pero nadie lo comprueba. */
 export const CLAUDE_TOPE_DIA_MAXIMO = 200;
 export const ASPECTOS_GANCHO = ["maestria", "classic"] as const;
 

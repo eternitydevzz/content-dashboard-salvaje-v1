@@ -66,10 +66,10 @@ describe('Versiones v2: las cinco herramientas', () => {
     expect(h('cambiar_edicion').esquema.properties.cambios.type).toBe('array');
   });
 
-  it('las de solo leer lo dicen; el chat dice que gasta una llamada a Claude y que hay un tope diario', () => {
+  it('las de solo leer lo dicen; el chat dice que gasta una llamada a Claude y que no hay tope diario', () => {
     for (const n of ['ver_galeria', 'listar_ediciones', 'ver_edicion']) expect(h(n).descripcion).toMatch(/Solo lee/);
     expect(h('editar_con_chat').descripcion).toMatch(/gasta una llamada a Claude/i);
-    expect(h('editar_con_chat').descripcion).toMatch(/tope diario/i);
+    expect(h('editar_con_chat').descripcion).toMatch(/sin tope diario/i);
     expect(h('cambiar_edicion').descripcion).toMatch(/sin Claude/i);
   });
 });
@@ -282,7 +282,7 @@ describe('MCP · Versiones v2', () => {
     const t = (n: string) => tools.find((x) => x.name === n)!;
     for (const n of NOMBRES) expect(t(n), n).toBeTruthy();
     expect(t('cambiar_edicion').inputSchema.properties?.cambios).toMatchObject({ type: 'array', items: { type: 'object' } });
-    expect(t('editar_con_chat').description).toMatch(/tope diario/);
+    expect(t('editar_con_chat').description).toMatch(/sin tope diario/);
   });
 
   it('cada llamada va a su ruta como claude_mcp', async () => {

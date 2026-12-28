@@ -13,21 +13,10 @@ import { useIdioma } from "./Idioma";
 import { TusGanchos, type DatosGanchos } from "./TusGanchos";
 
 const ET = "et !mb-0";
-const TOPE_MAXIMO = 200;
-
-/** El tope del campo: entero de 0 a 200, o null si no vale. */
-export function topeDiario(texto: string): number | null {
-  const limpio = texto.trim();
-  if (!/^\d+$/.test(limpio)) return null;
-  const n = Number(limpio);
-  return n <= TOPE_MAXIMO ? n : null;
-}
-
 export function AjGanchos() {
   const { t } = useIdioma();
   const { carga, recargar, refrescar } = useCarga<DatosGanchos>("/api/ganchos/aprenden");
   const [activo, setActivo] = useState(false);
-  const [tope, setTope] = useState("20");
   const [aspecto, setAspecto] = useState<"maestria" | "classic">("maestria");
   const [guardando, setGuardando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -36,7 +25,6 @@ export function AjGanchos() {
   useEffect(() => {
     if (carga.cargando || !carga.datos) return;
     setActivo(carga.datos.ganchos_ia);
-    setTope(String(carga.datos.claude_tope_dia));
     setAspecto(carga.datos.gancho_aspecto);
   }, [carga]);
 
@@ -44,14 +32,12 @@ export function AjGanchos() {
     e.preventDefault();
     setFallo(null);
     setHecho(false);
-    const n = topeDiario(tope);
-    if (n === null) return setFallo(t("v2.gan.tope_mal"));
     setGuardando(true);
-    const r = await llamar("/api/marca", { metodo: "PUT", cuerpo: { ganchos_ia: activo, claude_tope_dia: n, gancho_aspecto: aspecto } });
+    const r = await llamar("/api/marca", { metodo: "PUT", cuerpo: { ganchos_ia: activo, gancho_aspecto: aspecto } });
     setGuardando(false);
     if (r.error) return setFallo(r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
     setHecho(true);
-    refrescar(); // U6-4: el tope de «Hoy: x de y» y el bloque de abajo, con lo ya guardado
+    refrescar(); // U6-4: el bloque de abajo, con lo ya guardado
   }
 
   return (
@@ -70,12 +56,6 @@ export function AjGanchos() {
               <i aria-hidden="true" />
               <span>{t("v2.gan.activar")}</span>
             </label>
-            <div className="rejilla g2 !gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className={ET}>{t("v2.gan.tope")}</span>
-                <input id="gan-tope" value={tope} onChange={(e) => setTope(e.target.value)} inputMode="numeric" autoComplete="off" maxLength={4} aria-describedby="ayuda-gan-tope" />
-                <span id="ayuda-gan-tope" className="sub">{t("v2.gan.tope_ayuda")}</span>
-              </label>
               <label className="flex flex-col gap-1.5">
                 <span className={ET}>{t("v2.gan.aspecto")}</span>
                 <select id="gan-aspecto" value={aspecto} onChange={(e) => setAspecto(e.target.value as "maestria" | "classic")}>
@@ -83,9 +63,8 @@ export function AjGanchos() {
                   <option value="classic">{t("v2.gan.aspecto_classic")}</option>
                 </select>
               </label>
-            </div>
             <div className="fila">
-              <span className="sub">{t("v2.gan.hoy", { usadas: carga.datos.llamadas_hoy, tope: carga.datos.claude_tope_dia })}</span>
+              <span className="sub">{t("v2.gan.hoy", { usadas: carga.datos.llamadas_hoy })}</span>
               <span className="sp" />
               <button type="submit" className="btn btn-borde" disabled={guardando}><Save />{guardando ? t("g.aju_guardando") : t("v2.gan.guardar")}</button>
             </div>
@@ -101,17 +80,12 @@ export function AjGanchos() {
   );
 }
 
-/** Debajo de «Crear las 5 versiones» (diseño §6): con el interruptor encendido, qué hará Claude y cuántas llamadas quedan hoy. */
+/** Debajo de «Crear las 5 versiones» (diseño §6): con el interruptor encendido, qué hará Claude. */
 export function AvisoGanchosVersiones() {
   const { t } = useIdioma();
   const { carga } = useCarga<DatosGanchos>("/api/ganchos/aprenden");
   if (carga.cargando || !carga.datos || !carga.datos.ganchos_ia) return null;
   const d = carga.datos;
-  const texto =
-    d.quedan_hoy <= 0
-      ? t("v2.gan.aviso_tope")
-      : d.mejores.length
-        ? t("v2.gan.aviso_con", { n: d.medidos, quedan: d.quedan_hoy })
-        : t("v2.gan.aviso_sin", { minimo: d.minimo, quedan: d.quedan_hoy });
+  const texto = d.mejores.length ? t("v2.gan.aviso_con", { n: d.medidos }) : t("v2.gan.aviso_sin", { minimo: d.minimo });
   return <p className="sub mt-2">{texto}</p>;
 }

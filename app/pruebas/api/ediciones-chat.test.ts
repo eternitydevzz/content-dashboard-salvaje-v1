@@ -320,24 +320,21 @@ describe("POST /api/ediciones/:id/chat", () => {
     expect(mensajes()[1]).toMatchObject({ rol: "claude", resultado: null, edicion_nueva_id: null });
   });
 
-  it("tope diario → 429 tope_chat { tope, reinicia_en }; los mensajes de ayer no cuentan", async () => {
+  it("sin tope diario (28-dic): con MCLIPS_CHAT_TOPE_DIA=1 y mensajes de hoy de sobra, el chat sigue contestando", async () => {
     const { clip, base } = edicionBase();
-    process.env.MCLIPS_CHAT_TOPE_DIA = "2";
-    const ayer = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    process.env.MCLIPS_CHAT_TOPE_DIA = "1";
     const meter = (cuando: string) =>
       db.prepare("INSERT INTO chat_mensaje (id, marca_id, persona_id, clip_origen_id, edicion_base_id, rol, texto, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'persona', 'x', ?, ?)").run(nuevoId(), ids.marca_id, ids.persona_id, clip, base, cuando, cuando);
-    meter(ayer);
-    meter(ayer);
-    meter(new Date().toISOString());
-    claudeFalso([respuestaBuena([], "Nada que cambiar.")]);
-    expect((await chatear(base, { texto: "uno" })).status).toBe(200); // 2.º de hoy
-    const c = claudeFalso([respuestaBuena([])]);
-    const { status, cuerpo } = await chatear(base, { texto: "dos" });
-    expect(status).toBe(429);
-    expect(cuerpo.error).toMatchObject({ codigo: "tope_chat", tope: 2 });
-    expect(Date.parse(cuerpo.error.reinicia_en)).toBeGreaterThan(Date.now());
-    expect(Date.parse(cuerpo.error.reinicia_en) - Date.now()).toBeLessThanOrEqual(86_400_000);
-    expect(c.llamadas).toHaveLength(0);
+    for (let i = 0; i < 50; i++) meter(new Date().toISOString());
+    try {
+      const c = claudeFalso([respuestaBuena([], "Nada que cambiar.")]);
+      const { status, cuerpo } = await chatear(base, { texto: "uno" });
+      expect(status).toBe(200);
+      expect(cuerpo.error).toBeUndefined();
+      expect(c.llamadas).toHaveLength(1);
+    } finally {
+      delete process.env.MCLIPS_CHAT_TOPE_DIA;
+    }
   });
 
   it("texto trampa: lo de fuera de la lista no cambia aunque Claude obedezca a medias", async () => {
@@ -512,18 +509,6 @@ describe("POST /api/ediciones/:id/chat en vivo (text/event-stream)", () => {
     expect(c.llamadas).toHaveLength(2);
     expect(eventos.filter((e) => e.fase === "leyendo")).toHaveLength(2);
     expect(eventos.at(-1)).toMatchObject({ fase: "fin", status: 200 });
-  });
-
-  it("tope diario: 429 tope_chat en JSON, sin abrir el flujo ni llamar a Claude", async () => {
-    const { base } = edicionBase();
-    process.env.MCLIPS_CHAT_TOPE_DIA = "1";
-    db.prepare("INSERT INTO chat_mensaje (id, marca_id, persona_id, clip_origen_id, edicion_base_id, rol, texto, creado_en, actualizado_en) SELECT ?, marca_id, persona_id, clip_origen_id, id, 'persona', 'x', ?, ? FROM edicion WHERE id = ?").run(nuevoId(), new Date().toISOString(), new Date().toISOString(), base);
-    const c = claudeFalsoEnVivo([{ json: respuestaBuena([]) }]);
-    const r = await chatearEnVivo(base, { texto: "uno" });
-    expect(r.status).toBe(429);
-    expect(r.tipo).toContain("application/json");
-    expect(r.cuerpo.error.codigo).toBe("tope_chat");
-    expect(c.llamadas).toHaveLength(0);
   });
 
   it("un chat a la vez: mientras el flujo espera a Claude, otro pedido de la marca → 409 chat_en_curso", async () => {

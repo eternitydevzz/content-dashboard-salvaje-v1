@@ -10,7 +10,7 @@ import { exigirClaude } from "@/lib/ia";
 import { leerGanchoGuion } from "@/lib/guiones";
 import { colaDeLaApp } from "@/lib/trabajos";
 import {
-  ACCION_TOKEN, asegurarTexto, costeTexto, exigirSinGuion, exigirTopeClaude, ganchoAdaptado, leerAccion,
+  ACCION_TOKEN, asegurarTexto, costeTexto, exigirSinGuion, ganchoAdaptado, leerAccion,
   leerVideoContenido, type AccionContenido, type EntradaGuionCompetencia,
 } from "@/lib/competencia-contenido";
 
@@ -23,7 +23,6 @@ export const POST = conSesion<{ id: string }>("video_competencia.contenido", asy
   const accion = leerAccion(cuerpo.accion);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);
   const gancho = accion === "guion" ? leerGanchoGuion(cuerpo.gancho) : undefined;
-  exigirTopeClaude(ctx.db, ctx.marca_id, accion);
   if (accion === "guion") exigirSinGuion(ctx.db, ctx.marca_id, video.id);
   const coste = costeTexto(video);
   if (coste > 0) {

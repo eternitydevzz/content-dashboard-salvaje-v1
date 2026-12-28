@@ -475,8 +475,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     uso: 'mclips versiones <clip> [--titulo "…"]',
     descripcion:
       'Crea las 5 versiones de un clip (con título dibujado en las cuatro que lo llevan, si se da `titulo`: 1 a 120 caracteres). ' +
-      'Devuelve el trabajo para seguir su progreso. Con «Ganchos que aprenden» encendido, gasta 1 llamada a Claude por clip (2 si la primera respuesta no vale) ' +
-      '(cuenta en el tope diario); apagado, 0.',
+      'Devuelve el trabajo para seguir su progreso. Con «Ganchos que aprenden» encendido, gasta 1 llamada a Claude por clip (2 si la primera respuesta no vale); ' +
+      'apagado, 0. No hay tope diario.',
     confirmacion: 'no',
     esquema: esquema({ clip_id: s('Id del clip.'), titulo: s('Título para las versiones (opcional, 1 a 120 caracteres).') }, ['clip_id']),
     cli: { posicionales: ['clip_id'], opciones: { '--titulo': 'titulo' } },
@@ -997,7 +997,7 @@ export const HERRAMIENTAS: Herramienta[] = [
     uso: 'mclips ediciones <clip>',
     descripcion:
       'Árbol de ediciones de un clip (número, padre, origen, pedido, estado, estilo, trabajo y la lista de cambios de cada una), su chat de edición con Claude ' +
-      'y el uso del chat de hoy en toda la marca (hoy: usados y tope). ' +
+      'y el uso del chat de hoy en toda la marca (hoy: usados). ' +
       'Vale el clip original o uno editado (se resuelve al original). Solo lee.',
     confirmacion: 'no',
     esquema: esquema({ clip_id: s('Id del clip (original o editado).') }, ['clip_id']),
@@ -1019,10 +1019,10 @@ export const HERRAMIENTAS: Herramienta[] = [
     nombre: 'editar_con_chat',
     uso: 'mclips editar-chat <edicion> "<texto>"',
     descripcion:
-      'Pide a Claude un cambio de una edición en lenguaje normal; gasta una llamada a Claude y hay un tope diario. ' +
+      'Pide a Claude un cambio de una edición en lenguaje normal; gasta una llamada a Claude, sin tope diario. ' +
       'El texto va de 1 a 500 caracteres. Claude lo traduce a cambios y la app crea una edición nueva y la renderiza (devuelve edicion_id ' +
-      'y trabajo_id), o explica qué no se puede. La llamada usa la suscripción de este equipo, sin créditos. El tope es de mensajes por ' +
-      'marca y día: al llegar, 429 tope_chat con reinicia_en. Si sabes exactamente qué cambiar, usa cambiar_edicion, que no usa Claude.',
+      'y trabajo_id), o explica qué no se puede. La llamada usa la suscripción de este equipo, sin créditos. ' +
+      'Si sabes exactamente qué cambiar, usa cambiar_edicion, que no usa Claude.',
     confirmacion: 'no',
     esquema: esquema({ edicion_id: s('Id de la edición de la que se parte.'), texto: s('Qué cambiar, en lenguaje normal (1 a 500 caracteres).') }, [
       'edicion_id',

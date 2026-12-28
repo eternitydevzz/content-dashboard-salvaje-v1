@@ -127,18 +127,12 @@ describe("modo local", () => {
     expect(trabajos()).toBe(1);
   });
 
-  it("tope diario de Claude (necesita 2 y queda 1) → 429 tope_claude sin gasto ni trabajo", async () => {
+  it("sin tope diario (28-dic): con el tope antiguo de la marca a 0, la vista previa del clon pasa", async () => {
     guardarBranding(ids.marca_id, MARCA);
-    const id = reel();
-    const v = await pedirPrevia(id);
-    db.prepare("UPDATE marca SET claude_tope_dia = 1 WHERE id = ?").run(ids.marca_id);
-    const p = await pedirPrevia(id);
-    expect(p.status).toBe(429);
-    expect(p.cuerpo.error.codigo).toBe("tope_claude");
-    const r = await confirmar(id, { confirmar: true, token_confirmacion: v.cuerpo.token_confirmacion });
-    expect(r.status).toBe(429);
-    expect(trabajos()).toBe(0);
-    expect((db.prepare("SELECT COUNT(*) n FROM credito_gasto").get() as { n: number }).n).toBe(0);
+    db.prepare("UPDATE marca SET claude_tope_dia = 0 WHERE id = ?").run(ids.marca_id);
+    const p = await pedirPrevia(reel());
+    expect(p.status).toBe(200);
+    expect(p.cuerpo.token_confirmacion).toEqual(expect.any(String));
   });
 
   it("vídeo de otra marca → 404", async () => {

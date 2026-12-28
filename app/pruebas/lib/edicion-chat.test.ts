@@ -1,5 +1,5 @@
 // Plan Versiones v2 F7 (parte pura), diseño 2026-12-13 versiones-chat §3, §4, §8 y §10: el prompt del chat de edición,
-// el reintento, la respuesta simulada (MCLIPS_SIMULAR=1) y el tope diario.
+// el reintento, la respuesta simulada (MCLIPS_SIMULAR=1). Sin tope diario desde el 28-dic.
 import { describe, it, expect } from "vitest";
 import { traducir } from "@/i18n/textos";
 import fs from "node:fs";
@@ -15,12 +15,10 @@ import {
   TOPE_PALABRAS,
   TOPE_PEDIDO,
   TOPE_PROMPT_BYTES,
-  TOPE_DIA_POR_DEFECTO,
   construirPromptChat,
   construirPromptReintento,
   inicioDelDiaLocal,
   respuestaSimuladaChat,
-  topeDiario,
   type DatosPromptChat,
 } from "@/lib/edicion-chat";
 import { aplicarCambios, leerRespuestaChat, CLAVES_LISTA, CLAVES_PAR, CLAVES_PONER, type ContextoCambios, type EstadoEdicion } from "@/lib/edicion-cambios";
@@ -468,32 +466,6 @@ describe("respuestaSimuladaChat", () => {
   });
 });
 
-// ------------------------------------------------------------------ topes
-
-describe("topeDiario", () => {
-  it("por defecto 40", () => {
-    expect(TOPE_DIA_POR_DEFECTO).toBe(40);
-    expect(topeDiario({})).toBe(40);
-  });
-  it("MCLIPS_CHAT_TOPE_DIA entero 1–1000", () => {
-    expect(topeDiario({ MCLIPS_CHAT_TOPE_DIA: "5" })).toBe(5);
-    expect(topeDiario({ MCLIPS_CHAT_TOPE_DIA: " 1000 " })).toBe(1000);
-    expect(topeDiario({ MCLIPS_CHAT_TOPE_DIA: "1" })).toBe(1);
-  });
-  it("valores raros → 40", () => {
-    for (const v of ["0", "1001", "-3", "2.5", "abc", "", "1e2", "0x10"]) expect(topeDiario({ MCLIPS_CHAT_TOPE_DIA: v }), v).toBe(40);
-  });
-  it("sin argumento lee process.env", () => {
-    const antes = process.env.MCLIPS_CHAT_TOPE_DIA;
-    process.env.MCLIPS_CHAT_TOPE_DIA = "7";
-    try {
-      expect(topeDiario()).toBe(7);
-    } finally {
-      if (antes === undefined) delete process.env.MCLIPS_CHAT_TOPE_DIA;
-      else process.env.MCLIPS_CHAT_TOPE_DIA = antes;
-    }
-  });
-});
 
 describe("inicioDelDiaLocal", () => {
   it("ISO UTC de las 00:00 hora local del mismo día", () => {

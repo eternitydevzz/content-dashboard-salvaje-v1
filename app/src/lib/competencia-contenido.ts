@@ -1,6 +1,6 @@
 // Pasar a contenido desde un reel de la competencia (diseño 2026-12-18 §7.1–7.3 y §7.5): texto del reel (transcripción de
 // ScrapeCreators, nunca se baja el reel como bruto), gancho adaptado a la marca y guion completo (trabajo competencia_guion).
-// Cada llamada a Claude cuenta en el tope diario con servicio claude_competencia.
+// Cada llamada a Claude se apunta con servicio claude_competencia (sin tope diario desde el 28-dic).
 import type Database from "better-sqlite3";
 import type { IdiomaTextos } from "@/contratos/tipos";
 import { ErrorApiLocal } from "./api";
@@ -13,7 +13,7 @@ import { leerMarca } from "./marca";
 import { pedirJsonAClaude, respuestaInvalida } from "./ia";
 import { DESCRIPCION_TIPO, TOPE_TEXTO_GANCHO } from "./ganchos";
 import { TIPOS_GANCHO, esTipoGancho, type TipoGancho } from "./ganchos-calculos";
-import { ajustesGanchos, contarLlamada, descontarSiNoLlego, llamadasClaudeHoy } from "./ganchos-aprenden";
+import { contarLlamada, descontarSiNoLlego } from "./ganchos-aprenden";
 import { GANCHO_PALABRAS, IDIOMA_EN_PROMPT, avisoIdioma, crearEstructura, crearGuion, marcaEnPrompt, normalizarAI } from "./guiones";
 import { crearClienteScrapeCreators, MAX_SEGUNDOS_TRANSCRIPCION } from "@/integraciones/scrapecreators/cliente";
 
@@ -21,7 +21,7 @@ type Ids = { marca_id: string; persona_id: string };
 
 export const ACCIONES_CONTENIDO = ["texto", "gancho", "guion"] as const;
 export type AccionContenido = (typeof ACCIONES_CONTENIDO)[number];
-/** Llamadas a Claude de cada acción (diseño §4): cuentan en `claude_tope_dia`. */
+/** Llamadas a Claude de cada acción (diseño §4). */
 export const LLAMADAS_CLAUDE: Record<AccionContenido, number> = { texto: 0, gancho: 1, guion: 2 };
 export const SITIO_GANCHO_ADAPTADO = "competencia.gancho_adaptado";
 export const SERVICIO_COMPETENCIA = "claude_competencia";
@@ -64,38 +64,6 @@ const usaElPie = (v: VideoContenido) => v.red === "instagram" && (v.duracion_s ?
 export function costeTexto(v: VideoContenido): 0 | 1 {
   // transcripcion '' = ya se pagó y salió vacía (reel sin voz): no se vuelve a pedir.
   return v.transcripcion != null || usaElPie(v) ? 0 : 1;
-}
-
-/**
- * Llamadas a Claude que aún harán los guiones y clones de Competencia en cola o en curso (2 cada uno, menos las que ya
- * anotaron). Sin esto, varios encolados seguidos pasan todos la comprobación con el mismo llamadasClaudeHoy.
- */
-export function llamadasClaudeReservadas(db: Database.Database, marca_id: string): number {
-  const f = db
-    .prepare(
-      `SELECT COALESCE(SUM(MAX(0, 2 - (SELECT COUNT(*) FROM credito_gasto g WHERE g.marca_id = t.marca_id AND g.servicio = '${SERVICIO_COMPETENCIA}'
-                AND g.eliminado_en IS NULL AND g.creado_en >= t.creado_en
-                AND (CASE WHEN t.tipo = 'competencia_guion'
-                          THEN g.referencia IN ('estructura ' || json_extract(t.entrada_json, '$.video_competencia_id'), 'guion ' || json_extract(t.entrada_json, '$.video_competencia_id'))
-                          ELSE g.referencia = 'estilo_enlace ' || json_extract(t.entrada_json, '$.estilo_id') END)))), 0) n
-         FROM trabajo t
-        WHERE t.marca_id = ? AND t.estado IN ('en_cola','en_curso') AND t.eliminado_en IS NULL
-          AND (t.tipo = 'competencia_guion' OR (t.tipo = 'estilo_enlace' AND json_extract(t.entrada_json, '$.video_competencia_id') IS NOT NULL))`,
-    )
-    .get(marca_id) as { n: number };
-  return f.n;
-}
-
-/** 429 tope_claude si la acción pasaría del tope diario de llamadas a Claude. */
-export function exigirTopeClaude(db: Database.Database, marca_id: string, accion: AccionContenido): void {
-  const n = LLAMADAS_CLAUDE[accion];
-  if (!n) return;
-  const { claude_tope_dia } = ajustesGanchos(db, marca_id);
-  if (llamadasClaudeHoy(db, marca_id) + llamadasClaudeReservadas(db, marca_id) + n > claude_tope_dia) {
-    throw new ErrorApiLocal("tope_claude", `Hoy ya has usado las ${claude_tope_dia} ideas con IA. Vuelve mañana.`, 429, {
-      mensaje_en: `You have already used today's ${claude_tope_dia} AI ideas. Come back tomorrow.`,
-    });
-  }
 }
 
 /** 409 guion_en_curso si ya hay un guion de ese reel en cola o en curso. Llamarla justo antes de encolar, sin await en medio. */

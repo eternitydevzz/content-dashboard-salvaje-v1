@@ -137,7 +137,7 @@ describe("errores del chat", () => {
     expect(claveErrorChat("edicion_en_curso")).toBe("v2.err.edicion_en_curso");
     expect(claveErrorChat("claude_no_conectado")).toBe("v2.err.claude_no_conectado");
     expect(claveErrorChat("cambio_invalido")).toBe("v2.err.cambio_invalido");
-    expect(claveErrorChat("tope_chat")).toBe("v2.err.tope_chat");
+    expect(claveErrorChat("tope_chat")).toBeNull(); // sin tope desde el 28-dic
     expect(claveErrorChat("respuesta_invalida")).toBe("v2.err.respuesta_invalida");
     expect(claveErrorChat("sin_conexion")).toBe("v2.err.sin_conexion");
     expect(claveErrorChat("no_encontrado")).toBe("v2.err.no_encontrado");
@@ -323,8 +323,8 @@ describe("describir un cambio (lista de cambios de cada edición)", () => {
 });
 
 describe("revisión v2: estudio", () => {
-  it("leerEstudio lee hoy { usados, tope } (tope del chat POR MARCA); sin él, null", () => {
-    expect(leerEstudio({ ...ESTUDIO, hoy: { usados: 7, tope: 40 } })!.hoy).toEqual({ usados: 7, tope: 40 });
+  it("leerEstudio lee hoy { usados } (mensajes de la MARCA, sin tope); sin él, null", () => {
+    expect(leerEstudio({ ...ESTUDIO, hoy: { usados: 7 } })!.hoy).toEqual({ usados: 7 });
     expect(leerEstudio(ESTUDIO)!.hoy).toBeNull();
     expect(leerEstudio({ ...ESTUDIO, hoy: { usados: "x" } })!.hoy).toBeNull();
   });

@@ -21,10 +21,8 @@ export interface Medido {
 /** La respuesta de GET /api/ganchos/aprenden. */
 export interface DatosGanchos {
   ganchos_ia: boolean;
-  claude_tope_dia: number;
   gancho_aspecto: "maestria" | "classic";
   llamadas_hoy: number;
-  quedan_hoy: number;
   medidos: number;
   minimo: number;
   mejores: Medido[];

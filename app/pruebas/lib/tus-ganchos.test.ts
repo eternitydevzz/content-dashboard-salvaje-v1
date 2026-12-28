@@ -37,10 +37,8 @@ async function esperar(condicion: () => unknown, que: string) {
 
 const BASE = {
   ganchos_ia: true,
-  claude_tope_dia: 20,
   gancho_aspecto: "maestria",
   llamadas_hoy: 3,
-  quedan_hoy: 17,
   medidos: 0,
   minimo: 5,
   mejores: [] as unknown[],

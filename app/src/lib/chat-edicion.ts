@@ -27,7 +27,7 @@ export function chatEnVuelo(): Set<string> {
   return (g[CLAVE_EN_VUELO] ??= new Set<string>());
 }
 
-// ------------------------------------------------------------------ tope diario (§8)
+// ------------------------------------------------------------------ mensajes de hoy (§8; sin tope desde el 28-dic)
 
 /** Mensajes de la persona al chat de la marca desde las 00:00 hora local de hoy. */
 export function mensajesDeHoy(db: Database.Database, marca_id: string, desde: string): number {

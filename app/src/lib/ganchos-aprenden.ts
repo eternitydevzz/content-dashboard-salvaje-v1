@@ -1,8 +1,8 @@
 // Ganchos que aprenden (decisión 3.6; diseño docs/superpowers/specs/2026-12-16-ganchos-que-aprenden-design.md, método de
 // MaesTrials: referencias/maestrials/fase3/variar.py, ejemplos_de_ganchos). Al crear las 5 versiones de un clip, Claude
 // (la sesión del propio usuario, `claude -p`) escribe 5 ganchos mirando la transcripción y los 6 ganchos que más vistas
-// sacaron a las 24 h y los 4 que menos. Opt-in por marca (marca.ganchos_ia), con tope diario de llamadas
-// (marca.claude_tope_dia, común con «Sacar todo el jugo») contado en credito_gasto (servicio claude_*). Si algo falla, cae a
+// sacaron a las 24 h y los 4 que menos. Opt-in por marca (marca.ganchos_ia); cada llamada se apunta
+// en credito_gasto (servicio claude_*), sin tope diario desde el 28-dic (va por el CLI de cada persona). Si algo falla, cae a
 // las plantillas con un aviso: nunca deja el clip sin versiones.
 import type Database from "better-sqlite3";
 import type { IdiomaTextos } from "@/contratos/tipos";
@@ -11,7 +11,6 @@ import { pedirJsonAClaude } from "./ia";
 import { IDIOMA_EN_PROMPT, avisoIdioma } from "./guiones";
 import { mesLocal, ZONA_APP } from "./fechas";
 import { nuevoId } from "./ulid";
-import { llamadasApartadas } from "./jugo";
 
 export type OrigenGancho = "plantilla" | "primera_frase" | "ia" | "manual";
 export type AspectoGancho = "maestria" | "classic";
@@ -259,18 +258,17 @@ export function llamadasClaudeHoy(db: Database.Database, marca_id: string, ahora
 
 export interface AjustesGanchos {
   ganchos_ia: boolean;
-  claude_tope_dia: number;
   gancho_aspecto: AspectoGancho;
 }
 
 export function ajustesGanchos(db: Database.Database, marca_id: string): AjustesGanchos {
-  const f = db.prepare("SELECT ganchos_ia, claude_tope_dia, gancho_aspecto FROM marca WHERE id = ?").get(marca_id) as
-    | { ganchos_ia: number; claude_tope_dia: number; gancho_aspecto: AspectoGancho }
+  const f = db.prepare("SELECT ganchos_ia, gancho_aspecto FROM marca WHERE id = ?").get(marca_id) as
+    | { ganchos_ia: number; gancho_aspecto: AspectoGancho }
     | undefined;
-  return { ganchos_ia: f?.ganchos_ia === 1, claude_tope_dia: f?.claude_tope_dia ?? 20, gancho_aspecto: f?.gancho_aspecto ?? "maestria" };
+  return { ganchos_ia: f?.ganchos_ia === 1, gancho_aspecto: f?.gancho_aspecto ?? "maestria" };
 }
 
-/** Anota 1 llamada a Claude en credito_gasto y devuelve el id de la fila, para quitarla si no llega a Claude. `servicio` debe empezar por «claude_» para contar en el tope diario. */
+/** Anota 1 llamada a Claude en credito_gasto y devuelve el id de la fila, para quitarla si no llega a Claude. `servicio` debe empezar por «claude_» para contar en las llamadas de hoy. */
 export function contarLlamada(db: Database.Database, ids: { marca_id: string; persona_id: string }, referencia: string, servicio: `claude_${string}` = SERVICIO_GANCHOS): string {
   const t = new Date().toISOString();
   const id = nuevoId();
@@ -299,7 +297,7 @@ const INTENTOS = 2; // la llamada y 1 reintento (diseño §4)
 
 /**
  * La llamada del trabajo «versiones» (diseño §4): apagado → nada; encendido → 1 llamada (y 1 reintento si la respuesta no
- * vale), dentro del tope diario. Cualquier fallo (tope, Claude sin sesión, cuota, red, respuesta mala) cae a las plantillas
+ * vale). Cualquier fallo (Claude sin sesión, cuota, red, respuesta mala) cae a las plantillas
  * con un aviso; nunca lanza.
  */
 export async function pedirGanchos(
@@ -314,11 +312,6 @@ export async function pedirGanchos(
   let llamadas = 0;
   let motivo = "";
   for (let intento = 0; intento < INTENTOS; intento++) {
-    // Lo apartado por los paquetes del jugo en marcha tampoco se gasta aquí: si no, una parte suya fallaría con tope_claude.
-    if (llamadasClaudeHoy(db, ids.marca_id) + llamadasApartadas(db, ids.marca_id) >= ajustes.claude_tope_dia) {
-      return { ganchos: null, aviso: `Tope de Claude de hoy alcanzado (${ajustes.claude_tope_dia} llamadas): los ganchos salen de las plantillas.`, llamadas };
-    }
-    // Se apunta en el mismo tramo síncrono que la comprobación, antes del await: con el jugo a la vez no se pasa del tope (J1).
     const gasto = contarLlamada(db, ids, `ganchos clip ${p.clip_id}`);
     llamadas++;
     let respuesta: Record<string, unknown>;

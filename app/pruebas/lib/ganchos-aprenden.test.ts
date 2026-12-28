@@ -189,28 +189,13 @@ describe("pedirGanchos (local, con Claude falso)", () => {
     expect(llamadas).toBe(2);
   });
 
-  it("tope alcanzado: no llama y avisa", async () => {
-    db.prepare("UPDATE marca SET ganchos_ia = 1, claude_tope_dia = 1").run();
-    await pedir();
-    const r = await pedir();
-    expect(r).toMatchObject({ ganchos: null, llamadas: 0 });
-    expect(r.aviso).toMatch(/Tope de Claude de hoy alcanzado/);
-    expect(llamadas).toBe(1);
-  });
-
-  it("revisión J1·3: dos peticiones a la vez con el contador en tope−1: solo una llama (se apunta antes de esperar a Claude)", async () => {
-    db.prepare("UPDATE marca SET ganchos_ia = 1, claude_tope_dia = 2").run();
-    await pedir(); // contador en 1 = tope − 1
-    const r = await Promise.all([pedir(), pedir()]);
-    expect(llamadas).toBe(2);
-    expect(llamadasClaudeHoy(db, "M")).toBe(2);
-    expect(r.map((x) => x.llamadas).sort()).toEqual([0, 1]);
-  });
-
-  it("tope 0: nunca llama", async () => {
+  it("sin tope diario (28-dic): con el tope antiguo de la marca a 0 sigue llamando, y cada petición llama", async () => {
     db.prepare("UPDATE marca SET ganchos_ia = 1, claude_tope_dia = 0").run();
-    expect((await pedir()).llamadas).toBe(0);
-    expect(llamadas).toBe(0);
+    const r = await Promise.all([pedir(), pedir(), pedir()]);
+    expect(r.map((x) => x.llamadas)).toEqual([1, 1, 1]);
+    expect(r.every((x) => x.aviso === null)).toBe(true);
+    expect(llamadas).toBe(3);
+    expect(llamadasClaudeHoy(db, "M")).toBe(3);
   });
 
   it("Claude sin conectar: plantillas y aviso con el código, sin contar llamada", async () => {
