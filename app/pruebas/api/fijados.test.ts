@@ -538,6 +538,15 @@ describe("fijados en Zernio (P4-3)", () => {
     expect(fila(id)).toMatchObject({ estado: "fallida", zernio_post_id: null });
   });
 
+  it("si mientras se mira en Zernio el fijado se reenvía, la respuesta del envío viejo no toca el nuevo", async () => {
+    crear = () => g(202, { id: "VIEJO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
+    const id = await unFijado();
+    await publicarIds([id]);
+    porId.VIEJO = { get id() { db.prepare("UPDATE fijado SET zernio_post_id = 'NUEVO' WHERE id = ?").run(id); return "VIEJO"; }, status: "failed", platforms: [] };
+    await fijados.GET(peticion("GET", "/api/fijados", { cookie }));
+    expect(fila(id)).toMatchObject({ estado: "en_zernio", zernio_post_id: "NUEVO" });
+  });
+
   it("un 409 (ya estaba publicada) cuenta como hecho: con su post queda publicado, no «Falló»", async () => {
     crear = () => duplicado("P409");
     const id = await unFijado("Ya estaba");

@@ -13,7 +13,7 @@ import * as lista from "@/app/api/publicaciones/route";
 import { nuevoId } from "@/lib/ulid";
 import { guardarClave } from "@/lib/conexiones";
 import { leerMetricasAhora } from "@/lib/metricas";
-import { seguirPublicacion } from "@/lib/estado-publicacion";
+import { aplicarEstadoPost, seguirPublicacion } from "@/lib/estado-publicacion";
 import { prepararPublicacion, publicar } from "@/lib/publicaciones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import obtenerParcial from "@/integraciones/zernio/grabadas/obtener-post-parcial.json";
@@ -154,6 +154,16 @@ describe("hallazgo 2: seguir una publicación que Zernio aún no ha terminado", 
     expect(motivo(parcial)).toContain("instagram: Media processing failed: video too short for Reels");
     expect(await seguirPublicacion(db, ids, cancelada, { fetch: f.fetch, simular: false, ...sinEspera })).toBe("fallida");
     expect(motivo(cancelada)).toContain("cancelled");
+  });
+
+  it("una respuesta que llega tarde, de un envío anterior, no toca el envío nuevo (ni lo da por fallido ni por publicado)", async () => {
+    const p = pub({ estado: "pendiente", zernio: "NUEVO", publicada_en: null });
+    for (const status of ["failed", "published"]) expect(aplicarEstadoPost(db, ids, p, { id: "VIEJO", status }, "prueba")).toBeNull();
+    expect(fila(p)).toMatchObject({ estado: "pendiente", error_id: null });
+    // Y si se está reenviando (sin id todavía), tampoco.
+    db.prepare("UPDATE publicacion SET zernio_post_id = NULL WHERE id = ?").run(p);
+    expect(aplicarEstadoPost(db, ids, p, { id: "VIEJO", status: "failed" }, "prueba")).toBeNull();
+    expect(fila(p).estado).toBe("pendiente");
   });
 
   it("un fallo de red no lanza: sigue pendiente (la lectura horaria lo recoge)", async () => {

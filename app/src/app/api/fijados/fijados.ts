@@ -491,16 +491,16 @@ export async function actualizarFijadosEnZernio(db: Database.Database, marca_id:
       registrarError(db, { marca_id, persona_id, sitio: "fijados.actualizar", texto: `No pude mirar en Zernio los fijados pendientes: ${(e as Error)?.message || String(e)}` });
       return;
     }
-    const sigue = "id = ? AND estado = 'en_zernio'";
+    const sigue = "id = ? AND estado = 'en_zernio' AND zernio_post_id = ?"; // y no se ha reenviado mientras se miraba
     const ids = { id: f.id, marca_id, persona_id, cuenta_social_id: f.cuenta_social_id };
     if (post?.status === "published") {
       const cuando = horaPublicacion(post) ?? ahoraIso();
-      if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id).changes) {
+      if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id, f.zernio_post_id).changes) {
         subirAlCentral(db, ids, "publicada", f.zernio_post_id, cuando);
       }
     } else if (post?.status === "failed" || post?.status === "partial" || post?.status === "cancelled") {
       const motivo = (post.platforms ?? []).map((x) => x.error?.message).filter(Boolean).join("; ") || "Zernio no pudo publicarlo.";
-      if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id).changes) {
+      if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id, f.zernio_post_id).changes) {
         subirAlCentral(db, ids, "fallida", f.zernio_post_id, null); // estaba en el central como pendiente
       }
     }
