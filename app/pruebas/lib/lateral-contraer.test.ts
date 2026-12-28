@@ -1,5 +1,5 @@
-// Front fácil, Fase 1 (docs/superpowers/plans/2026-12-20-front-facil.md): la barra lateral se pliega a solo iconos, se recuerda en
-// localStorage["mclips_lateral"] y SCRIPT_LATERAL la aplica en el <head> antes de pintar (como el tema). Por debajo de 900 px, nada.
+// 5B.4 · Menú flotante: 72 px y, con el ratón encima o el foco del teclado dentro, 240 px por encima del contenido. Por debajo de
+// 1024 px es el cajón. Se quitó el botón de plegar y su memoria (decisión de Cristian, 28-dic). El movimiento se mira a ojo (5B.10).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, type EstadoCabecera } from "@/componentes/Cabecera";
-import { CLASE_PLEGADO, CLAVE_LATERAL, SCRIPT_LATERAL, aplicarPlegado, guardarPlegado, leerPlegado } from "@/lib/lateral";
+import { NAVEGACION, type EnlaceNav } from "@/componentes/navegacion";
+import { enlacesDe, menuDe } from "@/componentes/navegacion-v2";
+import { ROLES } from "@/lib/central/tipos";
 import { TEXTOS } from "@/i18n/textos";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -15,139 +17,61 @@ afterEach(() => vi.unstubAllGlobals());
 const raiz = path.resolve(__dirname, "../..");
 const leer = (r: string) => fs.readFileSync(path.join(raiz, r), "utf8");
 
-function raizFalsa() {
-  const clases = new Set<string>();
-  return { clases, classList: { toggle: (c: string, f: boolean) => (f ? clases.add(c) : clases.delete(c), f) } };
-}
-
-function ejecutarScript(guardado: string | null, roto = false) {
-  const html = raizFalsa();
-  const ls = roto ? { getItem: () => { throw new Error("bloqueado"); } } : { getItem: (k: string) => (k === CLAVE_LATERAL ? guardado : null) };
-  new Function("localStorage", "document", SCRIPT_LATERAL)(ls, { documentElement: html });
-  return html.clases;
-}
-
-describe("lib/lateral · preferencia", () => {
-  it("abierta por defecto; plegada solo con «plegado»", () => {
-    expect(CLAVE_LATERAL).toBe("mclips_lateral");
-    expect(leerPlegado({ getItem: () => null })).toBe(false);
-    expect(leerPlegado({ getItem: () => "abierto" })).toBe(false);
-    expect(leerPlegado({ getItem: () => "plegado" })).toBe(true);
-    expect(leerPlegado({ getItem: () => { throw new Error("x"); } })).toBe(false);
-    expect(leerPlegado(null)).toBe(false);
-  });
-
-  it("guarda «plegado» / «abierto» y no rompe sin almacén", () => {
-    const datos = new Map<string, string>();
-    const a = { setItem: (k: string, v: string) => void datos.set(k, v) };
-    guardarPlegado(a, true);
-    expect(datos.get(CLAVE_LATERAL)).toBe("plegado");
-    guardarPlegado(a, false);
-    expect(datos.get(CLAVE_LATERAL)).toBe("abierto");
-    expect(() => guardarPlegado({ setItem: () => { throw new Error("x"); } }, true)).not.toThrow();
-  });
-
-  it("aplicarPlegado pone y quita la clase de <html>", () => {
-    const r = raizFalsa();
-    aplicarPlegado(r, true);
-    expect(r.clases.has(CLASE_PLEGADO)).toBe(true);
-    aplicarPlegado(r, false);
-    expect(r.clases.has(CLASE_PLEGADO)).toBe(false);
-  });
-});
-
-describe("SCRIPT_LATERAL (antes de pintar)", () => {
-  it("hace lo mismo que leerPlegado + aplicarPlegado", () => {
-    expect(ejecutarScript("plegado").has(CLASE_PLEGADO)).toBe(true);
-    expect(ejecutarScript("abierto").has(CLASE_PLEGADO)).toBe(false);
-    expect(ejecutarScript(null).has(CLASE_PLEGADO)).toBe(false);
-    expect(() => ejecutarScript(null, true)).not.toThrow();
-  });
-
-  it("va en el <head> del layout, junto al del tema", () => {
-    const layout = leer("src/app/layout.tsx");
-    expect(layout).toMatch(/import \{ SCRIPT_LATERAL \} from "@\/lib\/lateral"/);
-    const head = layout.slice(layout.indexOf("<head>"), layout.indexOf("</head>"));
-    expect(head).toContain("__html: SCRIPT_TEMA");
-    expect(head).toContain("__html: SCRIPT_LATERAL");
-  });
-});
-
 const estado: EstadoCabecera = { sesion: true, nombre: "Marca", email: "a@b.test", errores: 3 };
 const pintar = (e: EstadoCabecera = estado) => {
   vi.stubGlobal("localStorage", { getItem: () => null });
   return renderToStaticMarkup(createElement(ProveedorIdioma, null, createElement(CabeceraVista, { ruta: "/", estado: e }, createElement("p", null, "C"))));
 };
+const menu = (html: string) => html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
 
-describe("Cabecera · botón para plegar", () => {
-  it("está junto al logo, con aria-expanded y «Contraer el menú»", () => {
+describe("menú flotante · enlaces", () => {
+  const conNombre = (html: string, enlaces: EnlaceNav[]) => {
+    const pintados = [...menu(html).matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+    expect(pintados.map((a) => a.match(/href="([^"]*)"/)![1].replaceAll("&amp;", "&"))).toEqual(enlaces.map((e) => e.href));
+    enlaces.forEach((e, i) => expect(pintados[i]).toContain(`aria-label="${TEXTOS.es[e.clave]}`));
+  };
+  it("modo local: todos los de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), NAVEGACION));
+  it.each(ROLES)("modo central, %s: todos los de su menú, con su nombre", (rol) => conNombre(pintar({ ...estado, rol, quien: "Ana" }), enlacesDe(menuDe(rol))));
+
+  it("el logo lleva el nombre de la marca y el contador de Errores va entero en el aria-label", () => {
     const html = pintar();
-    const marca = html.slice(html.indexOf('class="marca"'), html.indexOf("<nav"));
-    // Plegada solo queda el logo: el enlace lleva el nombre de la marca.
-    expect(marca).toMatch(/<a [^>]*aria-label="Marca"[^>]*href="\/"|<a [^>]*href="\/"[^>]*aria-label="Marca"/);
-    expect(marca).toMatch(/<button[^>]*class="ic plegar"[^>]*aria-expanded="true"[^>]*aria-controls="lateral"[^>]*aria-label="Contraer el menú"/);
-  });
-
-  it("cada enlace lleva aria-label y data-tip; el nombre va en .txt (lo que se esconde al plegar)", () => {
-    const html = pintar();
-    const nav = html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
-    const enlaces = [...nav.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
-    expect(enlaces.length).toBeGreaterThan(5);
-    for (const a of enlaces) {
-      expect(a).toMatch(/aria-label="[^"]+"/);
-      expect(a).toMatch(/data-tip="[^"]+"/);
-    }
-    expect(nav).toContain('<span class="txt">Inicio</span>');
-  });
-
-  it("el contador de Errores: número a la vista (punto al plegar) y entero en el aria-label", () => {
-    const nav = pintar().split("<nav")[1];
-    expect(nav).toMatch(/<a [^>]*aria-label="Errores · 3 sin arreglar"[^>]*data-tip="Errores"/);
-    expect(nav).toMatch(/<span class="num" aria-hidden="true">3<\/span>/);
-  });
-
-  it("modo central: el selector de cliente va en .selector-lateral (se esconde al plegar)", () => {
-    const html = pintar({ ...estado, rol: "superadmin", quien: "Ana" });
-    expect(html).toContain('class="selector-lateral"');
-    expect(html).toContain('class="ic plegar"');
-    expect(html.split("<nav")[1]).toMatch(/data-tip=/);
-  });
-
-  it("textos es/en", () => {
-    expect(TEXTOS.es["lat.contraer"]).toBe("Contraer el menú");
-    expect(TEXTOS.es["lat.abrir"]).toBe("Abrir el menú");
-    expect(TEXTOS.en["lat.contraer"]).toBe("Collapse menu");
-    expect(TEXTOS.en["lat.abrir"]).toBe("Expand menu");
+    expect(html.slice(html.indexOf('class="marca"'), html.indexOf("<nav"))).toMatch(/<a [^>]*aria-label="Marca"/);
+    expect(menu(html)).toMatch(/<a [^>]*aria-label="Errores · 3 sin arreglar"/);
+    expect(menu(html)).toMatch(/<span class="num" aria-hidden="true">3<\/span>/);
   });
 });
 
-describe("globals.css · bloque front-facil:L", () => {
+describe("menú flotante · sin botón de plegar ni memoria", () => {
+  it("no queda el botón, ni lateral.ts, ni su script en el <head>", () => {
+    expect(pintar()).not.toMatch(/plegar|Contraer el menú/);
+    expect(fs.existsSync(path.join(raiz, "src/lib/lateral.ts"))).toBe(false);
+    for (const r of ["src/app/layout.tsx", "src/componentes/Cabecera.tsx", "src/app/globals.css"]) expect(leer(r), r).not.toMatch(/SCRIPT_LATERAL|lib\/lateral|plegar|plegado/i);
+  });
+});
+
+describe("menú flotante · globals.css", () => {
   const css = leer("src/app/globals.css");
-  const bloque = css.slice(css.indexOf("/* front-facil:L"));
-
-  it("existe, al final y en @layer components", () => {
-    expect(css.indexOf("/* front-facil:L")).toBeGreaterThan(0);
-    expect(bloque).toMatch(/^\/\* front-facil:L[\s\S]*?\*\/\s*@layer components \{/);
+  const dock = css.slice(css.indexOf("/* 5B.4"));
+  it("desde 1024 px flota: 72 px, y 240 px con el ratón encima o con el foco del teclado dentro", () => {
+    expect(dock).toMatch(/^\/\* 5B\.4[\s\S]*?\*\/\s*@media \(min-width: 1024px\) \{/);
+    expect(dock).toMatch(/\n\.lateral \{ position: fixed;[^}]* width: 72px;/);
+    expect(dock).toMatch(/\n\.lateral:is\(:hover, :has\(:focus-visible\)\) \{ width: 240px;/);
   });
-
-  it("plegada mide 78 px y solo desde 900 px (el cajón móvil no cambia)", () => {
-    const media = bloque.indexOf("@media (min-width: 900px)");
-    expect(media).toBeGreaterThan(0);
-    expect(bloque.slice(media)).toMatch(/\.lateral-plegado \.lateral \{ width: 78px;/);
-    // Fuera del @media solo está el botón escondido (no hay botón de plegar en el cajón).
-    expect(bloque.slice(0, media)).not.toContain(".lateral-plegado");
-    expect(bloque.slice(0, media)).toMatch(/\.plegar \{ display: none;/);
+  it("no empuja el contenido: el hueco es fijo y el contenido mide 1200 px como máximo", () => {
+    expect(dock).toMatch(/\n\.app:not\(\.app-sin-sesion\) \{ padding-left: 100px; \}/);
+    expect(css).toMatch(/\n\.principal \{[^}]*max-width: 1200px;/);
   });
-
-  it("esconde textos y grupos (raya fina), punto en el contador y nombre al pasar el ratón o con el foco", () => {
-    expect(bloque).toMatch(/\.lateral-plegado \.lateral \.txt, \.lateral-plegado \.nav \.grupo/);
-    expect(bloque).toMatch(/\.lateral-plegado \.nav \[role="group"\] \{ border-top: 1px solid var\(--borde\)/);
-    expect(bloque).toMatch(/\.lateral-plegado \.nav \.num \{ width: 8px; height: 8px;[^}]*font-size: 0;/);
-    expect(bloque).toMatch(/\.lateral-plegado \.nav a\[data-tip\]:is\(:hover, :focus-visible\)::after \{ content: attr\(data-tip\);/);
-    // A la altura del enlace aunque el menú esté desplazado: --tip-y lo pone la Cabecera al pasar el ratón o enfocar.
-    expect(bloque).toMatch(/::after \{[^}]*top: var\(--tip-y, 50%\);/);
-    const cabecera = leer("src/componentes/Cabecera.tsx");
-    expect(cabecera).toMatch(/onMouseOver=\{colocarTip\} onFocus=\{colocarTip\}/);
-    expect(cabecera).toContain('setProperty("--tip-y"');
+  it("cerrado, los nombres se esconden sin quitarlos del foco (nada de display: none ni visibility)", () => {
+    const cerrado = dock.slice(0, dock.indexOf("\n}\n")).split("\n").filter((l) => l.startsWith(".lateral:not(:hover)"));
+    expect(cerrado.length).toBeGreaterThan(0);
+    for (const l of cerrado) expect(l).not.toMatch(/display: none|visibility/);
+  });
+  it("por debajo de 1024 px es el cajón, también en el matchMedia de la Cabecera", () => {
+    expect(css).toMatch(/@media \(max-width: 1023px\) \{\s*\.lateral \{ position: fixed;/);
+    expect(leer("src/componentes/Cabecera.tsx")).toContain('matchMedia("(min-width: 1024px)")');
+  });
+  it("la cabecera es una píldora pegada arriba, y lo que se enfoca no queda debajo de ella", () => {
+    expect(css).toMatch(/\n\.cabecera \{ border-radius: 99px;[^}]*position: sticky; top: 12px;/);
+    expect(css).toMatch(/\nhtml \{ scroll-padding-top: /);
   });
 });
