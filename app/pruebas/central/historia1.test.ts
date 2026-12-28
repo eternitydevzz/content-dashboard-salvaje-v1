@@ -21,7 +21,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vites
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { peticion, params } from "../ayuda";
 import { entrarComo } from "../central-fixtura";
-import { URL_CENTRAL, ANON, JOHN, CUENTA_MATEO, PUB_MATEO, PUB_LUCIA, PUB_ANA, SEMILLA, servicio, nuevoEquipo, en, type Equipo, type Persona } from "./ayuda-central";
+import { URL_CENTRAL, ANON, JOHN, CUENTA_MATEO, PUB_MATEO, PUB_LUCIA, PUB_ANA, SEMILLA, servicio, nuevoEquipo, en, cerrarPublicada, type Equipo, type Persona } from "./ayuda-central";
 import { vaciarBandeja } from "@/lib/central/bandeja";
 import { tokenCentralDe } from "@/lib/central/sesion-central";
 import { sincronizarCuentas } from "@/lib/central/cuentas-central";
@@ -44,6 +44,10 @@ import * as publicarRuta from "@/app/api/publicaciones/route";
 import * as conexionRuta from "@/app/api/conexiones/[servicio]/route";
 import * as panelRuta from "@/app/api/central/panel/route";
 import * as publicadoRuta from "@/app/api/central/publicado/route";
+
+// Zernio v2: tras un envío inmediato la app pregunta a Zernio a los 5 s y pondría la hora de ese momento a mitad de la prueba.
+// Aquí no sigue sola: cada publicación se cierra a mano con cerrarPublicada (aplicarEstadoPost).
+vi.mock("@/lib/estado-publicacion", async (original) => ({ ...(await original<typeof import("@/lib/estado-publicacion")>()), seguirPublicacion: async () => "pendiente" }));
 
 // Las versiones son vídeo de verdad (ffmpeg y motores Python): con el Mac cargado, unos minutos.
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 180_000 });
@@ -292,7 +296,7 @@ sys.exit(motor.ejecutar("transcribir", trabajo))
           expect(r.status, await r.clone().text()).toBe(201);
           return (await json(r)).publicacion as { id: string; estado: string };
         });
-        expect(p.estado).toBe("publicada");
+        expect(p.estado).toBe("pendiente"); // Zernio v2: se confirma después
         publicadas.push({ id: p.id, cuenta });
       }
     }
@@ -308,8 +312,10 @@ sys.exit(motor.ejecutar("transcribir", trabajo))
     expect(new Set(publicadas.map((p) => p.cuenta))).toEqual(new Set([CUENTA_MATEO, cuentaDos]));
   });
 
-  /** «Pasa media hora»: lo publicado por mateo (en su equipo y en el central) se adelanta 35 minutos. */
+  /** «Pasa media hora»: Zernio publica lo enviado por mateo y su hora (en su equipo y en el central) se adelanta 35 minutos. */
   async function pasaMediaHora(): Promise<void> {
+    const enviadas = eqMateo.db.prepare("SELECT id FROM publicacion WHERE estado = 'pendiente'").all() as { id: string }[];
+    en(eqMateo, () => enviadas.forEach((f) => cerrarPublicada(eqMateo.db, f.id)));
     await en(eqMateo, async () => vaciarBandeja(eqMateo.db, await tokenDe(eqMateo, mateo)));
     const antes = (iso: string) => new Date(Date.parse(iso) - 35 * 60_000).toISOString();
     const locales = eqMateo.db.prepare("SELECT id, publicada_en FROM publicacion WHERE publicada_en IS NOT NULL").all() as { id: string; publicada_en: string }[];

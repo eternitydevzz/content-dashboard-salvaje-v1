@@ -5,7 +5,7 @@
 //   bash central/scripts/candado.sh bash -c 'cd central && supabase db reset && cd ../app && eval "$(cd ../central && supabase status -o env | sed -n "s/^API_URL=/export MCLIPS_CENTRAL_URL=/p; s/^ANON_KEY=/export MCLIPS_CENTRAL_ANON=/p")" && npx vitest run pruebas/central/revision.test.ts'
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, params } from "../ayuda";
@@ -20,6 +20,10 @@ import * as revisar from "@/app/api/central/revision/[id]/route";
 import * as brutosEnlace from "@/app/api/central/brutos-enlace/route";
 import * as brutos from "@/app/api/brutos/route";
 import * as clientesRuta from "@/app/api/central/clientes/route";
+
+// Zernio v2: tras un envío inmediato la app pregunta a Zernio a los 5 s y pondría la hora de ese momento a mitad de la prueba.
+// Aquí no sigue sola: las 5 se quedan «pendiente».
+vi.mock("@/lib/estado-publicacion", async (original) => ({ ...(await original<typeof import("@/lib/estado-publicacion")>()), seguirPublicacion: async () => "pendiente" }));
 
 /** D3-3 (central 20261224000300): tomar_encargos da uno cada vez; atiende pasada tras pasada hasta vaciar. */
 async function atenderTodos(db: Database.Database, token: string): Promise<number> {
@@ -137,7 +141,7 @@ describe.skipIf(!URL_CENTRAL || !ANON)("Revisión y brutos compartidos contra el
     expect(await atenderTodos(db, token)).toBe(5);
     const { data } = await sb.from("encargo").select("estado, resultado, datos").eq("datos->>envio_id", id);
     // B3: el central los escalona (el 1.º ya, cada siguiente 30–45 min después del anterior) y la regla FR-031 mira la
-    // hora de publicación: los 5 se publican, el 1.º ya y los demás programados en Zernio. Ninguno fallido.
+    // hora de publicación: los 5 se envían, el 1.º ya y los demás programados en Zernio. Ninguno fallido.
     const orden = data!.slice().sort((a, b) => String(a.datos.programada_para ?? "").localeCompare(String(b.datos.programada_para ?? "")));
     expect(orden[0].datos.programada_para).toBeUndefined();
     const horas = orden.slice(1).map((e) => new Date(String(e.datos.programada_para)).getTime());
@@ -147,7 +151,7 @@ describe.skipIf(!URL_CENTRAL || !ANON)("Revisión y brutos compartidos contra el
     }
     expect(data!.map((e) => e.estado), JSON.stringify(orden.map((e) => [e.datos.programada_para, e.resultado]))).toEqual(Array(5).fill("hecho"));
     for (const e of data!) expect((e.resultado as { zernio_post_id?: string }).zernio_post_id).toBeTruthy();
-    expect(orden.map((e) => (e.resultado as { estado: string }).estado)).toEqual(["publicada", "pendiente", "pendiente", "pendiente", "pendiente"]);
+    expect(orden.map((e) => (e.resultado as { estado: string }).estado)).toEqual(Array(5).fill("pendiente")); // Zernio v2: también la que sale ya
   });
 
   it("«Dar el check»: mateo deja de estar en prueba y ya publica sin revisión", async () => {

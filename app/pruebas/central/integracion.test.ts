@@ -6,11 +6,12 @@
 // Zernio simulado (MCLIPS_SIMULAR=1 en vitest.config.ts): nada sale de este equipo salvo hacia 127.0.0.1.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion } from "../ayuda";
 import { crearBaseV1, crearCuenta, crearVersion, entrarComo, type Ids } from "../central-fixtura";
+import { cerrarPublicada } from "./ayuda-central";
 import { vaciarBandeja } from "@/lib/central/bandeja";
 import { atenderEncargos } from "@/lib/central/encargos";
 import { tokenCentralDe } from "@/lib/central/sesion-central";
@@ -20,6 +21,10 @@ import * as clientesRuta from "@/app/api/central/clientes/route";
 import * as previa from "@/app/api/publicaciones/vista-previa/route";
 import * as publicarRuta from "@/app/api/publicaciones/route";
 import * as migrarRuta from "@/app/api/central/migrar/route";
+
+// Zernio v2: tras un envío inmediato la app pregunta a Zernio a los 5 s y pondría la hora de ese momento a mitad de la prueba.
+// Aquí no sigue sola: cada publicación se cierra a mano con cerrarPublicada (aplicarEstadoPost).
+vi.mock("@/lib/estado-publicacion", async (original) => ({ ...(await original<typeof import("@/lib/estado-publicacion")>()), seguirPublicacion: async () => "pendiente" }));
 
 /** D3-3 (central 20261224000300): tomar_encargos da uno cada vez; atiende pasada tras pasada hasta vaciar. */
 async function atenderTodos(db: Database.Database, token: string): Promise<number> {
@@ -159,8 +164,12 @@ describe.skipIf(!URL_CENTRAL || !ANON)("central local (B7)", () => {
       expect(v.fallidas).toBe(0);
       const { data } = await (await como(MATEO.email)).from("publicacion").select("id, cliente_id, persona_id, version_id, tipo, estado, zernio_post_id").eq("id", pubId);
       expect(data).toEqual([{ id: pubId, cliente_id: JOHN, persona_id: MATEO.id, version_id: version, tipo: "trial", estado: "pendiente", zernio_post_id: pub.zernio_post_id }]); // S2-2: «publicada» la pone metricas-hora al verla en Zernio
-      const ev = await sb.from("evento_clip").select("tipo").eq("id", pubId);
-      expect(ev.data).toEqual([{ tipo: "subido" }]);
+      // Zernio v2: el evento «subido» no llega con el envío, sino cuando Zernio dice que ha salido.
+      const evento = async () => (await sb.from("evento_clip").select("tipo").eq("id", pubId)).data;
+      expect(await evento()).toEqual([]);
+      cerrarPublicada(db, pubId);
+      expect((await vaciarBandeja(db, (await tokenCentralDe(tokenLocal))!)).fallidas).toBe(0);
+      expect(await evento()).toEqual([{ tipo: "subido" }]);
     });
 
     it("ana (clipper de Cristian) no la ve", async () => {

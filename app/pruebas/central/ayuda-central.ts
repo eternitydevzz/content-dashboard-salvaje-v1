@@ -9,6 +9,7 @@ import type Database from "better-sqlite3";
 import { fijarBase } from "@/lib/base";
 import { baseDePrueba } from "../ayuda";
 import { atenderEncargos } from "@/lib/central/encargos";
+import { aplicarEstadoPost } from "@/lib/estado-publicacion";
 
 export const URL_CENTRAL = process.env.MCLIPS_CENTRAL_URL;
 export const ANON = process.env.MCLIPS_CENTRAL_ANON;
@@ -111,6 +112,16 @@ export async function enlaceDelBuzon(email: string, antes: { ID: string }[] = []
 export async function confirmarEnZernio(ids: string[]): Promise<void> {
   const { error } = await servicio().from("publicacion").update({ estado: "publicada" }).in("id", ids).eq("estado", "pendiente").not("zernio_post_id", "is", null);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Zernio v2: un envío inmediato queda «pendiente» y se cierra cuando Zernio dice que ha salido. Esto es esa respuesta para una
+ * publicación de este equipo (a la hora `cuando`): queda «publicada» y encola su fila y su evento «subido» para el central.
+ */
+export function cerrarPublicada(db: Database.Database, id: string, cuando = new Date().toISOString()): void {
+  const p = db.prepare("SELECT marca_id, persona_id, zernio_post_id FROM publicacion WHERE id = ? AND estado = 'pendiente'").get(id) as { marca_id: string; persona_id: string; zernio_post_id: string };
+  if (!p?.zernio_post_id) throw new Error(`La publicación ${id} no está pendiente con su id de Zernio`);
+  aplicarEstadoPost(db, p, id, { id: p.zernio_post_id, status: "published", publishedAt: cuando }, "prueba");
 }
 
 /** D3-3 (central 20261224000300): tomar_encargos da uno cada vez; atiende pasada tras pasada hasta vaciar. */

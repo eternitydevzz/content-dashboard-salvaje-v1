@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vites
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { prepararApp, peticion, params } from "../ayuda";
 import { crearVersion, entrarComo } from "../central-fixtura";
-import { correosPara, enlaceDelBuzon, URL_CENTRAL, ANON, JOHN, CRIS, CUENTA_MATEO, CUENTA_LUCIA, CUENTA_OFICIAL, PUB_MATEO, PUB_LUCIA, PUB_ANA, CONTRASENA, SEMILLA, servicio, como, nuevoEquipo, en, type Equipo, type Persona, atenderTodos, confirmarEnZernio } from "./ayuda-central";
+import { correosPara, enlaceDelBuzon, URL_CENTRAL, ANON, JOHN, CRIS, CUENTA_MATEO, CUENTA_LUCIA, CUENTA_OFICIAL, PUB_MATEO, PUB_LUCIA, PUB_ANA, CONTRASENA, SEMILLA, servicio, como, nuevoEquipo, en, type Equipo, type Persona, atenderTodos, cerrarPublicada, confirmarEnZernio } from "./ayuda-central";
 import { vaciarBandeja } from "@/lib/central/bandeja";
 import { atenderEncargos } from "@/lib/central/encargos";
 import { tokenCentralDe } from "@/lib/central/sesion-central";
@@ -55,6 +55,10 @@ import * as leccionVistaRuta from "@/app/api/central/formacion/[id]/vista/route"
 import * as versionesRuta from "@/app/api/clips/[id]/versiones/route";
 import * as editarRuta from "@/app/api/clips/[id]/editar/route";
 import * as cambiosRuta from "@/app/api/ediciones/[id]/cambios/route";
+
+// Zernio v2: tras un envío inmediato la app pregunta a Zernio a los 5 s y pondría la hora de ese momento a mitad de la prueba.
+// Aquí no sigue sola: cada publicación se cierra a mano con cerrarPublicada (aplicarEstadoPost).
+vi.mock("@/lib/estado-publicacion", async (original) => ({ ...(await original<typeof import("@/lib/estado-publicacion")>()), seguirPublicacion: async () => "pendiente" }));
 
 // El motor fijado_youtube (HyperFrames) lo cubre su pytest; aquí se sustituye por un doble que deja 1 JPG por frase.
 // Los demás motores pasan tal cual.
@@ -451,22 +455,27 @@ describe.skipIf(!URL_CENTRAL || !ANON)("oleada 2 · Historias 2 a 6 contra el ce
       expect(await en(eqMateo, () => atenderTodos(eqMateo.db, token))).toBe(5);
       await en(eqMateo, () => vaciarBandeja(eqMateo.db, token));
       expect(fallidas(eqMateo)).toEqual([]);
-      const { data } = await sb.from("encargo").select("estado, resultado").eq("datos->>envio_id", envioAprobado);
+      const { data } = await sb.from("encargo").select("estado, resultado, datos").eq("datos->>envio_id", envioAprobado);
       expect(data!.every((x) => x.estado === "hecho" || x.estado === "fallido")).toBe(true);
       const hechos = data!.filter((x) => x.estado === "hecho");
       expect(hechos.length).toBeGreaterThanOrEqual(1);
-      // B3: uno sale ya («publicada») y el resto queda programado en Zernio («pendiente»): solo el publicado sube al central
-      // por ahora (alQuedarPublicada); los programados suben cuando Zernio los publica.
-      const yaPublicados = hechos.filter((x) => (x.resultado as { estado: string }).estado === "publicada");
-      expect(yaPublicados, JSON.stringify(data)).toHaveLength(1);
-      pubEncargo = (yaPublicados[0].resultado as { publicacion_id: string }).publicacion_id;
+      // B3 y Zernio v2: los 5 quedan «pendiente»; el que no lleva hora programada sale ya y Zernio lo confirma.
+      const salenYa = hechos.filter((x) => !(x.datos as { programada_para?: string }).programada_para);
+      expect(salenYa, JSON.stringify(data)).toHaveLength(1);
+      expect((salenYa[0].resultado as { estado: string }).estado).toBe("pendiente");
+      pubEncargo = (salenYa[0].resultado as { publicacion_id: string }).publicacion_id;
+      await en(eqMateo, () => {
+        cerrarPublicada(eqMateo.db, pubEncargo);
+        return vaciarBandeja(eqMateo.db, token);
+      });
+      expect(fallidas(eqMateo)).toEqual([]);
       await confirmarEnZernio([pubEncargo]);
       const { data: pub } = await (await como(PACHECO.email)).from("publicacion").select("persona_id, cliente_id, cuenta_social_id, tipo, estado").eq("id", pubEncargo).single();
       expect(pub).toEqual({ persona_id: MATEO.id, cliente_id: JOHN, cuenta_social_id: CUENTA_MATEO, tipo: "trial", estado: "publicada" });
     });
 
     // B3 (escalonado de encargos): las 5 versiones aprobadas salen separadas 31–45 min y ninguna falla por la regla de 30
-    // minutos: la primera se publica ya y las otras 4 quedan programadas en Zernio (estado «pendiente» en el resultado).
+    // minutos: la primera sale ya y las otras 4 quedan programadas en Zernio (las 5, «pendiente» en el resultado).
     it("los 5 encargos aprobados salen escalonados y ninguno falla [B3: escalonado de encargos]", async () => {
       const { data } = await sb.from("encargo").select("estado, resultado").eq("datos->>envio_id", envioAprobado);
       expect(data!.map((x) => x.estado)).toEqual(Array(5).fill("hecho"));
@@ -484,6 +493,7 @@ describe.skipIf(!URL_CENTRAL || !ANON)("oleada 2 · Historias 2 a 6 contra el ce
       const { previa, publicada } = await publicar(eqMateo, mateo, { version_id: version, cuenta_social_id: tiktok, tipo: "normal" });
       expect(previa.status, await previa.clone().text()).toBe(200);
       limpiar.publicaciones.push(publicada!.id as string);
+      cerrarPublicada(eqMateo.db, publicada!.id as string);
       await en(eqMateo, async () => vaciarBandeja(eqMateo.db, await tokenDe(eqMateo, mateo)));
       expect(fallidas(eqMateo)).toEqual([]);
       const { data } = await sb.from("publicacion").select("persona_id, cuenta_social_id, estado").eq("id", publicada!.id as string).single();
@@ -499,6 +509,7 @@ describe.skipIf(!URL_CENTRAL || !ANON)("oleada 2 · Historias 2 a 6 contra el ce
       const deLucia = await publicar(eqLucia, lucia, { version_id: vL, cuenta_social_id: CUENTA_OFICIAL, tipo: "trial" });
       expect(deLucia.previa.status, await deLucia.previa.clone().text()).toBe(200);
       limpiar.publicaciones.push(deLucia.publicada!.id as string);
+      cerrarPublicada(eqLucia.db, deLucia.publicada!.id as string);
       await en(eqLucia, async () => vaciarBandeja(eqLucia.db, await tokenDe(eqLucia, lucia)));
       expect(fallidas(eqLucia)).toEqual([]);
       await confirmarEnZernio([deLucia.publicada!.id as string]);
@@ -538,8 +549,9 @@ describe.skipIf(!URL_CENTRAL || !ANON)("oleada 2 · Historias 2 a 6 contra el ce
       const { previa, publicada } = await publicar(eqMateo, mateo, { version_id: version, cuenta_social_id: cuentaProporcion, tipo: "trial" });
       expect(previa.status, await previa.clone().text()).toBe(200);
       expect(((await json(previa)).avisos as string[]).some((a) => /8 Trial Reels por 0 reeles de feed/.test(a))).toBe(true);
-      expect(publicada!.estado).toBe("publicada");
+      expect(publicada!.estado).toBe("pendiente"); // Zernio v2: se confirma después
       limpiar.publicaciones.push(publicada!.id as string);
+      cerrarPublicada(eqMateo.db, publicada!.id as string);
       await en(eqMateo, async () => vaciarBandeja(eqMateo.db, await tokenDe(eqMateo, mateo)));
       expect(fallidas(eqMateo)).toEqual([]);
       await confirmarEnZernio([publicada!.id as string]);
