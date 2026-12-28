@@ -418,6 +418,13 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
           else guardar("publicada", null, ahoraIso(), "Zernio dice que esta imagen ya estaba en la cuenta (409), pero no encontré su publicación.");
           continue;
         }
+        if (!r.postId) {
+          // Aceptado sin decir su id: no se podría seguir. Dudoso: el siguiente «Publicar» lo busca antes de reenviarlo.
+          const texto = "Zernio recibió esta imagen pero no dijo cuál es su publicación: no sé si ha salido.";
+          actualizar.run("dudoso", cuenta.id, null, programada, texto, ahoraIso(), f.id);
+          registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
+          continue;
+        }
         if (r.estado === "publicada") guardar("publicada", r.postId, r.publicadaEn ?? ahoraIso());
         else guardar("en_zernio", r.postId, programada);
       } catch (e) {

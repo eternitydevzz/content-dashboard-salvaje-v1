@@ -563,6 +563,15 @@ describe("fijados en Zernio (P4-3)", () => {
     expect(envios()).toHaveLength(1);
   });
 
+  it("Zernio lo acepta pero no da su id: queda dudoso (no «en Zernio» para siempre) y se busca antes de reenviarlo", async () => {
+    crear = () => g(202, {});
+    const id = await unFijado("Sin id");
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "dudoso", zernio_post_id: null, error: expect.any(String) });
+    posts = [enZernio("PID", "Sin id")];
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PID" });
+    expect(envios()).toHaveLength(1);
+  });
+
   it("un 409 (ya estaba publicada) cuenta como hecho: con su post queda publicado, no «Falló»", async () => {
     crear = () => duplicado("P409");
     const id = await unFijado("Ya estaba");
