@@ -40,6 +40,12 @@ describe("marcaApp", () => {
     expect(marcaApp({ nombre: null, tiene_logo: true, color: null }).propia).toBe(true);
     expect(marcaApp({ nombre: null, tiene_logo: false, color: "#112233" }).propia).toBe(true);
   });
+  it("los azules de Maestria (también «Colores de Maestria» y el del onboarding) no son un color propio; el logo sigue contando", () => {
+    for (const color of ["#1F7AF5", "#1f7af5", "#0070F8"]) {
+      expect(marcaApp({ nombre: "Ana", tiene_logo: false, color })).toMatchObject({ color: MARCA_MAESTRIA.color, propia: false });
+      expect(marcaApp({ nombre: "Ana", tiene_logo: true, color }).propia).toBe(true);
+    }
+  });
   it("al quitar el logo vuelve el de Maestria", () => {
     expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: "#C02030" }).logo).toBe(MARCA_MAESTRIA.logo);
     aplicarMarca(raizHtml, ROJA);
@@ -107,6 +113,7 @@ describe("la marca en la app", () => {
   let caja: HTMLDivElement;
   let publica: { nombre: string | null; tiene_logo: boolean; color: string | null };
   let pedidas: string[] = [];
+  let branding: Record<string, unknown> | null = null;
   afterEach(async () => {
     if (raiz) await act(async () => raiz!.unmount());
     raiz = null;
@@ -116,14 +123,19 @@ describe("la marca en la app", () => {
   const espera = async (listo: () => boolean) => {
     for (let i = 0; i < 100 && !listo(); i++) await act(async () => new Promise((r) => setTimeout(r, 5)));
   };
-  async function montar() {
+  async function montar(extra: Record<string, unknown> = {}) {
     pedidas = [];
+    branding = publica.color ? { accent: publica.color, good: "#00AA55", bad: "#CC0000", ink: "#101010", letra: null, handle: null, ...extra } : null;
     const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
     vi.stubGlobal("fetch", vi.fn(async (u: RequestInfo | URL, o?: RequestInit) => {
       const url = String(u);
       pedidas.push(`${o?.method ?? "GET"} ${url}`);
       if (o?.method === "DELETE") publica = { ...publica, tiene_logo: false };
-      if (o?.method === "PUT") publica = { ...publica, color: null };
+      if (o?.method === "PUT") {
+        branding = JSON.parse(String(o.body)).branding;
+        publica = { ...publica, color: (branding?.accent as string) ?? null };
+      }
+      if (url === "/api/marca/branding") return json({ branding });
       if (url === "/api/sesion") return json({ hay_cuenta: true, sesion_abierta: true, persona: { email: "a@b.c" } });
       if (url === "/api/marca/publica") return json(publica);
       if (url === "/api/marca") return json({ nombre: publica.nombre });
@@ -179,6 +191,19 @@ describe("la marca en la app", () => {
     expect(caja.querySelector(".bandera")).not.toBeNull();
     expect(raizHtml.style.getPropertyValue("--primario")).toBe("");
     expect(EVENTO_LOGO).toBe("mclips:logo");
+    expect(branding).toBeNull(); // sin letra ni @usuario no queda nada que guardar
+  });
+
+  it("volver a Maestria conserva la letra y el @usuario guardados con los colores", async () => {
+    publica = { nombre: "Estudio Ana", tiene_logo: true, color: "#C02030" };
+    await montar({ letra: "Inter", handle: "@ana" });
+    const boton = (texto: string) => [...caja.querySelectorAll("button")].find((b) => b.textContent?.includes(texto))!;
+    await espera(() => !!boton("Volver a la marca Maestria"));
+    await act(async () => boton("Volver a la marca Maestria").click());
+    await act(async () => boton("Sí, volver a Maestria").click());
+    await espera(() => !!caja.querySelector(".bandera"));
+    expect(branding).toMatchObject({ accent: "#1F7AF5", letra: "Inter", handle: "@ana" });
+    expect(caja.querySelector(".bandera")).not.toBeNull();
   });
 });
 

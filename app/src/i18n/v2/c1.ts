@@ -57,7 +57,6 @@ export const es = {
   "v2.c1.meta_pendiente": "Por debajo de la meta",
   "v2.c1.en_prueba": "En prueba",
   "v2.c1.con_check": "Con check",
-  "v2.c1.actualizando": "Actualizando…",
 };
 export const en: typeof es = {
   "v2.c1.periodos": "Period",
@@ -116,5 +115,4 @@ export const en: typeof es = {
   "v2.c1.meta_pendiente": "Below goal",
   "v2.c1.en_prueba": "On trial",
   "v2.c1.con_check": "Checked",
-  "v2.c1.actualizando": "Updating…",
 };

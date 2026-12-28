@@ -56,7 +56,7 @@ describe("5B.2 · los colores y las letras de la marca en globals.css", () => {
   const bloque = (s: string) => css.match(new RegExp(`(?:^|\\n)${s} \\{([^}]*)\\}`))![1];
   const COMUNES = { "--primario": "#006ae9", "--primario-2": "#0070f8" };
   it.each([
-    [":root", { ...COMUNES, "--fondo": "#cfdff6", "--solido": "#ffffff", "--texto": "#0b1a33", "--texto-2": "#3d4f6b", "--ok": "#0a7a4d", "--mal": "#b4232f", "--aviso": "#8a5a00", "--enfasis": "#004ba8" }],
+    [":root", { ...COMUNES, "--fondo": "#cfdff6", "--solido": "#ffffff", "--texto": "#0b1a33", "--texto-2": "#3d4f6b", "--ok": "#097248", "--mal": "#b4232f", "--aviso": "#8a5a00", "--enfasis": "#004ba8" }],
     ["\\.dark", { ...COMUNES, "--fondo": "#05080f", "--solido": "#0a1020", "--texto": "#eef2f8", "--ok": "#3ddc97", "--mal": "#ff6b81", "--aviso": "#f5b942", "--enfasis": "#4da3ff" }],
   ])("%s trae cada valor", (selector, valores) => {
     for (const [v, color] of Object.entries(valores)) expect(bloque(selector)).toContain(`${v}: ${color};`);
@@ -93,5 +93,11 @@ describe("5B.6 · movimientos de la marca", () => {
     expect(new Set(animados)).toEqual(new Set([".fondo > i", ".carga", ".carga::before", ".carga::after", ".late"]));
     for (const s of animados) expect(parados).toContain(s);
     expect(globals).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
+  });
+});
+
+describe("el azul de antes de la marca (#2b59d1) ya no está escrito a mano", () => {
+  it.each(["src/app/globals.css", "src/app/marca.css", "src/app/onboarding-app.css", ...["EFichaEstilo", "Formacion", "PDescripciones", "InicioEquipoPortada", "CFichaReel"].map((c) => `src/componentes/${c}.tsx`)])("%s", (ruta) => {
+    expect(leer(ruta)).not.toMatch(/#2b59d1|43[ _,]+89[ _,]+209/i);
   });
 });

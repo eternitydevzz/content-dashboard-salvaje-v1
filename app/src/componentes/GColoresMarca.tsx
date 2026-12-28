@@ -19,7 +19,7 @@ import { EVENTO_MARCA_CAMBIADA } from "./GProgresoMarca";
 import { EVENTO_LOGO } from "./Cabecera";
 import { useIdioma } from "./Idioma";
 
-interface Branding {
+export interface Branding {
   accent: string;
   good: string;
   bad: string;
@@ -31,7 +31,7 @@ const COLORES = ["accent", "good", "bad", "ink"] as const;
 /** Los del estilo de serie, para empezar a elegir. */
 const DE_SERIE: Branding = { accent: "#1F7AF5", good: "#16A34A", bad: "#E5322D", ink: "#111111", letra: "" };
 /** Los de Maestria (botón «Colores de Maestria»): el azul de su estilo y el marino de su logo. */
-const MAESTRIA: Branding = { accent: "#1F7AF5", good: "#16A34A", bad: "#E5322D", ink: "#001F56", letra: "" };
+export const MAESTRIA: Branding = { accent: "#1F7AF5", good: "#16A34A", bad: "#E5322D", ink: "#001F56", letra: "" };
 const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
 
 type Hueco = (typeof COLORES)[number];

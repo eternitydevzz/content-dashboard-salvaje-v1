@@ -47,6 +47,9 @@ describe("contraste AA en claro", () => {
     expect(contraste(rgb(token(CLARO, "--texto-2")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--enfasis")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
   });
+  it("--ok, --mal y --aviso sobre un panel (blanco al 55 %) en ese mismo punto", () => {
+    for (const v of ["--ok", "--mal", "--aviso"]) expect(contraste(rgb(token(CLARO, v)), encima([255, 255, 255], 0.55, FONDO_MAS_OSCURO)), v).toBeGreaterThanOrEqual(AA);
+  });
   it("chips verde (.chip.ok) y rojo (.chip.mal)", () => {
     expect(contraste(rgb(token(CLARO, "--ok")), rgb(token(CLARO, "--ok-suave")))).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--mal")), rgb(token(CLARO, "--mal-suave")))).toBeGreaterThanOrEqual(AA);
@@ -102,5 +105,20 @@ describe("5B.2 · el relleno y la letra no se mezclan", () => {
   it("el botón primario mantiene el relleno al pasar el ratón, en claro y en oscuro", () => {
     expect(regla(".btn-primario:hover:not(:disabled)".replace(/[()]/g, "\\$&"))).not.toMatch(/background/);
     expect(css).not.toMatch(/\.dark \.btn-primario/);
+  });
+});
+
+describe("texto encima del verde --ok (pasos hechos y .btn-ok)", () => {
+  const VERDES = [".btn-ok", ".paso.hecho i", ".gui3-recorrido button.hecho i", ".pub3-recorrido button.hecho i", ".est3-recorrido li.hecho i"];
+  it("lista completa: toda regla con fondo --ok y letra", () => {
+    const reglas = [...css.matchAll(/\n([^\n{}]+) \{ background: var\(--ok\); color: #fff; \}/g)].map((m) => m[1]);
+    expect(reglas).toEqual(VERDES);
+  });
+  it("en claro, blanco; en oscuro, letra oscura: los dos llegan a 4,5:1", () => {
+    expect(contraste([255, 255, 255], rgb(token(CLARO, "--ok")))).toBeGreaterThanOrEqual(AA);
+    const oscura = css.match(/\n([^\n{}]+) \{ color: (#06210f); \}/);
+    expect(oscura?.[1].split(", ")).toEqual(VERDES.map((s) => `.dark ${s}`));
+    expect(contraste(rgb(oscura![2]), rgb(token(OSCURO, "--ok")))).toBeGreaterThanOrEqual(AA);
+    expect(css).not.toMatch(/\.dark \.btn-ok \{ background/);
   });
 });

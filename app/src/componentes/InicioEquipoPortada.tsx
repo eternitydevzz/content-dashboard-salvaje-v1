@@ -158,8 +158,8 @@ export function GraficoVistasDia({ dias }: { dias: VistasDia[] }) {
         <BarChart data={dias} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="14%">
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#5b85f0" />
-              <stop offset="100%" stopColor="#2b59d1" />
+              <stop offset="0%" stopColor="#4da3ff" />
+              <stop offset="100%" stopColor="#006ae9" />
             </linearGradient>
           </defs>
           <XAxis dataKey="dia" tickFormatter={(d: string) => String(Number(d.slice(8)))} axisLine={false} tickLine={false} tick={EJE} interval={0} />
@@ -195,7 +195,7 @@ export function PodioClippers({ top }: { top: { clave: string; nombre: string; v
             <div className="podio-col text-center text-xs" aria-hidden="true"><b className="block truncate text-[13px]">{p.nombre}</b><span className="sub block truncate">{t("v2.c1.top_vistas", { n: vistas })}</span>
               <div
                 className="mt-1.5 grid place-items-center rounded-[14px_14px_4px_4px] text-[22px] font-extrabold text-white"
-                style={{ height: ALTURA_PODIO[i], background: "linear-gradient(180deg,#5b85f0,#2b59d1)" }}
+                style={{ height: ALTURA_PODIO[i], background: "linear-gradient(180deg,#006ae9,#004ba8)" }}
               >
                 {i + 1}
               </div>

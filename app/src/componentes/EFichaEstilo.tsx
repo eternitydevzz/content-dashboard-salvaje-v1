@@ -14,7 +14,7 @@ const ETIQUETA = "rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold
 export function EFichaEstilo({ apariencia, className = "", soloMovil = false }: { apariencia?: Apariencia; className?: string; soloMovil?: boolean }) {
   const { t } = useIdioma();
   const a = apariencia ?? VACIA;
-  const acento = a.acento ?? "#2b59d1";
+  const acento = a.acento ?? "#006ae9";
   const escenas = [...new Set(a.escenas)].map((e) => t(`e.fic_escena_${e}`));
   const palabra = a.cierre ? (a.cierre.palabra ?? t("e.fic_palabra_al_editar")) : null;
   const resumen = t("e.fic_resumen", {
@@ -23,7 +23,7 @@ export function EFichaEstilo({ apariencia, className = "", soloMovil = false }: 
     cierre: a.cierre ? `${a.cierre.texto} ${palabra}`.trim() : "—",
   });
   return (
-    <div data-ficha role="img" aria-label={resumen} className={`mb-1 flex aspect-[16/10] max-h-40 w-full items-center gap-3 overflow-hidden rounded-[18px] border border-[var(--borde)] bg-[linear-gradient(170deg,#c9d7fb,#7d9ff0_55%,#2b59d1)] p-3 ${soloMovil ? "justify-center" : ""} ${className}`}>
+    <div data-ficha role="img" aria-label={resumen} className={`mb-1 flex aspect-[16/10] max-h-40 w-full items-center gap-3 overflow-hidden rounded-[18px] border border-[var(--borde)] bg-[linear-gradient(170deg,#c9d7fb,#7d9ff0_55%,#006ae9)] p-3 ${soloMovil ? "justify-center" : ""} ${className}`}>
       {/* El móvil: la persona a pantalla completa, la escena arriba, los subtítulos y el cierre abajo. */}
       <div className="relative aspect-[9/16] h-full shrink-0 overflow-hidden rounded-[10px] bg-[#16203a] shadow-[0_6px_16px_rgb(0_0_0/.25)] ring-1 ring-white/40">
         <UserRound className="absolute left-1/2 top-[38%] !h-[46%] !w-[80%] -translate-x-1/2 -translate-y-1/2 text-white/25" strokeWidth={1.4} />
