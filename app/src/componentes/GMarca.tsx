@@ -491,7 +491,7 @@ export function GMarca() {
       <GProgresoMarca />
       {/* Como la maqueta: a la izquierda el logo (Branding); a la derecha el perfil y sus textos (cada bloque sube sus documentos). */}
       <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:sticky min-[1100px]:top-3"><Logo key={`l${vuelta}`} /><GColoresMarca key={`c${vuelta}`} /><VolverMaestria alVolver={() => setVuelta((n) => n + 1)} /></div>
+        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:sticky min-[1100px]:top-[84px]"><Logo key={`l${vuelta}`} /><GColoresMarca key={`c${vuelta}`} /><VolverMaestria alVolver={() => setVuelta((n) => n + 1)} /></div>
         <div className="flex min-w-0 flex-col gap-4">
           <Perfil />
           <GMusicaMarca />
