@@ -72,16 +72,16 @@ export function GSacarGuion({ v, alListo, alTranscrito }: { v: VideoCompetencia;
 
   const actual = fase ? FASES_GUION.indexOf(fase) : -1;
   return (
-    <div className="vidrio tarjeta">
+    <div className="caja">
       <div className="gui3-estudio sacar">
         <div className="mx-auto w-full max-w-[200px]">
           <FotoGancho src={v.fotograma_url} alt={t("b.comp2.alt_gancho", { usuario: v.usuario })} texto={`@${v.usuario}`} />
         </div>
         <form onSubmit={sacar} className="min-w-0">
-          <h2 className="text-[20px] font-semibold">{t("gui3.sacar_titulo")}</h2>
-          <p className="sub mt-1">{t("gui3.sacar_sub")}</p>
+          <h2>{t("gui3.sacar_titulo")}</h2>
+          <p className="s mt-1">{t("gui3.sacar_sub")}</p>
           <label className="et" htmlFor="gui3-tema">{t("gui3.tema")}</label>
-          <input id="gui3-tema" value={tema} onChange={(e) => setTema(e.target.value)} placeholder={t("gui3.tema_ej")} disabled={fase !== null} autoComplete="off" />
+          <input id="gui3-tema" className="campo" value={tema} onChange={(e) => setTema(e.target.value)} placeholder={t("gui3.tema_ej")} disabled={fase !== null} autoComplete="off" />
           {fasesVisibles && (
             <ol ref={estado} tabIndex={-1} role="status" aria-label={t("gui3.sacando")} className="pasos mt-4">
               {FASES_GUION.map((f, i) => {

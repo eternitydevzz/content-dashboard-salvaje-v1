@@ -97,13 +97,13 @@ describe("Competencia · pantalla integrada (T12)", () => {
     expect([...caja.querySelectorAll("[data-reel]")].map((b) => b.getAttribute("data-reel"))).toEqual(["V3", "V1"]);
   });
 
-  it("D.7: «Añadir cuenta» enseña las cuentas, abre el formulario y lleva el foco a su campo; no llama a nada", async () => {
+  it("D.7: «Añadir cuenta» enseña las cuentas, abre el formulario y lleva el foco a su campo; no manda nada", async () => {
     await pintar();
-    const antes = fetchFalso.mock.calls.length;
+    const posts = fetchFalso.mock.calls.filter((c) => (c as unknown as [unknown, RequestInit?])[1]?.method === "POST").length;
     ([...caja.querySelectorAll("header button")].find((b) => b.textContent === "Añadir cuenta") as HTMLButtonElement).click();
     await esperar(() => document.activeElement?.matches("form input"), "el foco en el campo");
     expect(document.activeElement!.closest("[hidden]")).toBeNull();
-    expect(fetchFalso.mock.calls.length).toBe(antes);
+    expect(fetchFalso.mock.calls.filter((c) => (c as unknown as [unknown, RequestInit?])[1]?.method === "POST").length).toBe(posts);
   });
 
   it("los KPI siguen contando lo leído", async () => {

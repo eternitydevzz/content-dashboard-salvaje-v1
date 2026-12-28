@@ -128,7 +128,7 @@ function TopReels({ reels }: { reels: ReelCalculado[] }) {
     <div className="caja" role="region" aria-labelledby="titulo-rl-top">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[min(100%,16rem)] flex-1">
-          <h2 id="titulo-rl-top" className="flex items-center gap-2 text-base font-bold"><Medal className="i14" />{t("rl.top_titulo")}</h2>
+          <h2 id="titulo-rl-top" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><Medal className="i14" />{t("rl.top_titulo")}</h2>
           <p className="sub mt-1">{t("rl.top_sub")}</p>
         </div>
         {triplican !== null && (

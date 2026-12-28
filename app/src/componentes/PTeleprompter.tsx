@@ -22,8 +22,8 @@ function usePrefiereMenosMovimiento(): boolean {
 
 // Botón de borde para fondo oscuro (el «btn-borde» de la app es claro en modo claro y no se leería).
 const BORDE = "btn border border-white/30 bg-white/10 text-white hover:bg-white/20";
-// F3 · Fondo: el azul marino de la maqueta (cabecera y modo oscuro), casi negro para leer de lejos; el texto blanco pasa de 15:1.
-const FONDO = "bg-[#060a18] bg-[radial-gradient(800px_500px_at_15%_0%,rgb(43_89_209/.28),transparent_65%)]";
+// Fondo negro para leer de lejos (D.7), con un brillo del color de la marca arriba; el texto blanco pasa de 15:1.
+const FONDO = "bg-black bg-[radial-gradient(800px_500px_at_15%_0%,color-mix(in_srgb,var(--primario)_28%,transparent),transparent_65%)]";
 
 export function PTeleprompter({ texto, alCerrar, alSubirBruto }: { texto: string; alCerrar: () => void; alSubirBruto: () => void }) {
   const { t } = useIdioma();
@@ -90,16 +90,16 @@ export function PTeleprompter({ texto, alCerrar, alSubirBruto }: { texto: string
     <div ref={dialogo} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="titulo-teleprompter" className={`fixed inset-0 z-50 flex flex-col text-white outline-none ${FONDO}`}>
       <h2 id="titulo-teleprompter" className="sr-only">{t("p.tel_titulo")}</h2>
       {/* Línea de lectura a un tercio de la pantalla. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/3 z-10 h-0.5 bg-[#6a92f7]/45" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/3 z-10 h-0.5 bg-white/40" />
       <div ref={caja} onScroll={alDesplazar} className="flex-1 overflow-y-auto px-5 sm:px-[10vw]">
         <p className="whitespace-pre-wrap pb-[60vh] pt-[33vh] text-3xl font-semibold leading-snug [overflow-wrap:anywhere] sm:text-5xl sm:leading-tight">{texto}</p>
         <div className="flex justify-center pb-[40vh]">
-          <button className="btn btn-primario" onClick={alSubirBruto}><Upload />{t("p.tel_subir_bruto")}</button>
+          <button className={BORDE} onClick={alSubirBruto}><Upload />{t("p.tel_subir_bruto")}</button>
         </div>
       </div>
       {/* Barra de mandos de vidrio, como la «ventana» de la maqueta pero sobre fondo oscuro (.mandos-tele: opaca con «reducir transparencia»). */}
       <div className="p-3">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 mandos-tele rounded-[22px] border border-white/15 p-3 shadow-[0_30px_70px_-20px_rgb(0_0_0/.6)]">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 mandos-tele rounded-[22px] border border-white/15 p-3 shadow-2xl">
           {reducir ? (
             <>
               <button className={BORDE} onClick={() => saltar(-1)}><ChevronsUp />{t("p.tel_retroceder")}</button>

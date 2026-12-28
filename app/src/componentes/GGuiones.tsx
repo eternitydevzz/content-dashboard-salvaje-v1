@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Link2, MonitorPlay, Radar, Video } from "lucide-react";
+import { Check, Link2, MonitorPlay, Radar, Video } from "lucide-react";
 import type { VideoCompetencia } from "@/lib/competencia";
 import { segundosDeGuion, urlGrabar, videoDeEnlace } from "@/lib/guiones-ui";
 import { CTarjetaReel } from "./CTarjetaReel";
@@ -36,9 +36,9 @@ function TuGuion({ abierto, video, alRehacer }: { abierto: GuionAbierto; video: 
   const grabar = urlGrabar({ id: guion.id, tema: guion.tema });
   return (
     <div className="gui3-estudio guion">
-      <div className="vidrio tarjeta min-w-0">
+      <div className="caja">
         <div className="fila mb-3">
-          <h2 className="titulo-seccion [overflow-wrap:anywhere]">{guion.tema}</h2>
+          <h2 className="text-[length:var(--t-18)] font-semibold [overflow-wrap:anywhere]">{guion.tema}</h2>
           <span className="chip ok">{t("gui3.duracion", { n: segundosDeGuion(texto) })}</span>
           <span className="chip gris">{t("p.reh_version", { n: guion.version })}</span>
           {/* Como la maqueta v3: rehacer en la fila del título, tras un espaciador; en móvil baja de línea. */}
@@ -46,8 +46,8 @@ function TuGuion({ abierto, video, alRehacer }: { abierto: GuionAbierto; video: 
           <PRehacerGuion enLinea guion={guion} alRehacer={(g) => alRehacer({ ...abierto, guion: { ...g, tema: g.tema ?? guion.tema } })} />
         </div>
         <label className="sr-only" htmlFor="gui3-texto">{t("gui3.texto")}</label>
-        <textarea id="gui3-texto" className="gui3-texto mt-3" value={texto} onChange={(e) => setTexto(e.target.value)} aria-describedby="gui3-texto-ayuda" />
-        <p id="gui3-texto-ayuda" className="sub mt-1">{t("gui3.texto_ayuda")}</p>
+        <textarea id="gui3-texto" className="campo gui3-texto mt-3" value={texto} onChange={(e) => setTexto(e.target.value)} aria-describedby="gui3-texto-ayuda" />
+        <p id="gui3-texto-ayuda" className="ay">{t("gui3.texto_ayuda")}</p>
         <div className="fila mt-4">
           <Link className="btn btn-primario btn-grande" href={grabar}><Video />{t("gui3.grabar")}</Link>
           <button type="button" className="btn btn-borde btn-grande" onClick={() => setTeleprompter(true)}><MonitorPlay />{t("p.tel_abrir")}</button>
@@ -55,10 +55,10 @@ function TuGuion({ abierto, video, alRehacer }: { abierto: GuionAbierto; video: 
         {teleprompter && <PTeleprompter texto={texto} alCerrar={() => setTeleprompter(false)} alSubirBruto={() => { setTeleprompter(false); router.push(grabar); }} />}
       </div>
       <div className="mx-auto w-full max-w-[220px]">
-        <p className="sub mb-1.5">{t("gui3.original")}</p>
+        <p className="et">{t("gui3.original")}</p>
         <FotoGancho src={video?.fotograma_url} alt={video ? t("b.comp2.alt_gancho", { usuario: video.usuario }) : ""} texto={video ? `@${video.usuario}` : guion.tema} />
         {video ? (
-          <a className="mt-2 inline-flex text-[13px] font-semibold text-[var(--enfasis)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" href={video.url} target="_blank" rel="noopener noreferrer">
+          <a className="mt-2 inline-flex text-[13px] font-semibold text-[var(--enfasis)] underline underline-offset-2" href={video.url} target="_blank" rel="noopener noreferrer">
             {t(video.red === "tiktok" ? "b.comp2.ver_tiktok" : "b.comp2.ver_instagram")}
           </a>
         ) : (
@@ -119,39 +119,37 @@ export function GGuiones() {
   const disponible: Record<Paso, boolean> = { 1: true, 2: !!video, 3: !!abierto };
 
   return (
-    <Pantalla titulo="f1.guiones">
-      <p className="sub">{t("gui3.sub")}</p>
-      <nav id="gui3-pasos" aria-label={t("gui3.pasos")} className="scroll-mt-4">
-        <ol className="gui3-recorrido">
-          {PASOS.map((n) => (
-            <li key={n} className="contents">
-              {n > 1 && <ChevronRight className="flecha i14" aria-hidden="true" />}
-              <button type="button" className={paso > n ? "hecho" : ""} aria-current={paso === n ? "step" : undefined} disabled={!disponible[n]} onClick={() => setPaso(n)}>
-                <i aria-hidden="true">{n}</i>
-                {t(`gui3.paso${n}`)}
-              </button>
-            </li>
-          ))}
-        </ol>
+    <Pantalla titulo="f1.guiones" texto={t("d7.publicar.gui_sub")}>
+      <nav id="gui3-pasos" aria-label={t("gui3.pasos")} className="pasos-fila scroll-mt-4">
+        {PASOS.map((n) => (
+          <button key={n} type="button" className={paso > n ? "hecho" : undefined} aria-current={paso === n ? "step" : undefined} disabled={!disponible[n]} onClick={() => setPaso(n)}>
+            <span aria-hidden="true">{paso > n ? <Check className="i14" /> : n}</span>
+            <span>{t(`gui3.paso${n}`)}</span>
+          </button>
+        ))}
       </nav>
 
       {paso === 1 && (
-        <div className="vidrio tarjeta">
-          <div className="fila">
-            <h2 className="titulo-seccion">{t("gui3.elige_titulo")}</h2>
-            <span className="sp" />
-            <form onSubmit={usarEnlace} className="fila w-full sm:w-auto">
-              <label className="sr-only" htmlFor="gui3-enlace">{t("gui3.enlace")}</label>
-              <input id="gui3-enlace" type="url" className="min-w-0 flex-1 basis-full sm:basis-auto sm:w-[300px]" placeholder={t("gui3.enlace")} value={enlace} onChange={(e) => { setEnlace(e.target.value); setEnlaceNo(false); }} autoComplete="off" />
-              <button className="btn btn-borde" disabled={!enlace.trim() || competencia.carga.cargando}><Link2 />{t("gui3.usar_enlace")}</button>
+        <>
+          <section className="caja">
+            <form onSubmit={usarEnlace}>
+              <label className="et !mt-0" htmlFor="gui3-enlace">{t("d7.publicar.gui_enlace")}</label>
+              <div className="fila">
+                <input id="gui3-enlace" type="url" className="campo min-w-0 flex-1 basis-full sm:basis-auto" placeholder={t("d7.publicar.gui_enlace_ej")} value={enlace} onChange={(e) => { setEnlace(e.target.value); setEnlaceNo(false); }} aria-describedby="gui3-enlace-ayuda" autoComplete="off" />
+                <button className="btn btn-primario" disabled={!enlace.trim() || competencia.carga.cargando}><Link2 />{t("gui3.usar_enlace")}</button>
+              </div>
+              <p id="gui3-enlace-ayuda" className="ay">{t("d7.publicar.gui_enlace_ayuda")}</p>
             </form>
+            {enlaceNo && (
+              <p role="alert" className="aviso-caja mt-3">
+                {t("gui3.enlace_no")} <Link className="font-semibold underline underline-offset-2" href="/competencia">{t("vacio.ir_competencia")}</Link>
+              </p>
+            )}
+          </section>
+          <div className="mt">
+            <h2>{t("d7.publicar.gui_elige")}</h2>
+            <p className="xs">{t("gui3.elige_sub")}</p>
           </div>
-          {enlaceNo && (
-            <p role="alert" className="aviso-caja mt-3">
-              {t("gui3.enlace_no")} <Link className="font-semibold underline underline-offset-2" href="/competencia">{t("vacio.ir_competencia")}</Link>
-            </p>
-          )}
-          <p className="sub mb-3.5 mt-1">{t("gui3.elige_sub")}</p>
           {competencia.carga.cargando ? (
             <EsqueletoFilas filas={2} />
           ) : competencia.carga.fallo ? (
@@ -167,7 +165,7 @@ export function GGuiones() {
               ))}
             </ul>
           )}
-        </div>
+        </>
       )}
 
       {paso === 2 && video && (

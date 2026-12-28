@@ -128,9 +128,9 @@ export function PBiblioteca({ videos, grabados, abierto, alAbrir, alElegir }: { 
     );
 
   return (
-    <section id="mis-guiones" className="vidrio tarjeta scroll-mt-4" aria-labelledby="gui3-mis">
+    <section id="mis-guiones" className="caja mt scroll-mt-4" aria-labelledby="gui3-mis">
       <div className="fila mb-3">
-        <h2 id="gui3-mis" className="titulo-seccion">{t("gui3.mis")}</h2>
+        <h2 id="gui3-mis">{t("gui3.mis")}</h2>
         <span className="sp" />
         <button className="btn btn-borde btn-peq" onClick={recargar}><RefreshCw className="i14" />{t("bib7.actualizar")}</button>
       </div>
