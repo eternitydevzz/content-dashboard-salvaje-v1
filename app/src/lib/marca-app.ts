@@ -21,11 +21,16 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** Solo la ruta de esta app: nada de internet ni nada que rompa el url("…"). */
 const fondoValido = (f: unknown) => (typeof f === "string" && /^\/api\/marca\/fondo\?v=\w+$/.test(f) ? f : null);
 
+/** Lo que el cliente ha escrito como nombre de su marca: el de serie de una cuenta nueva cuenta como vacío. */
+export function nombrePuesto(nombre: string | null | undefined): string {
+  const n = nombre?.trim() ?? "";
+  return n === NOMBRE_DE_SERIE ? "" : n;
+}
+
 export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color: string | null; fondo?: string | null } | null): MarcaApp {
   const color = p?.color && HEX.test(p.color) && !AZULES_MAESTRIA.includes(p.color.toLowerCase()) ? p.color : null;
-  const nombre = p?.nombre?.trim();
   return {
-    nombre: nombre && nombre !== NOMBRE_DE_SERIE ? nombre : MARCA_MAESTRIA.nombre,
+    nombre: nombrePuesto(p?.nombre) || MARCA_MAESTRIA.nombre,
     logo: p?.tiene_logo ? "/api/marca/logo" : MARCA_MAESTRIA.logo,
     color: color ?? MARCA_MAESTRIA.color,
     propia: !!color || !!p?.tiene_logo,

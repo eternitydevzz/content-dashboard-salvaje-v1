@@ -2,6 +2,8 @@
 // Onboarding mínimo (FR-002, FR-003, FR-010): cuenta local → clave de recuperación (una vez) → conectar Claude → ubicación (opcional) → listo.
 import { avisarAntesDeSalir, conexionesVisibles, destinoTrasEntrar, yaConfigurada } from "@/lib/conexiones-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { confeti } from "@/lib/confeti";
+import { sonar } from "@/lib/sfx";
 import Link from "next/link";
 import { ArrowRight, CircleHelp, ExternalLink, Sparkles, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -113,6 +115,11 @@ const PRIMARIO_ANCHO = "btn btn-primario mt-[18px] w-full";
 /** Último paso: la salida natural es Inicio; Logs queda como segunda opción. */
 export function PasoListo() {
   const { t } = useIdioma();
+  // La entrada clásica celebra igual que el alta nueva; sonar() suena una sola vez por momento.
+  useEffect(() => {
+    confeti();
+    sonar("onboarding", "fin");
+  }, []);
   return (
     <div>
       <h2 className="text-lg font-semibold">{t("onb.listo_titulo")}</h2>
@@ -128,7 +135,7 @@ export function PasoListo() {
   );
 }
 /** Acción secundaria como el enlace «Pide acceso» de la maqueta (en oscuro, un azul más claro para el contraste AA). */
-const ENLACE = "rounded-md font-semibold text-[var(--enfasis)] underline underline-offset-2 hover:decoration-2 [.dark_&]:text-[#a9c1ff] disabled:opacity-50";
+const ENLACE = "rounded-md font-semibold text-[var(--enfasis)] underline underline-offset-2 hover:decoration-2 disabled:opacity-50";
 
 /** Cada grupo de 4 va entero (whitespace-nowrap): a 375 px la clave salta de línea entre grupos, nunca dentro de uno. */
 export function ClaveRecuperacion({ clave }: { clave: string }) {

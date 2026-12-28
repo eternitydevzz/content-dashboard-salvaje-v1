@@ -482,7 +482,7 @@ export function CabeceraVista({
     <div className={conMarco ? "app" : "app app-sin-sesion"}>
       {/* Opción d: el título de la pestaña nombra la pantalla (VoiceOver lo anuncia al cambiar). React lo sube al <head>;
           por eso el layout no fija metadata.title (Next lo volvería a poner al hidratar). */}
-      {hayMenu && ruta !== "/maestro" && <MascotaMaestro hrefs={enlaces.map((e) => e.href)} />}
+      {hayMenu && ruta !== "/maestro" && ruta !== "/bienvenida" && <MascotaMaestro hrefs={enlaces.map((e) => e.href)} />}
       <title>{tituloDocumento(ruta, pestana, (c) => t(c, { app: nombre }), enlaces)}</title>
       {/* Opción d: con el menú lateral, el primer Tab salta directo a la pantalla (main#contenido). */}
       {conMarco && <a href="#contenido" className="saltar">{t("d.saltar")}</a>}

@@ -120,7 +120,7 @@ td[style*="--primario"], .chip[class*="bg-[var(--primario)]"] { --primario: #006
 .chip.gris { background: var(--panel-2); color: var(--texto-2); box-shadow: inset 0 0 0 1px var(--borde); }
 .chip.morado { background: var(--morado-suave); color: var(--morado); }
 /* Contraste AA en oscuro (A10): azul claro sobre el azul suave. */
-.dark .chip:not(.ok):not(.aviso):not(.mal):not(.gris):not(.morado), .dark .aviso-caja.info, .dark .aviso-ro { color: #a9c1ff; }
+.dark .chip:not(.ok):not(.aviso):not(.mal):not(.gris):not(.morado), .dark .aviso-caja.info, .dark .aviso-ro { color: var(--enfasis); }
 .red { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 10px; font-weight: 800; color: #fff; }
 .red.ig { background: linear-gradient(135deg, #b5520c, #c21d68, #8134af); }
 .red.tt { background: #111; }
@@ -410,12 +410,12 @@ background: radial-gradient(1100px 640px at 82% -10%, color-mix(in srgb, var(--p
 .v2-migas { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--texto-3); }
 .v2-migas button { color: var(--enfasis); font-weight: 600; display: inline-flex; gap: 4px; align-items: center; border-radius: 8px; }
 .v2-migas button:disabled { color: var(--texto-3); cursor: not-allowed; }
-.dark .v2-migas button:not(:disabled) { color: #a9c1ff; }
+.dark .v2-migas button:not(:disabled) { color: var(--enfasis); }
 .v2-historial { display: flex; flex-direction: column; gap: 6px; }
 .v2-historial button { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; text-align: left; font-size: 12.5px; color: var(--texto-2); border: 1px solid transparent; width: 100%; }
 .v2-historial button:hover:not(:disabled) { background: color-mix(in srgb, var(--primario) 6%, transparent); }
 .v2-historial button[aria-current="true"] { background: var(--primario-suave); color: var(--enfasis); border-color: color-mix(in srgb, var(--primario) 20%, transparent); font-weight: 600; }
-.dark .v2-historial button[aria-current="true"] { color: #a9c1ff; }
+.dark .v2-historial button[aria-current="true"] { color: var(--enfasis); }
 .v2-historial button:disabled { cursor: not-allowed; opacity: .7; }
 .v2-n { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: rgb(15 26 51 / .07); flex: none; }
 .dark .v2-n { background: rgb(255 255 255 / .1); }
@@ -469,7 +469,7 @@ background: radial-gradient(1100px 640px at 82% -10%, color-mix(in srgb, var(--p
 .marca-ux-tonos button { min-height: 36px; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--borde-fuerte); background: var(--solido); color: var(--texto-2); display: inline-flex; gap: 6px; align-items: center; transition: border-color .2s, color .2s, background-color .2s; }
 .marca-ux-tonos button:hover { border-color: var(--enfasis); color: var(--enfasis); }
 .marca-ux-tonos button[aria-pressed="true"] { background: var(--primario-suave); border-color: var(--enfasis); color: var(--enfasis); }
-.dark .marca-ux-tonos button:hover, .dark .marca-ux-tonos button[aria-pressed="true"] { color: #a9c1ff; }
+.dark .marca-ux-tonos button:hover, .dark .marca-ux-tonos button[aria-pressed="true"] { color: var(--enfasis); }
 /* Zona del logo: el input invisible la cubre entera (tocar, teclado y soltar el archivo). */
 .marca-ux-zona { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; padding: 18px; text-align: center; border: 1.5px dashed var(--borde-fuerte); border-radius: 16px; background: var(--panel-2); color: var(--texto); transition: border-color .2s, background-color .2s; }
 .marca-ux-zona > svg.lucide { width: 28px; height: 28px; color: var(--enfasis); margin-bottom: 4px; }
@@ -677,7 +677,7 @@ button.pub3-vid:disabled { opacity: .5; cursor: not-allowed; }
 .dark .est3-conmutador { background: rgb(255 255 255 / .08); }
 .est3-conmutador button { padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; color: var(--texto-2); min-height: 36px; }
 .est3-conmutador button[aria-checked="true"] { background: var(--solido); color: var(--enfasis); box-shadow: 0 1px 4px rgb(15 26 51 / .14); }
-.dark .est3-conmutador button[aria-checked="true"] { color: #a9c1ff; }
+.dark .est3-conmutador button[aria-checked="true"] { color: var(--enfasis); }
 .est3-copiado { padding: 0; margin: 0; }
 .est3-copiado li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--borde); list-style: none; font-size: 13.5px; }
 .est3-copiado li:last-child { border-bottom: 0; }

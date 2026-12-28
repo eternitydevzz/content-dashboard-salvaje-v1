@@ -26,7 +26,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function cabecera(): Promise<HTMLElement> {
+async function cabecera(ruta = "/"): Promise<HTMLElement> {
   const onboarding = { progreso: { plataforma: "mac", hechos: [], pospuesto: false }, pasos: [], mostrar: false };
   vi.stubGlobal(
     "fetch",
@@ -38,10 +38,10 @@ async function cabecera(): Promise<HTMLElement> {
   document.body.appendChild(caja);
   raiz = createRoot(caja);
   const estado = { sesion: true, nombre: "John", email: "ana@prueba.local", errores: 0, rol: "clipper" as const, quien: "Ana" };
-  await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(CabeceraVista, { ruta: "/", estado }, null))));
+  await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(CabeceraVista, { ruta, estado }, null))));
   const c = caja.querySelector<HTMLElement>("header.cabecera");
-  if (!c) throw new Error("sin cabecera");
-  return c;
+  if (!c && ruta === "/") throw new Error("sin cabecera");
+  return c!; // en el alta la cabecera es otra: allí solo se mira la mascota
 }
 
 const clases = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(/\s+/);
@@ -52,6 +52,17 @@ describe("cabecera en 375 px (D1)", () => {
     expect(c.querySelector("p, h1, .fecha, .titulo")).toBeNull();
     const nombres = [...c.querySelectorAll("button")].map((b) => clases(b).find((x) => ["boton-menu", "buscar", "boton-ayuda"].includes(x)) ?? b.getAttribute("aria-label")!.split(":")[0]);
     expect(nombres).toEqual(["boton-menu", "buscar", "Tema", "Avisos", "boton-ayuda"]);
+  });
+
+  it("la mascota de Maestro flota en la app, pero no sale durante el alta (/bienvenida) ni en su propia pantalla", async () => {
+    await cabecera();
+    expect(document.querySelector(".mascota")).not.toBeNull();
+    for (const ruta of ["/bienvenida", "/maestro"]) {
+      await act(async () => raiz!.unmount());
+      caja.remove();
+      await cabecera(ruta);
+      expect(document.querySelector(".mascota"), ruta).toBeNull();
+    }
   });
 
   it("el saludo y la fecha van debajo, fuera de la cabecera", async () => {

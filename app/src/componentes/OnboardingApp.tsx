@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, AtSign, Check, Palette, Plug, Volume2, VolumeX }
 import type { ClaveTexto } from "@/i18n/textos";
 import { avisarAntesDeSalir } from "@/lib/conexiones-ui";
 import { confeti } from "@/lib/confeti";
-import { marcaApp } from "@/lib/marca-app";
+import { marcaApp, nombrePuesto } from "@/lib/marca-app";
 import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx, sonar } from "@/lib/sfx";
@@ -128,7 +128,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
       llamar<{ cuentas: { red: string; usuario: string }[] }>("/api/cuentas"),
     ]);
     if (!m.error) {
-      setNombre(m.datos.nombre ?? "");
+      setNombre(nombrePuesto(m.datos.nombre)); // una cuenta nueva nace llamándose «Maestria»: el campo sale vacío
       setCliente(m.datos.cliente_ideal ?? "");
       setLogoSubido(!!m.datos.logo_ruta);
     }
@@ -157,7 +157,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
   }, [avisar]);
 
   function irA(p: number) {
-    Sfx.advance();
+    if (p !== FIN) Sfx.advance(); // al final suena solo la celebración, no las dos a la vez
     setError("");
     setPaso(p);
   }
@@ -354,7 +354,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
             ) : (
               <p className="sub mt-3">
                 {t("v2.f2.unirme_pregunta")}{" "}
-                <button type="button" className="font-semibold text-[var(--enfasis)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" onClick={alClasica}>{t("v2.f2.unirme_ir")}</button>
+                <button type="button" className="font-semibold text-[var(--enfasis)] underline underline-offset-2" onClick={alClasica}>{t("v2.f2.unirme_ir")}</button>
               </p>
             )}
           </div>

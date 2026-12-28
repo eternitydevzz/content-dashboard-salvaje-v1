@@ -6,7 +6,7 @@ import path from "node:path";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TEXTOS, traducir } from "@/i18n/textos";
-import { CLAVE_MARCA, FIRMA, MARCA_MAESTRIA, SCRIPT_MARCA, aplicarMarca, guardarMarcaApp, leerMarcaApp, luzDe, marcaApp, textoSobre } from "@/lib/marca-app";
+import { CLAVE_MARCA, FIRMA, MARCA_MAESTRIA, SCRIPT_MARCA, aplicarMarca, guardarMarcaApp, leerMarcaApp, luzDe, marcaApp, nombrePuesto, textoSobre } from "@/lib/marca-app";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, replace() {} }) }));
 const { ProveedorIdioma } = await import("@/componentes/Idioma");
@@ -253,5 +253,14 @@ describe("el nombre de la app no está escrito a mano", () => {
       expect(traducir(idioma, "onb.titulo", { app: "Estudio Ana" })).toContain("Estudio Ana");
       for (const [clave, texto] of Object.entries(TEXTOS[idioma])) expect(texto.replace(/(Instalar|Actualizar) Maestria Clips\.(command|cmd)/g, ""), clave).not.toContain("Maestria Clips");
     }
+  });
+});
+
+describe("nombrePuesto: el nombre que el cliente ha escrito de verdad", () => {
+  it("el nombre con el que nace la cuenta («Maestria») no cuenta: el alta no lo deja ya escrito en el campo", () => {
+    expect(nombrePuesto("Maestria")).toBe("");
+    expect(nombrePuesto("  Maestria ")).toBe("");
+    expect(nombrePuesto(null)).toBe("");
+    expect(nombrePuesto("Mi marca")).toBe("Mi marca");
   });
 });

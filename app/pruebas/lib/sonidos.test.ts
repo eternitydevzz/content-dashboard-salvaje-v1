@@ -171,8 +171,6 @@ describe("Ajustes · interruptor «Sonidos»", () => {
 });
 
 describe("el final del onboarding", () => {
-  /** Tonos de `Sfx.advance`, el clic de cambiar de paso: también suena al pulsar el último botón. */
-  const AVANCE = 3;
   afterEach(() => vi.doUnmock("@/componentes/Onboarding"));
 
   /** Recorre los pasos hasta el resumen y devuelve los tonos de la última pulsación. */
@@ -206,7 +204,7 @@ describe("el final del onboarding", () => {
     return tonos - antes;
   }
 
-  it("suena una vez al llegar", async () => expect(await terminar()).toBe(AVANCE + EXITO));
+  it("suena una vez al llegar: solo la celebración, sin el clic de cambiar de paso encima", async () => expect(await terminar()).toBe(EXITO));
 
   it("en silencio, nada", async () => {
     localStorage.setItem(CLAVE, "off");
