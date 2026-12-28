@@ -112,7 +112,9 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
     const m = marcaApp({ nombre, tiene_logo: logoSubido, color: id === "nombre" ? (branding?.accent ?? null) : colorFinal });
     ponerMarca(elegido ? { ...m, logo: elegido, propia: true } : m, false);
     return () => {
-      if (elegido) URL.revokeObjectURL(elegido);
+      if (!elegido) return;
+      ponerMarca(m, false); // al salir del paso sin guardarlo, vuelve el logo guardado: el elegido ya no se puede leer
+      URL.revokeObjectURL(elegido);
     };
   }, [id, nombre, colorFinal, branding, logo, logoSubido, ponerMarca]);
 
