@@ -507,3 +507,25 @@ describe('Zernio · solo v2 (6.5)', () => {
     expect(deZernio.filter((l) => !l.url.href.startsWith('https://api.zernio.com/v2/'))).toEqual([]);
   });
 });
+
+describe('Zernio · modo simulado: el enlace es el de su red', () => {
+  const base = { cuentaId: 'Z1', texto: 't', videoUrl: 'u', trial: null, claveIdempotencia: 'k' };
+  it.each([
+    ['instagram', /instagram\.com\/reel/],
+    ['tiktok', /tiktok\.com/],
+    ['youtube', /youtube\.com/],
+    ['facebook', /facebook\.com/],
+  ] as const)('%s, publicada ya o programada', async (plataforma, enlace) => {
+    const c = crearClienteZernio({ simular: true });
+    for (const programadaPara of [undefined, '2026-12-01T10:00:00.000Z']) {
+      const { postId } = await c.crearPublicacion({ ...base, plataforma, programadaPara });
+      expect((await c.obtenerPublicacion(postId!))?.platforms).toMatchObject([{ platform: plataforma, platformPostUrl: expect.stringMatching(enlace) }]);
+    }
+  });
+
+  it('un carrusel, el de una publicación (/p/)', async () => {
+    const c = crearClienteZernio({ simular: true });
+    const { postId } = await c.crearPublicacion({ ...base, videoUrl: undefined, imagenes: ['https://x/1.jpg'] });
+    expect((await c.obtenerPublicacion(postId!))?.platforms?.[0].platformPostUrl).toMatch(/instagram\.com\/p\//);
+  });
+});

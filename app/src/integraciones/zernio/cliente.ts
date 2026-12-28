@@ -50,8 +50,9 @@ function horaDeProgramadaSimulada(id: string): number | null {
  * simulada del central (functions/metricas-hora/manejador.ts) sigue la misma regla.
  */
 export const SEPARADOR_ID_SIMULADO = '~';
-function idSimulado(base: string): string {
-  return `${base}${SEPARADOR_ID_SIMULADO}${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+/** En otra red que no sea Instagram, el sufijo empieza por ella («~tiktok-…»): así postSimulado da su enlace. */
+function idSimulado(base: string, plataforma: PlataformaZernio): string {
+  return `${base}${SEPARADOR_ID_SIMULADO}${plataforma === 'instagram' ? '' : `${plataforma}-`}${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 /** El id de la grabada de un id simulado (el mismo id si no lo es). */
 export function baseDeIdSimulado(id: string): string {
@@ -187,6 +188,15 @@ export function retiradaEn(p: PostZernio): string | null {
 /** Zernio no lo publicó ni lo publicará: falló, o se canceló (cuenta desconectada o copias quitadas). */
 const sinSalir = (status: string | undefined) => status === 'failed' || status === 'cancelled';
 
+/** Enlaces de mentira de un post simulado ya publicado, uno por red. */
+const ENLACES_SIMULADOS: Record<string, string> = {
+  instagram: 'https://www.instagram.com/reel/ABC123xyz/',
+  carrusel: 'https://www.instagram.com/p/CAR123xyz/',
+  tiktok: 'https://www.tiktok.com/@john.clips/video/7451234567890123456',
+  youtube: 'https://www.youtube.com/shorts/AbCdEfGhIjK',
+  facebook: 'https://www.facebook.com/reel/1234567890123456',
+};
+
 /**
  * Solo en simulación (H43, P3-4): cómo está un post creado por el cliente simulado, según su id. Una programada sigue
  * «scheduled» hasta su hora y sale publicada a esa hora; las demás ya están publicadas. null si el id no es simulado.
@@ -197,7 +207,9 @@ function postSimulado(id: string): PostZernio | null {
   if (hora !== null && hora > Date.now()) return { id, status: 'scheduled', platforms: [{ platform: 'instagram', status: 'pending' }] };
   const publishedAt = new Date(hora ?? Date.now()).toISOString();
   const post = structuredClone(obtenerPost.cuerpo) as PostZernio;
-  return { ...post, id, publishedAt, platforms: post.platforms!.map((x) => ({ ...x, publishedAt })) };
+  const red = /~(tiktok|youtube|facebook)-/.exec(id)?.[1] ?? 'instagram';
+  const platformPostUrl = ENLACES_SIMULADOS[baseDeIdSimulado(id) === crearPostCarrusel.cuerpo.id ? 'carrusel' : red];
+  return { ...post, id, publishedAt, platforms: post.platforms!.map((x) => ({ ...x, platform: red, publishedAt, platformPostUrl })) };
 }
 
 function traducirError(status: number, cuerpo: unknown) {
@@ -376,7 +388,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       ? `${ID_POST_PROGRAMADO_SIMULADO}${SEPARADOR_PROGRAMADA}${new Date(p.programadaPara).toISOString()}`
       : txt(post.id);
     // Solo en simulación: la grabada trae siempre el mismo id; cada post creado recibe el suyo.
-    const postId = simular && grabado ? idSimulado(grabado) : grabado;
+    const postId = simular && grabado ? idSimulado(grabado, plataforma) : grabado;
     return {
       postId,
       estado,
