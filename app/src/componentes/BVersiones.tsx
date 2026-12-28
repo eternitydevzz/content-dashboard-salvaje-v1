@@ -33,6 +33,7 @@ import { VSubir } from "./VSubir";
 import { VMarco } from "./VTarjetaVideo";
 import { guionDeGrabar } from "@/lib/guiones-ui";
 import type { GuionDeSubida } from "@/lib/pantallas-b";
+import { iniciarSonidos, sonar } from "@/lib/sfx";
 import {
   buscarClip,
   debeSaltarAlClipNuevo,
@@ -423,6 +424,8 @@ export function BVersiones() {
     }
   }, [focoTras, trabajoEd, confirmando, enviandoEd]);
 
+  useEffect(() => iniciarSonidos(), []); // el primer clic abre el audio: sin él, el navegador no deja sonar
+
   function edicionTerminada(f: TrabajoVisto) {
     setFinEd(f);
     setFalloEd(null); // H45: el aviso «ya se está editando» deja de valer cuando esa edición acaba
@@ -433,6 +436,7 @@ export function BVersiones() {
       if (f.estado === "hecho") setVuelta((v) => v + 1); // fase 5.4: quedó montada (vista rápida): aparece abajo para verla
       return;
     }
+    sonar("edicion", f.id);
     // El clip editado es un clip nuevo: se vuelve a leer la lista. Queda elegido para crear sus versiones solo si la
     // persona sigue en el clip donde empezó la edición (M6); si se fue a otro, no se le cambia la pantalla.
     setFin(null);
@@ -519,6 +523,7 @@ export function BVersiones() {
 
   function edicionDelLoteTerminada(f: TrabajoVisto) {
     setLoteFin((s) => (s.has(f.id) ? s : new Set(s).add(f.id)));
+    if (f.estado === "hecho" && clipDeEdicion(f.resultado)) sonar("edicion", f.id);
     recargarTodo(); // su clip editado entra en la lista y en «Elige una edición»
   }
 

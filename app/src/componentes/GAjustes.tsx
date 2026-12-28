@@ -9,6 +9,7 @@ import type { Marca } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { cuerpoAjustes, IDIOMAS_GENERADOS } from "@/lib/configuracion-ui";
 import type { ClaveTexto } from "@/i18n/textos";
+import { guardarSonidos, sonidosActivos } from "@/lib/sfx";
 import { Coins, Save, SlidersHorizontal } from "lucide-react";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
@@ -62,6 +63,27 @@ function CreditosDelMes({ recarga }: { recarga: number }) {
         </div>
       )}
       {avisar && <p role="status" className="aviso-caja [overflow-wrap:anywhere]">{t("est8.creditos_aviso")}</p>}
+    </div>
+  );
+}
+
+/** 5B.7: se guarda al momento y en este navegador (no pasa por «Guardar»). */
+function Sonidos() {
+  const { t } = useIdioma();
+  const [activos, setActivos] = useState(true);
+  useEffect(() => setActivos(sonidosActivos()), []);
+  function cambiar(a: boolean) {
+    guardarSonidos(a);
+    setActivos(a);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="interruptor">
+        <input type="checkbox" checked={activos} onChange={(e) => cambiar(e.target.checked)} aria-describedby="ayuda-sonidos" />
+        <i aria-hidden="true" />
+        <span>{t("v2.sonidos.titulo")}</span>
+      </label>
+      <p id="ayuda-sonidos" className="sub">{t("v2.sonidos.ayuda")}</p>
     </div>
   );
 }
@@ -132,6 +154,9 @@ function Preferencias() {
       )}
       <div className="mt-4 border-t border-[var(--borde)] pt-4">
         <CreditosDelMes recarga={recargaCreditos} />
+      </div>
+      <div className="mt-4 border-t border-[var(--borde)] pt-4">
+        <Sonidos />
       </div>
     </div>
   );

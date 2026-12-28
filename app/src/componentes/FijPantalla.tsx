@@ -10,6 +10,7 @@ import { FijBloc, lineasDelBloc, problemaDelBloc } from "./FijBloc";
 import { FijVersiones, porEnviar } from "./FijVersiones";
 import { llamar, type Resultado } from "@/lib/llamar";
 import { idiomaGuardado, traducirError } from "@/lib/errores-ui";
+import { iniciarSonidos, sonar } from "@/lib/sfx";
 import type { FijadoPublico } from "@/app/api/fijados/fijados";
 import type { ClaveTexto } from "@/i18n/textos";
 
@@ -106,6 +107,7 @@ export function FijPantalla() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+  useEffect(() => iniciarSonidos(), []); // el primer clic abre el audio: sin él, el navegador no deja sonar
 
   const frases = lineasDelBloc(texto);
   const problema = problemaDelBloc(frases);
@@ -158,7 +160,11 @@ export function FijPantalla() {
     if (r.error) return setFallo(r.error.mensaje);
     const porId = new Map(r.datos.fijados.map((f) => [f.id, f]));
     setTodos((actual) => actual.map((f) => porId.get(f.id) ?? f));
-    if (r.datos.fijados.some((f) => f.estado === "publicada")) setAviso("fijar_a_mano");
+    const publicada = r.datos.fijados.find((f) => f.estado === "publicada");
+    if (publicada) {
+      setAviso("fijar_a_mano");
+      sonar("publicado", publicada.id); // una vez por envío, aunque salgan varios
+    }
     const malos = r.datos.fijados.filter((f) => f.estado === "fallida" || f.estado === "dudoso");
     if (malos.length) setFallo(malos.map((f) => `${f.n}. ${f.error ?? ""}`).join(" · "));
   }

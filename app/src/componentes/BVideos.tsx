@@ -8,6 +8,7 @@ import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import { cuerpoSubirBruto, cuerpoRecortar, resumenSubida, claveMotivoSaltado, type TipoSubida, type Saltado, minutosSegundos, errorDeResultado, tituloBruto, conAyudaDescarga, pideAceptarGrande, conAceptarGrande, gbDeMensaje, conGuion, escucharSubirBruto, type GuionDeSubida } from "@/lib/pantallas-b";
 import { subirArchivoBruto } from "@/lib/edicion-ui";
 import { destinoGuiones, guionDeGrabar } from "@/lib/guiones-ui";
+import { iniciarSonidos, sonar } from "@/lib/sfx";
 import { Pantalla } from "./Pantalla";
 import { AvisoFallo, Vacio } from "./Estados";
 import { SeguirTrabajo } from "./SeguirTrabajo";
@@ -359,6 +360,8 @@ export function BVideos() {
     if (g) setGuionSubida(g);
   }, []);
 
+  useEffect(() => iniciarSonidos(), []); // el primer clic abre el audio: sin él, el navegador no deja sonar
+
   const alTerminar = (s: Seguido) => (fin: TrabajoVisto) => {
     if (fin.estado === "fallido") {
       const texto = errorDeResultado(fin.resultado, idioma) ?? "";
@@ -368,7 +371,10 @@ export function BVideos() {
       if (s.url && r?.codigo === "archivo_grande") setGrande({ cuerpo: { url: s.url }, gb: typeof r.error === "string" ? gbDeMensaje(r.error) : null });
     }
     const clip = (fin.resultado as { datos?: { clip_id?: unknown } } | null)?.datos?.clip_id;
-    if (s.etiqueta === "b.vid.completo_trabajo" && fin.estado === "hecho" && typeof clip === "string") setCompletos((c) => ({ ...c, [s.id]: clip }));
+    if (s.etiqueta === "b.vid.completo_trabajo" && fin.estado === "hecho" && typeof clip === "string") {
+      setCompletos((c) => ({ ...c, [s.id]: clip }));
+      sonar("edicion", s.id);
+    }
     brutos.refrescar(); // F7-41: sin desmontar las filas (no se pierde el número de clips que se está escribiendo)
     setClaveClips((n) => n + 1);
   };

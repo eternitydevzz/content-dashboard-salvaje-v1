@@ -81,3 +81,25 @@ export const Sfx = {
     return silencio;
   },
 };
+
+/** 5B.7: los momentos que se celebran. */
+export type Momento = "onboarding" | "edicion" | "publicado";
+const sonados = new Set<string>();
+
+/** ¿Están encendidos? Sí, si no hay nada guardado. Dice lo mismo que `Sfx.enSilencio`. */
+export function sonidosActivos(): boolean {
+  iniciarSonidos(); // lee lo guardado aunque ninguna pantalla lo haya hecho aún
+  return !silencio;
+}
+
+export function guardarSonidos(activos: boolean): void {
+  if (activos !== sonidosActivos()) Sfx.alternar();
+}
+
+/** Celebra un momento una sola vez por `id`. En silencio, o sin un gesto previo que abra el audio, no suena; nunca lanza. */
+export function sonar(momento: Momento, id: string): void {
+  const clave = `${momento}:${id}`;
+  if (sonados.has(clave)) return;
+  sonados.add(clave);
+  if (sonidosActivos()) Sfx.success();
+}

@@ -24,6 +24,7 @@ import type { Cambio } from "@/lib/edicion-cambios";
 import { TOPE_DIA_POR_DEFECTO } from "@/lib/edicion-chat";
 import { clipDeEdicion } from "@/lib/edicion-ui";
 import { errorDeResultado } from "@/lib/pantallas-b";
+import { sonar } from "@/lib/sfx";
 import { duracion, fechaCorta, textoDeEdicion } from "@/lib/galeria-vista";
 import {
   antesDespues,
@@ -251,6 +252,7 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
     setRender(null);
     setVuelta((v) => v + 1);
     if (f.estado === "hecho") {
+      sonar("edicion", f.id);
       if (numeroRender !== null) setAviso(t("v2.est.lista_nueva", { n: numeroRender }));
       const nuevo = clipDeEdicion(f.resultado);
       if (nuevo) alClipNuevo(nuevo);

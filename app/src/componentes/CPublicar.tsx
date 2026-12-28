@@ -14,6 +14,7 @@ import { enIdioma } from "@/lib/errores-ui";
 import { cuentaElegida, clavePedido, cuerpoVistaPrevia, estadoVisible, puedeConfirmar, seleccionInicial, etiquetaVersion, etiquetaClip, urlVideoVersion, buscarClipDeVersion, etiquetaVersionReserva, textoIdioma, claveReintento, ofreceReintento, ofreceMarcarBorrada, enlaceVersionRoto, primeraHoraValida, valorFechaLocal, avisosIdioma, tipoInicial, contarHashtags, MAX_HASHTAGS, programadaPara, pasoPublicar, clipsVisibles, destinoAccionZernio } from "@/lib/publicar-ui";
 import { indicesDeClips, numerosDeEdicion, minutosSegundos } from "@/lib/pantallas-b";
 import { ArrowRight, CalendarClock, ChevronRight, Citrus, ExternalLink, Eye, Film, FlaskConical, RotateCw, ScrollText, Send, Trash2 } from "lucide-react";
+import { iniciarSonidos, sonar } from "@/lib/sfx";
 import { PosterReel } from "./PosterReel";
 import { PubVideo } from "./PubVideo";
 import { AvisoFallo, Vacio, falloAvisable, type Fallo } from "./Estados";
@@ -27,6 +28,9 @@ interface Reciente { id: string; estado: string; tipo: string; version_id: strin
 interface ClipOpcion { id: string; bruto_id: string; inicio_s: number; fin_s: number; puntuacion?: number | null; estado?: string; gancho?: string | null; edicion_numero?: number | null; bruto_nombre?: string | null }
 interface VersionOpcion { id: string; formato: string; limpio: boolean; descripcion?: string | null }
 interface Hecha { id: string; estado: "pendiente" | "publicada"; zernio_post_id: string | null; url: string | null; avisos?: string[] }
+
+/** Esperas (ms) entre lecturas de una recién enviada: las mismas que ESPERAS_SEGUIMIENTO_MS del servidor (que no se puede importar aquí). */
+const ESPERAS_RELECTURA_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 
 /** Etiqueta de campo como `label.et` de la maqueta (12 px, seminegrita, texto-2). */
 const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
@@ -163,6 +167,35 @@ export function CPublicar() {
   const [repetir, setRepetir] = useState<(() => void) | null>(null);
   const falloRed = useFalloRed();
   const [hecha, setHecha] = useState<Hecha | null>(null);
+  useEffect(() => iniciarSonidos(), []); // el primer clic abre el audio: sin él, el navegador no deja sonar
+  // 5B.7: Zernio contesta «pendiente»; se relee hasta que confirme (y entonces suena), falle o se acaben las esperas.
+  const [seguida, setSeguida] = useState<{ id: string } | null>(null);
+  const refrescarRecientes = recientes.refrescar;
+  useEffect(() => {
+    if (!seguida) return;
+    let vigente = true;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const esperar = (vez: number) => {
+      if (vez < ESPERAS_RELECTURA_MS.length) reloj = setTimeout(() => void leer(vez), ESPERAS_RELECTURA_MS[vez]);
+    };
+    const leer = async (vez: number) => {
+      const r = await llamar<{ publicaciones: Reciente[] }>("/api/publicaciones");
+      if (!vigente) return;
+      const p = r.error ? undefined : r.datos.publicaciones.find((x) => x.id === seguida.id);
+      if (p && programadaPara(p)) return; // una programada no se sigue
+      if (!p || p.estado === "pendiente") return esperar(vez + 1);
+      if (p.estado === "publicada") {
+        sonar("publicado", p.id);
+        setHecha((h) => (h?.id === p.id ? { ...h, estado: "publicada", url: p.url ?? h.url } : h));
+      }
+      refrescarRecientes();
+    };
+    esperar(0);
+    return () => {
+      vigente = false;
+      clearTimeout(reloj);
+    };
+  }, [seguida, refrescarRecientes]);
   // N6 (FR-031): tras un 409 regla_30_minutos, la primera hora libre de la cuenta (valor del campo «Programar para»).
   const [hueco, setHueco] = useState<string | null>(null);
   // R3-11, mejora 1: tras un 422 trial_sin_seguidores se ofrece «Publicar como Reel normal».
@@ -350,6 +383,8 @@ export function CPublicar() {
       return fallar(r.error, () => void (deReintento ? pedirReintento(deReintento) : pedirVista()));
     }
     setHecha({ ...r.datos.publicacion, avisos: avisosIdioma(r.datos.avisos ?? [], r.datos.avisos_en, idioma) });
+    if (r.datos.publicacion.estado === "publicada") sonar("publicado", r.datos.publicacion.id);
+    else setSeguida({ id: r.datos.publicacion.id });
     recientes.recargar();
   }
 
