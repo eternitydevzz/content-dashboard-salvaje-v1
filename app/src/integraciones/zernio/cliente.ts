@@ -100,9 +100,9 @@ export interface PedidoPublicacion {
   /** accountId de Zernio (cuenta_social.zernio_cuenta_id). */
   cuentaId: string;
   texto: string;
-  /** Un Reel: la publicUrl del vídeo. Va esto o `imagenes`, nunca los dos. */
+  /** Un Reel: la url del vídeo ya subido. Va esto o `imagenes`, nunca los dos. */
   videoUrl?: string;
-  /** Un carrusel (C7): las publicUrl de las imágenes (JPG o PNG), en el orden en que se verán; de 1 a 20. Sin Trial. */
+  /** Un carrusel (C7): las url de las imágenes (JPG o PNG), en el orden en que se verán; de 1 a 20. Sin Trial. */
   imagenes?: string[];
   /** null = Reel normal; MANUAL o SS_PERFORMANCE = Trial Reel (solo lo ven no seguidores). Con imágenes, siempre null. */
   trial: EstrategiaTrial | null;
@@ -144,7 +144,6 @@ export interface PostZernio {
   created_at?: string | number;
   /** v2 solo la da por plataforma; aquí, la de una programada simulada. */
   publishedAt?: string;
-  mediaItems?: { type?: string; url?: string }[];
   /** Por plataforma: publishedAt = hora real; removedFromPlatformAt = ya no está en la red. */
   platforms?: { platform?: string; accountId?: string; status?: string; platformPostUrl?: string | null; error?: { message?: string } | null; publishedAt?: string | null; removedFromPlatformAt?: string | null }[];
 }
@@ -415,7 +414,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
   /**
    * Antes de reenviar una publicación fallida (botón manual, nunca automático): ¿ya está en Zernio?
    * Primero por `externalId` (nuestro id; list-posts: «Your own id for the post, matched exactly»). Si no aparece, porque
-   * se envió antes de mandarlo, coincide por cuenta + texto (+ vídeo, o todas las imágenes de un carrusel, si se dan); ignora las que Zernio marca como fallidas o canceladas.
+   * se envió antes de mandarlo, coincide por cuenta + texto; ignora las que Zernio marca como fallidas o canceladas.
    * FR-028b (H2): el post tiene que haberse creado después de `desde` (cuándo se creó la publicación en la app), con un
    * margen de 2 min por si los relojes no cuadran. Uno con fecha anterior (la misma descripción de hace días, o texto
    * vacío) es de otra publicación: no se toma. La fecha se lee de
@@ -424,8 +423,8 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
    * Mira toda la lista de la cuenta. Si llega al tope de páginas sin acabarla, FALLA CERRADO: `busqueda_incompleta`.
    * `descartar`: ids que no valen (ya son de otra publicación de la app); se sigue buscando como si no estuvieran.
    */
-  async function buscarDuplicado(a: { externalId?: string; cuentaId: string; texto: string; desde: string; videoUrl?: string; imagenes?: string[]; maxPaginas?: number; descartar?: (id: string) => boolean }) {
-    const max = a.maxPaginas ?? MAX_PAGINAS_DUPLICADO;
+  async function buscarDuplicado(a: { externalId?: string; cuentaId: string; texto: string; desde: string; descartar?: (id: string) => boolean }) {
+    const max = MAX_PAGINAS_DUPLICADO;
     const limite = Date.parse(a.desde) - MARGEN_DUPLICADO_MS;
     const incompleta = () => new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
     let dudoso = false;
@@ -449,9 +448,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
           !sinSalir(p.status) &&
           !a.descartar?.(p.id) &&
           (p.content ?? '').trim() === a.texto.trim() &&
-          (p.platforms ?? []).some((x) => x.accountId === a.cuentaId && !sinSalir(x.status)) &&
-          (!a.videoUrl || (p.mediaItems ?? []).some((m) => m.url === a.videoUrl)) &&
-          (!a.imagenes?.length || a.imagenes.every((u) => (p.mediaItems ?? []).some((m) => m.url === u))),
+          (p.platforms ?? []).some((x) => x.accountId === a.cuentaId && !sinSalir(x.status)),
       );
       for (const p of candidatos) {
         const t = fechaDePost(p);
@@ -470,7 +467,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
    * Regla 37: las publicaciones de Zernio con esos ids (para saber si una `pendiente` ya salió o falló).
    * Pagina GET /posts con un tope; lo que no aparezca en esas páginas no se devuelve.
    */
-  async function buscarPublicaciones(a: { ids: string[]; maxPaginas?: number }): Promise<PostZernio[]> {
+  async function buscarPublicaciones(a: { ids: string[] }): Promise<PostZernio[]> {
     const faltan = new Set(a.ids);
     const halladas: PostZernio[] = [];
     if (simular) {
@@ -479,9 +476,8 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
         if (post && faltan.delete(id)) halladas.push(post);
       }
     }
-    const max = a.maxPaginas ?? 5;
     let cursor: string | null | undefined;
-    for (let pagina = 1; cursor !== null && pagina <= max && faltan.size; pagina++) {
+    for (let pagina = 1; cursor !== null && pagina <= 5 && faltan.size; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100 });
       cursor = lote.cursor;
       for (const p of lote.posts) if (faltan.delete(p.id)) halladas.push(p);
@@ -528,8 +524,8 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
    * `ids` solo cuenta en modo simulado: la grabada trae un solo post, y cada id pedido que sea de un post simulado de esa
    * grabada («<externalPostId o postId>~…») recibe sus mismas cifras con su propio id (en la primera página).
    */
-  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; perfilId?: string; cursor?: string; ids?: string[] }): Promise<{ posts: AnaliticaPost[]; cursor: string | null }> {
-    const lote = await leerPagina<Record<string, unknown>>('/metrics/posts', { syncStatus: 'synced', platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, profileId: a.perfilId, limit: 50, cursor: a.cursor });
+  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; cursor?: string; ids?: string[] }): Promise<{ posts: AnaliticaPost[]; cursor: string | null }> {
+    const lote = await leerPagina<Record<string, unknown>>('/metrics/posts', { syncStatus: 'synced', platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, limit: 50, cursor: a.cursor });
     let filas = lote.data;
     if (simular && a.ids?.length && !a.cursor) {
       const copias = a.ids.flatMap((id) => {

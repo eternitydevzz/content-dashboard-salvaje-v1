@@ -970,7 +970,7 @@ async function publicarEnZernio(
     let fase: "subida" | "envio" = "subida";
     const sinValidar = { avisos: [] as string[], avisos_en: [] as string[] }; // A2: si la validación previa no se pudo hacer
     try {
-      // C7: un carrusel sube cada JPG en orden (presign + PUT, image/jpeg) y manda las imágenes en ese orden.
+      // C7: un carrusel sube cada JPG en orden (image/jpeg) y manda las imágenes en ese orden.
       const medios: { videoUrl?: string; imagenes?: string[] } = {};
       if (p.pedido.carrusel_id) {
         medios.imagenes = [];

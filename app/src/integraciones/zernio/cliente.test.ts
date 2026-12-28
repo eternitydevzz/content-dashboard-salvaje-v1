@@ -260,13 +260,12 @@ describe('Zernio · listar publicaciones y evitar duplicados', () => {
     expect(r.cursor).toBeNull();
   });
 
-  it('encuentra un duplicado por cuenta + texto + vídeo y no cuenta los fallidos', async () => {
+  it('encuentra un duplicado por cuenta + texto y no cuenta los fallidos', async () => {
     const { c } = cliente(() => listarPosts);
     const desde = '2026-12-08T17:59:00Z';
     const ya = await c.buscarDuplicado({
       cuentaId: '66b2e19d8c3f5a7e9d0b1c2d',
       texto: 'Texto del Trial Reel de prueba',
-      videoUrl: presign.cuerpo.url,
       desde,
     });
     expect(ya?.id).toBe('65f1c0a9e2b5af0012ab34cd');
@@ -502,12 +501,11 @@ describe('Zernio · carrusel de imágenes (C7)', () => {
     expect(r.postId!.startsWith(crearPostCarrusel.cuerpo.id)).toBe(true);
   });
 
-  it('buscarDuplicado también reconoce un carrusel por sus imágenes (todas)', async () => {
+  it('buscarDuplicado también reconoce un carrusel', async () => {
     const post = { ...crearPostCarrusel.cuerpo, createdAt: '2026-12-14T10:00:00Z' };
     const { c } = cliente(() => ({ _origen: 'prueba', status: 200, cuerpo: { data: [post], pagination: { nextCursor: null, hasMore: false } } }));
     const base = { cuentaId: '66b2e19d8c3f5a7e9d0b1c2d', texto: post.content, desde: '2026-12-14T09:59:00Z' };
-    expect((await c.buscarDuplicado({ ...base, imagenes: IMAGENES }))?.id).toBe(post.id);
-    expect(await c.buscarDuplicado({ ...base, imagenes: [IMAGENES[0], 'https://media.zernio.com/otra.jpg'] })).toBeNull();
+    expect((await c.buscarDuplicado(base))?.id).toBe(post.id);
   });
 });
 

@@ -80,11 +80,6 @@ export function enlacePublicar(versionId: string, clipId: string): string {
   return `/publicar?version=${encodeURIComponent(versionId)}&clip=${encodeURIComponent(clipId)}`;
 }
 
-/** C7: enlace de Carruseles a Publicar con ese carrusel cerrado elegido. */
-export function enlacePublicarCarrusel(carruselId: string): string {
-  return `/publicar?carrusel=${encodeURIComponent(carruselId)}`;
-}
-
 /** Lo que Publicar tiene elegido al entrar, sacado de ?version=, ?clip= y (C7) ?carrusel=. */
 export function seleccionInicial(params: { get(clave: string): string | null }): { versionId: string; clipId: string; carruselId: string } {
   return { versionId: params.get("version") ?? "", clipId: params.get("clip") ?? "", carruselId: params.get("carrusel") ?? "" };

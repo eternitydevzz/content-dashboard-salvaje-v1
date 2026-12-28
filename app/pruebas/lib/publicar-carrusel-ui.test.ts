@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cuerpoVistaPrevia, clavePedido, seleccionInicial, enlacePublicarCarrusel } from "@/lib/publicar-ui";
+import { cuerpoVistaPrevia, clavePedido, seleccionInicial } from "@/lib/publicar-ui";
 import { TEXTOS } from "@/i18n/textos";
 
 const base = { version_id: "", carrusel_id: " K1 ", cuenta_social_id: "c1", tipo: "normal", texto: "", programada_para: "" };
@@ -11,10 +11,6 @@ describe("C7 · Publicar un carrusel", () => {
   it("?carrusel= llega a la selección inicial (vacío si no viene)", () => {
     expect(seleccionInicial(new URLSearchParams("carrusel=K%201"))).toEqual({ versionId: "", clipId: "", carruselId: "K 1" });
     expect(seleccionInicial(new URLSearchParams("version=V")).carruselId).toBe("");
-  });
-
-  it("el enlace desde Carruseles lleva el id codificado", () => {
-    expect(enlacePublicarCarrusel("a b&c")).toBe("/publicar?carrusel=a%20b%26c");
   });
 
   it("con carrusel, el cuerpo lleva carrusel_id (y nunca version_id) y el tipo normal", () => {
