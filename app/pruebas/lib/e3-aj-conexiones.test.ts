@@ -157,7 +157,7 @@ describe("Ajustes · Conexiones de tu equipo", () => {
     await reconectar("sistema");
     expect(fila("sistema").textContent).toContain("brew install ffprobe");
     const n = pedidas.filter((p) => p.url === "/api/conexiones/estado").length;
-    const otraVez = [...fila("sistema").querySelectorAll("button")].find((b) => b.textContent !== "Reconectar")!;
+    const otraVez = [...fila("sistema").querySelectorAll("button")].find((b) => b.textContent === "Comprobar otra vez")!;
     await act(async () => otraVez.click());
     await esperar();
     expect(pedidas.filter((p) => p.url === "/api/conexiones/estado").length).toBe(n + 1);

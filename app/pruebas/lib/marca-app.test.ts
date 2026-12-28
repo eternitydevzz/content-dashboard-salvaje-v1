@@ -213,7 +213,7 @@ describe("el nombre de la app no está escrito a mano", () => {
       expect(TEXTOS[idioma]["app.nombre"]).toBe("{app}");
       expect(traducir(idioma, "onb.titulo")).toContain("Content Dashboard Maestria");
       expect(traducir(idioma, "onb.titulo", { app: "Estudio Ana" })).toContain("Estudio Ana");
-      for (const [clave, texto] of Object.entries(TEXTOS[idioma])) expect(texto.replace(/(Instalar|Actualizar) Maestria Clips\.command/g, ""), clave).not.toContain("Maestria Clips");
+      for (const [clave, texto] of Object.entries(TEXTOS[idioma])) expect(texto.replace(/(Instalar|Actualizar) Maestria Clips\.(command|cmd)/g, ""), clave).not.toContain("Maestria Clips");
     }
   });
 });

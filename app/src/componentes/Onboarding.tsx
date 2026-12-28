@@ -3,7 +3,9 @@
 import { avisarAntesDeSalir, conexionesVisibles, destinoTrasEntrar, yaConfigurada } from "@/lib/conexiones-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, CircleHelp, ExternalLink, Sparkles, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useVentanaModal } from "./useVentanaModal";
 import type { ConexionPublica, Servicio } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { cuerpoUbicacion, textoUbicacion, type CamposUbicacion } from "@/lib/cuentas-ui";
@@ -315,6 +317,65 @@ export function AyudaConectar({ servicio }: { servicio: Servicio }) {
   );
 }
 
+/** «Cómo funciona»: para qué sirve cada conexión, los pasos para conectarla y la página donde se saca la clave.
+ *  Enlaces comprobados en la web de cada servicio el 28-dic-2026 (el de Blender, sin poder abrirlo: su web frena a los robots). */
+export const COMO_FUNCIONA: Partial<Record<Servicio, { para: ClaveTexto; aviso?: ClaveTexto; enlace?: string; pasos: ClaveTexto[] }>> = {
+  claude: { para: "onb.como_claude_para", pasos: ["onb.como_claude_1", "onb.como_claude_2", "onb.como_claude_3", "onb.como_probar"] },
+  zernio: { para: "onb.como_zernio_para", enlace: "https://zernio.com/dashboard/api-keys", pasos: ["onb.como_zernio_1", "onb.como_zernio_2", "onb.como_zernio_3", "onb.como_pegar", "onb.como_probar"] },
+  scrapecreators: { para: "onb.como_scrapecreators_para", enlace: "https://app.scrapecreators.com/keys", pasos: ["onb.como_scrapecreators_1", "onb.como_scrapecreators_2", "onb.como_scrapecreators_3", "onb.como_pegar", "onb.como_probar"] },
+  pexels: { para: "onb.como_pexels_para", aviso: "onb.como_pexels_aviso", enlace: "https://www.pexels.com/api/", pasos: ["onb.como_pexels_1", "onb.como_pexels_2", "onb.como_pegar", "onb.como_probar"] },
+  pixabay: { para: "onb.como_pixabay_para", enlace: "https://pixabay.com/api/docs/", pasos: ["onb.como_pixabay_1", "onb.como_pixabay_2", "onb.como_pixabay_3", "onb.como_pegar", "onb.como_probar"] },
+  blender: { para: "onb.como_blender_para", enlace: "https://www.blender.org/download/", pasos: ["onb.como_blender_1", "onb.como_blender_2", "onb.como_probar"] },
+};
+
+/** El contenido del panel: para qué sirve, el aviso si lo hay, «Paso 1», «Paso 2»… y el botón que abre la página. */
+export function PasosComoFunciona({ servicio }: { servicio: Servicio }) {
+  const { t } = useIdioma();
+  const guia = COMO_FUNCIONA[servicio];
+  if (!guia) return null;
+  const nombre = NOMBRES[servicio];
+  return (
+    <>
+      <p className="mt-3">{t(guia.para)}</p>
+      {guia.aviso && <p role="note" className="mt-3 rounded-[14px] bg-[var(--aviso-suave)] px-[14px] py-3 font-medium text-[var(--aviso)]">{t(guia.aviso)}</p>}
+      <ol className="mt-4 flex flex-col gap-3">
+        {guia.pasos.map((paso, i) => (
+          <li key={paso} className="rounded-[14px] border border-[var(--borde)] p-3">
+            <b className="block text-[13px] text-[var(--enfasis)]">{t("onb.como_paso", { n: i + 1 })}</b>
+            <span className="[overflow-wrap:anywhere]">{t(paso, { servicio: nombre })}</span>
+          </li>
+        ))}
+      </ol>
+      {guia.enlace && (
+        <a href={guia.enlace} target="_blank" rel="noopener noreferrer" className="btn btn-primario mt-4">
+          <ExternalLink aria-hidden="true" />{t("onb.como_abrir", { servicio: nombre })}
+        </a>
+      )}
+    </>
+  );
+}
+
+/** Panel lateral de «Cómo funciona»: a la derecha y a toda la altura, para leer los pasos con la pantalla detrás. */
+function PanelComoFunciona({ servicio, alCerrar }: { servicio: Servicio; alCerrar: () => void }) {
+  const { t } = useIdioma();
+  const modal = useVentanaModal<HTMLDivElement>(alCerrar);
+  return createPortal(
+    <div className="capa !items-stretch !justify-end !p-0" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
+      <div ref={modal} className="ventana !max-h-none !w-[min(440px,100%)] !rounded-none" role="dialog" aria-modal="true" aria-labelledby="como-funciona-titulo">
+        <h2 id="como-funciona-titulo">
+          <CircleHelp aria-hidden="true" />
+          {t("onb.como_titulo", { servicio: NOMBRES[servicio] })}
+          <button type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("onb.como_cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          </button>
+        </h2>
+        <PasosComoFunciona servicio={servicio} />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // Exportada para Ajustes (A4): la misma fila de conexión fuera del onboarding.
 export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: (c: ConexionPublica) => void }) {
   const { t } = useIdioma();
@@ -325,6 +386,7 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
   const [sinSesion, setSinSesion] = useState(false);
   const falloRed = useFalloRed();
   const [reintentarPrueba, setReintentarPrueba] = useState(false);
+  const [comoFunciona, setComoFunciona] = useState(false);
   const sinClave = c.servicio === "claude" || c.servicio === "codex" || c.servicio === "blender";
   const chip: Record<ConexionPublica["estado"], [string, ClaveTexto]> = {
     sin_configurar: ["gris", "onb.con_pendiente"],
@@ -382,7 +444,13 @@ export function FilaConexion({ c, alCambiar }: { c: ConexionPublica; alCambiar: 
         {c.servicio === "claude" && <span className="chip aviso">{t("onb.con_obligatorio")}</span>}
         <span className={`chip ${clase}`}>{t(texto)}</span>
         {c.ultimos4 && <span className="sub">{t("onb.con_ultimos", { ultimos4: c.ultimos4 })}</span>}
+        {COMO_FUNCIONA[c.servicio] && (
+          <button type="button" className="btn btn-borde btn-peq ml-auto" onClick={() => setComoFunciona(true)}>
+            <CircleHelp aria-hidden="true" />{t("onb.como_boton")}
+          </button>
+        )}
       </div>
+      {comoFunciona && <PanelComoFunciona servicio={c.servicio} alCerrar={() => setComoFunciona(false)} />}
       {c.estado === "ilegible" && <p role="alert" className="aviso-caja mt-2">{t("onb.con_ilegible_ayuda")}</p>}
       {sinClave ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -460,7 +528,8 @@ export function VistaRequisitos({ requisitos, alRecargar }: { requisitos: Requis
   // «Instalar con Claude»: el prompt de la fila pulsada, ya copiado si el navegador deja.
   const [prompt, setPrompt] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
-  const copiar = (texto: string) => navigator.clipboard.writeText(texto).then(() => setCopiado(true), () => setCopiado(false));
+  // Sin portapapeles (página sin https fuera de este equipo, navegador antiguo) no se copia sola: el prompt queda a la vista.
+  const copiar = (texto: string) => (navigator.clipboard?.writeText(texto) ?? Promise.reject()).then(() => setCopiado(true), () => setCopiado(false));
   const faltan = requisitos.filter((r) => !r.ok).length;
   return (
     <div>
