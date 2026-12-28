@@ -13,10 +13,12 @@ export const MARCA_MAESTRIA: MarcaApp = { nombre: "Content Dashboard Maestria", 
 export const FIRMA = "by Maestria";
 /** El nombre con el que se crea la marca de una cuenta nueva (sesion): no lo ha puesto el cliente. */
 const NOMBRE_DE_SERIE = "Maestria";
+/** El de la app y el de sus vídeos («Colores de Maestria», el primero del onboarding): guardarlos no hace propia la marca. */
+const AZULES_MAESTRIA = ["#0070f8", "#1f7af5"];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color: string | null } | null): MarcaApp {
-  const color = p?.color && HEX.test(p.color) ? p.color : null;
+  const color = p?.color && HEX.test(p.color) && !AZULES_MAESTRIA.includes(p.color.toLowerCase()) ? p.color : null;
   const nombre = p?.nombre?.trim();
   return {
     nombre: nombre && nombre !== NOMBRE_DE_SERIE ? nombre : MARCA_MAESTRIA.nombre,

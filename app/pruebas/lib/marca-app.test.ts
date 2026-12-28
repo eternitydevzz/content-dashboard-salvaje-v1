@@ -40,6 +40,12 @@ describe("marcaApp", () => {
     expect(marcaApp({ nombre: null, tiene_logo: true, color: null }).propia).toBe(true);
     expect(marcaApp({ nombre: null, tiene_logo: false, color: "#112233" }).propia).toBe(true);
   });
+  it("los azules de Maestria (también «Colores de Maestria» y el del onboarding) no son un color propio; el logo sigue contando", () => {
+    for (const color of ["#1F7AF5", "#1f7af5", "#0070F8"]) {
+      expect(marcaApp({ nombre: "Ana", tiene_logo: false, color })).toMatchObject({ color: MARCA_MAESTRIA.color, propia: false });
+      expect(marcaApp({ nombre: "Ana", tiene_logo: true, color }).propia).toBe(true);
+    }
+  });
   it("al quitar el logo vuelve el de Maestria", () => {
     expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: "#C02030" }).logo).toBe(MARCA_MAESTRIA.logo);
     aplicarMarca(raizHtml, ROJA);
