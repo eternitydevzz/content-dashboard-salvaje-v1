@@ -104,13 +104,12 @@ describe("F0 · tokens de la maqueta v1 y tema por clase", () => {
     expect(claro).toMatch(/--marino:\s*#0d1b46/);
   });
 
-  it("el fondo claro tiene las 4 manchas de la maqueta y el oscuro las suyas", () => {
-    const body = regla(css, "body")!;
-    expect(body.match(/radial-gradient\(/g)?.length).toBe(4);
-    expect(body).toMatch(/rgb\(201 138 18 \/ \.08\)/);
-    const bodyOscuro = regla(css, ".dark body");
-    expect(bodyOscuro, "falta .dark body { … }").not.toBeNull();
-    expect(bodyOscuro!.match(/radial-gradient\(/g)?.length).toBe(2);
+  it("5B.3: las manchas van en .fondo (marca.css), 4 en claro y 4 luces en oscuro; el body queda solo con --fondo", () => {
+    expect(regla(css, "body")).toMatch(/background: var\(--fondo\);/);
+    expect(regla(css, ".dark body")).toBeNull();
+    const marca = fs.readFileSync(path.resolve(__dirname, "../../src/app/marca.css"), "utf8");
+    expect(marca.match(/html:not\(\.dark\) \.fondo \{([^}]*)\}/)?.[1].match(/radial-gradient\(/g)?.length).toBe(4);
+    expect(marca.match(/\.fondo > i:nth-child\(\d\) \{/g)?.length).toBe(4);
   });
 
   it("los controles nativos siguen al tema (color-scheme)", () => {

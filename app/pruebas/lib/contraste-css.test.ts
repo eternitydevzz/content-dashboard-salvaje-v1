@@ -1,6 +1,6 @@
 // Opción d) del prompt 25 (2026-12-11): contraste AA (4,5:1 para texto normal) de los colores que axe-core y la medida por
 // píxeles dieron por malos. Lee globals.css (solo lectura). Los fondos de referencia son los medidos en la app:
-// #d0d8ec es el píxel de fondo más oscuro bajo el subtítulo de la pantalla en claro (captura d-01-claro-sistema.png).
+// #a8c3e8 es el punto más oscuro del fondo claro con bandera (5B.3), calculado de marca.css y bandera.webp en 6 ventanas (sale en 375×812).
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -41,10 +41,11 @@ function colorDe(selector: string, modo: string): RGB {
 const AA = 4.5;
 
 describe("contraste AA en claro", () => {
-  const FONDO_MAS_OSCURO = rgb("#d0d8ec");
-  it("--texto-3 y --texto-2 sobre el fondo más oscuro medido", () => {
+  const FONDO_MAS_OSCURO = rgb("#a8c3e8");
+  it("--texto-3, --texto-2 y --enfasis sobre el fondo más oscuro calculado", () => {
     expect(contraste(rgb(token(CLARO, "--texto-3")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--texto-2")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
+    expect(contraste(rgb(token(CLARO, "--enfasis")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
   });
   it("chips verde (.chip.ok) y rojo (.chip.mal)", () => {
     expect(contraste(rgb(token(CLARO, "--ok")), rgb(token(CLARO, "--ok-suave")))).toBeGreaterThanOrEqual(AA);

@@ -6,6 +6,7 @@ import { ProveedorIdioma } from "@/componentes/Idioma";
 import { AvisoSinRed } from "@/componentes/Conexion";
 import { Cabecera } from "@/componentes/Cabecera";
 import { AvisoMeta } from "@/componentes/AvisoMeta";
+import { Fondo } from "@/componentes/Fondo";
 import { SCRIPT_TEMA } from "@/lib/tema";
 import { SCRIPT_LATERAL } from "@/lib/lateral";
 import { SCRIPT_IDIOMA } from "@/lib/idioma-head";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_IDIOMA }} />
       </head>
       <body>
+        <Fondo />
         <ProveedorIdioma>
           {/* F1: el marco (barra lateral + cabecera azul, o la barra de entrada sin sesión) envuelve cada pantalla. */}
           <Cabecera>

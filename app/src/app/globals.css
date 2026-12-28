@@ -4,7 +4,7 @@
 :root {
 --fondo: #cfdff6; --fondo-2: #e4eaf5; --panel: rgb(255 255 255 / .55); --panel-2: rgb(255 255 255 / .42); --solido: #ffffff;
 --borde: rgb(15 26 51 / .09); --borde-fuerte: rgb(15 26 51 / .16); --brillo: rgb(255 255 255 / .8); --apagado: rgb(110 120 145 / .38);
---texto: #0b1a33; --texto-2: #3d4f6b; --texto-3: #525e78;
+--texto: #0b1a33; --texto-2: #3d4f6b; --texto-3: #3d4f6b;
 --primario: #006ae9; --primario-2: #0070f8; --enfasis: #004ba8; --primario-suave: #e6edfd; --marino: #0d1b46;
 --oro: #c98a12; --oro-suave: #fdf3dc; --ok: #0a7a4d; --ok-suave: #e3f6ea; --mal: #b4232f; --mal-suave: #fde6e8;
 --aviso: #8a5a00; --aviso-suave: #fdf0e1; --morado: #7c4ddb; --morado-suave: #efe8fc;
@@ -30,12 +30,7 @@ color-scheme: dark;
 @layer base {
 body {
 font-family: var(--sans); -webkit-font-smoothing: antialiased; color: var(--texto); font-size: 14px; line-height: 1.5;
-background: radial-gradient(800px 640px at 10% 0%, rgb(43 89 209 / .26), transparent 62%), radial-gradient(760px 600px at 100% 15%, rgb(99 132 230 / .22), transparent 62%), radial-gradient(900px 700px at 55% 105%, rgb(120 160 255 / .22), transparent 60%), radial-gradient(500px 400px at 40% 45%, rgb(201 138 18 / .08), transparent 70%), var(--fondo);
-background-attachment: fixed; min-height: 100dvh;
-}
-.dark body {
-background: radial-gradient(800px 640px at 10% 0%, rgb(43 89 209 / .35), transparent 62%), radial-gradient(760px 600px at 100% 15%, rgb(30 60 160 / .35), transparent 62%), var(--fondo);
-background-attachment: fixed;
+background: var(--fondo); min-height: 100dvh;
 }
 /* U6-6: con inglés guardado, la página no se ve hasta que ya está en inglés (SCRIPT_IDIOMA en lib/idioma-head.ts). */
 html[data-idioma-pendiente] body { visibility: hidden; }
