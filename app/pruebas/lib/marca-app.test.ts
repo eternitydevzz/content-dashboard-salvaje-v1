@@ -30,12 +30,12 @@ beforeEach(() => {
 
 describe("marcaApp", () => {
   it("sin marca (o con el nombre de una cuenta nueva): la de Maestria", () => {
-    expect(marcaApp(null)).toEqual({ nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false });
+    expect(marcaApp(null)).toEqual({ nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false, fondo: null });
     expect(marcaApp({ nombre: "Maestria", tiene_logo: false, color: null })).toEqual(MARCA_MAESTRIA);
     expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: "rojo" }).color).toBe(MARCA_MAESTRIA.color);
   });
   it("propia con logo o con color; solo con el nombre, no", () => {
-    expect(ROJA).toEqual({ nombre: "Estudio Ana", logo: "/api/marca/logo", color: "#C02030", propia: true });
+    expect(ROJA).toEqual({ nombre: "Estudio Ana", logo: "/api/marca/logo", color: "#C02030", propia: true, fondo: null });
     expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: null })).toMatchObject({ nombre: "Ana", propia: false });
     expect(marcaApp({ nombre: null, tiene_logo: true, color: null }).propia).toBe(true);
     expect(marcaApp({ nombre: null, tiene_logo: false, color: "#112233" }).propia).toBe(true);
@@ -45,6 +45,17 @@ describe("marcaApp", () => {
       expect(marcaApp({ nombre: "Ana", tiene_logo: false, color })).toMatchObject({ color: MARCA_MAESTRIA.color, propia: false });
       expect(marcaApp({ nombre: "Ana", tiene_logo: true, color }).propia).toBe(true);
     }
+  });
+  it("D.8: la imagen de fondo va aparte: no hace propia la marca, y solo vale la dirección de esta app", () => {
+    const FONDO = "/api/marca/fondo?v=01ABC";
+    expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: null, fondo: FONDO })).toMatchObject({ propia: false, fondo: FONDO });
+    for (const mala of ["https://otra.web/x.png", '/api/marca/fondo?v=1");}', "", null, undefined]) expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: null, fondo: mala }).fondo).toBeNull();
+    aplicarMarca(raizHtml, { ...ROJA, fondo: FONDO });
+    expect(raizHtml.style.getPropertyValue("--bandera")).toBe(`url("${FONDO}")`);
+    expect(raizHtml.hasAttribute("data-fondo-propio")).toBe(true);
+    aplicarMarca(raizHtml, ROJA);
+    expect(raizHtml.style.getPropertyValue("--bandera")).toBe("");
+    expect(raizHtml.hasAttribute("data-fondo-propio")).toBe(false);
   });
   it("al quitar el logo vuelve el de Maestria", () => {
     expect(marcaApp({ nombre: "Ana", tiene_logo: false, color: "#C02030" }).logo).toBe(MARCA_MAESTRIA.logo);
@@ -95,6 +106,14 @@ describe("SCRIPT_MARCA (antes de pintar)", () => {
     expect(raizHtml.hasAttribute("data-marca-propia")).toBe(true);
     expect(leerMarcaApp(localStorage)).toEqual(ROJA);
   });
+  it("D.8: el fondo propio también está puesto antes de pintar, sin parpadeo", () => {
+    guardarMarcaApp(localStorage, { ...MARCA_MAESTRIA, fondo: "/api/marca/fondo?v=01ABC" });
+    correr();
+    expect(raizHtml.style.getPropertyValue("--bandera")).toContain("/api/marca/fondo?v=01ABC");
+    expect(raizHtml.hasAttribute("data-fondo-propio")).toBe(true);
+    expect(raizHtml.hasAttribute("data-marca-propia")).toBe(false);
+    expect(leerMarcaApp(localStorage).fondo).toBe("/api/marca/fondo?v=01ABC");
+  });
   it("con datos rotos no lanza y deja la marca Maestria", () => {
     for (const roto of ["{", "null", "3", "[]", '{"nombre":1}', '{"nombre":"A","logo":"x","color":"red","propia":true,"vars":{}}', '{"nombre":"A","logo":"x","color":"#112233","propia":true}']) {
       localStorage.setItem(CLAVE_MARCA, roto);
@@ -111,7 +130,7 @@ describe("SCRIPT_MARCA (antes de pintar)", () => {
 describe("la marca en la app", () => {
   let raiz: Root | null = null;
   let caja: HTMLDivElement;
-  let publica: { nombre: string | null; tiene_logo: boolean; color: string | null };
+  let publica: { nombre: string | null; tiene_logo: boolean; color: string | null; fondo?: string | null };
   let pedidas: string[] = [];
   let branding: Record<string, unknown> | null = null;
   afterEach(async () => {
@@ -166,6 +185,25 @@ describe("la marca en la app", () => {
     expect(caja.querySelector("aside > .firma:last-child")!.textContent).toBe(FIRMA);
     expect(caja.querySelector(".carga.entera .firma")!.textContent).toBe(FIRMA);
     expect(leerMarcaApp(localStorage)).toMatchObject({ nombre: "Estudio Ana", propia: true });
+  });
+
+  it("D.8: con fondo propio se ve su imagen en vez del águila, con marca propia o sin ella; al quitarlo vuelve lo de antes", async () => {
+    const FONDO = "/api/marca/fondo?v=01ABC";
+    for (const propia of [true, false]) {
+      publica = { nombre: "Estudio Ana", tiene_logo: false, color: propia ? "#C02030" : null, fondo: FONDO };
+      await montar();
+      await espera(() => !!caja.querySelector("[data-fondo]") && raizHtml.hasAttribute("data-marca-propia") === propia);
+      expect(caja.querySelector("[data-fondo]")!.getAttribute("data-fondo")).toBe(FONDO);
+      expect(raizHtml.style.getPropertyValue("--bandera")).toBe(`url("${FONDO}")`);
+      publica = { ...publica, fondo: null };
+      await act(async () => void window.dispatchEvent(new Event(EVENTO_LOGO)));
+      await espera(() => !caja.querySelector("[data-fondo]"));
+      expect(raizHtml.style.getPropertyValue("--bandera")).toBe("");
+      expect(!!caja.querySelector(".bandera")).toBe(!propia); // el águila; con marca propia, solo las luces
+      await act(async () => raiz!.unmount());
+      raiz = null;
+      caja.remove();
+    }
   });
 
   it("sin marca: nombre y logo de Maestria, con bandera", async () => {

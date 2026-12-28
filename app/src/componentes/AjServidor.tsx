@@ -5,7 +5,7 @@
 // negando con 403 (guardia.ts) y, si aun así llega, la sección no se pinta.
 // El token nunca vuelve del servidor: aquí solo se escribe y se manda una vez.
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpFromLine, Database, ExternalLink, KeyRound, RefreshCw, Server, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { ArrowUpFromLine, ChevronDown, Database, ExternalLink, KeyRound, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
 import { AvisoFallo, falloAvisable, type Fallo } from "./Estados";
@@ -58,7 +58,7 @@ export function pasoServidor(e: EstadoServidor, previa: { al_dia: boolean } | nu
   return e.token_guardado ? "preparar" : "token";
 }
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 const PERMISOS: ClaveTexto[] = ["v2.f1b.permiso_database", "v2.f1b.permiso_migrations", "v2.f1b.permiso_edge_functions", "v2.f1b.permiso_secrets", "v2.f1b.permiso_api_keys"];
 
 function Lista({ titulo, cosas }: { titulo: ClaveTexto; cosas: string[] }) {
@@ -268,8 +268,14 @@ export function AjServidor() {
   const paso = estado ? pasoServidor(estado, previa) : null;
 
   return (
-    <div className="vidrio tarjeta" data-aj-servidor>
-      <h2 className="flex items-center gap-2 text-base font-bold"><Server />{t("v2.f1b.titulo")}</h2>
+    <details className="mas" data-aj-servidor>
+      <summary>
+        <Users aria-hidden="true" />
+        <span>{t("d7.ajustes.equipo")} <small>{t("d7.ajustes.opcional")}</small></span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>
+      <h2>{t("v2.f1b.titulo")}</h2>
       <p className="sub mt-1">{t("v2.f1b.sub")}</p>
       {!estado ? (
         fallo ? <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p> : <div className="mt-3"><Esqueleto filas={3} /></div>
@@ -433,6 +439,7 @@ export function AjServidor() {
           )}
         </div>
       )}
-    </div>
+      </div>
+    </details>
   );
 }

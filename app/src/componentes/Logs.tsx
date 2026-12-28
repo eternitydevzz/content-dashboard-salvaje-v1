@@ -14,6 +14,7 @@ import { llamar } from "@/lib/llamar";
 import { textoActividad } from "@/lib/actividad-textos";
 import { useCargaConPermiso } from "./useCarga";
 import { useIdioma } from "./Idioma";
+import { MarcoAjustes } from "./MarcoAjustes";
 import { textoErrorRegistrado } from "@/lib/errores-ui";
 import { EVENTO_ERRORES } from "./Cabecera";
 
@@ -432,12 +433,7 @@ export function Logs() {
   }
 
   return (
-    <section className="entra flex flex-col gap-4">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 className="sr-only">{t("logs.titulo")}</h1>
-        <p className="sub">{t("logs.sub")}</p>
-      </div>
+    <MarcoAjustes aqui="logs" texto={t("logs.sub")}>
       <div className="fila">
       <div className="pestanas" role="tablist" aria-label={t("logs.titulo")}>
         {PESTANAS.map((p) => (
@@ -461,9 +457,9 @@ export function Logs() {
         ))}
       </div>
       </div>
-      <div className="vidrio tarjeta" role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`} tabIndex={0}>
+      <div className="caja" role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`} tabIndex={0}>
         {pestana === "actividad" ? <TablaActividad /> : <TablaErrores />}
       </div>
-    </section>
+    </MarcoAjustes>
   );
 }

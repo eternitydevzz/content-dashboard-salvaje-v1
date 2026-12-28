@@ -1,11 +1,11 @@
 "use client";
-// F9 · pantalla Formación (V.formacion de la maqueta v2): lecciones a la izquierda; a la derecha, la elegida con su vídeo
+// F9 · pantalla Formación (D.7, docs/maqueta-nueva.html): la lección elegida a la izquierda y la lista a la derecha, con su vídeo
 // de Bunny (enlace pegado, la app nunca llama a Bunny), Resumen / Paso a paso / Mapa y «Marcar como vista».
 // «Nueva lección» para superadmin, admin y admin de clippers. Datos: /api/central/formacion (la RLS del central manda).
 // V2-FR-070 (R4): los mismos roles editan y borran (borrado lógico) cada lección; las de todos, solo el superadmin.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, Circle, CircleCheck, CirclePlay, ExternalLink, GraduationCap, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Circle, CircleCheck, CirclePlay, ExternalLink, GraduationCap, Pencil, Plus, RotateCcw, Settings, Trash2, X } from "lucide-react";
 import type { ClaveTexto } from "@/i18n/textos";
 import { llamar } from "@/lib/llamar";
 import { AvisoFallo, falloAvisable, type Fallo } from "./Estados";
@@ -159,10 +159,44 @@ export function FormacionCuerpo({
   const leccion = datos.lecciones.find((l) => l.id === elegida) ?? datos.lecciones[0] ?? null;
   const vistas = datos.lecciones.filter((l) => l.vista).length;
   return (
-    <div className="rejilla min-[900px]:grid-cols-[300px_minmax(0,1fr)]">
-      <div className="tarjeta vidrio">
+    <>
+    <div className={leccion ? "dos a" : undefined}>
+      {leccion && (
+        <div className="caja min-w-0">
+          <h2 className="text-[19px] font-semibold [overflow-wrap:anywhere]">{leccion.titulo}</h2>
+          <Video leccion={leccion} />
+          <div className="pestanas" role="tablist" aria-label={t("v2.f9.pestanas")}>
+            {PESTANAS.map((p) => (
+              <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? "on" : undefined} onClick={() => alPestana(p)}>
+                {t(`v2.f9.pest_${p}` as ClaveTexto)}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel">
+            <ParteLeccion leccion={leccion} pestana={pestana} />
+          </div>
+          {porBorrar === leccion.id && alBorrar && alPedirBorrar && (
+            <div role="alertdialog" aria-labelledby="borrar-leccion-pregunta" className="aviso-caja mt-3 flex flex-wrap items-center gap-3">
+              <span id="borrar-leccion-pregunta" className="flex-1">{t("v2.f9.borrar_pregunta", { titulo: leccion.titulo })}</span>
+              <button type="button" className="btn btn-borde btn-peq" onClick={() => alPedirBorrar(null)}>{t("v2.f9.cancelar")}</button>
+              <button type="button" className="btn btn-peligro btn-peq" disabled={borrando} onClick={() => alBorrar(leccion.id)}>{t("v2.f9.borrar_si")}</button>
+            </div>
+          )}
+          <div className="fila" style={{ marginTop: 18 }}>
+            {leccion.vista ? (
+              <span className="chip ok"><Check aria-hidden="true" className="i14" />{t("v2.f9.ya_vista")}</span>
+            ) : (
+              <button type="button" className="btn btn-primario" disabled={marcando} onClick={() => alMarcar(leccion.id)}>
+                <Check aria-hidden="true" />
+                {t("v2.f9.marcar_vista")}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="caja">
         <div className="fila" style={{ marginBottom: 8 }}>
-          <h2 className="titulo-seccion" style={{ margin: 0 }}>{t("v2.f9.lecciones")}</h2>
+          <h2>{t("v2.f9.lecciones")}</h2>
           <span className="sp" />
           {datos.lecciones.length > 0 && <span className="sub text-[12px]">{t("v2.f9.progreso", { n: vistas, total: datos.lecciones.length })}</span>}
         </div>
@@ -186,60 +220,36 @@ export function FormacionCuerpo({
         ) : (
           <p className="vacio !py-6">{t(datos.puede_crear ? "v2.f9.vacio_crear" : "v2.f9.vacio")}</p>
         )}
-        {datos.puede_crear && (
-          <button type="button" className="btn btn-borde mt-3 w-full" onClick={alNueva}>
-            <Plus aria-hidden="true" />
-            {t("v2.f9.nueva")}
-          </button>
-        )}
       </div>
-      {leccion && (
-        <div className="tarjeta vidrio min-w-0">
-          <h2 className="text-[19px] font-semibold [overflow-wrap:anywhere]">{leccion.titulo}</h2>
-          <Video leccion={leccion} />
-          <div className="pestanas" role="tablist" aria-label={t("v2.f9.pestanas")}>
-            {PESTANAS.map((p) => (
-              <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? "on" : undefined} onClick={() => alPestana(p)}>
-                {t(`v2.f9.pest_${p}` as ClaveTexto)}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel">
-            <ParteLeccion leccion={leccion} pestana={pestana} />
-          </div>
-          {porBorrar === leccion.id && alBorrar && alPedirBorrar && (
-            <div role="alertdialog" aria-labelledby="borrar-leccion-pregunta" className="aviso-caja mt-3 flex flex-wrap items-center gap-3">
-              <span id="borrar-leccion-pregunta" className="flex-1">{t("v2.f9.borrar_pregunta", { titulo: leccion.titulo })}</span>
-              <button type="button" className="btn btn-borde btn-peq" onClick={() => alPedirBorrar(null)}>{t("v2.f9.cancelar")}</button>
-              <button type="button" className="btn btn-primario btn-peq" disabled={borrando} onClick={() => alBorrar(leccion.id)}>{t("v2.f9.borrar_si")}</button>
-            </div>
-          )}
-          <div className="fila" style={{ marginTop: 18 }}>
-            {tocable(datos, leccion) && alEditar && alPedirBorrar && (
+    </div>
+      {datos.puede_crear && (
+        <details className="mas">
+          <summary>
+            <Settings aria-hidden="true" />
+            <span>{t("d7.ajustes.solo_admin")}</span>
+            <ChevronDown aria-hidden="true" />
+          </summary>
+          <div className="fila">
+            <button type="button" className="btn btn-borde" onClick={alNueva}>
+              <Plus aria-hidden="true" />
+              {t("v2.f9.nueva")}
+            </button>
+            {leccion && tocable(datos, leccion) && alEditar && alPedirBorrar && (
               <>
-                <button type="button" className="btn btn-borde btn-peq" onClick={() => alEditar(leccion)}>
+                <button type="button" className="btn btn-borde" onClick={() => alEditar(leccion)}>
                   <Pencil aria-hidden="true" />
                   {t("v2.f9.editar")}
                 </button>
-                <button type="button" className="btn btn-borde btn-peq" disabled={borrando} onClick={() => alPedirBorrar(leccion.id)}>
+                <button type="button" className="btn btn-peligro" disabled={borrando} onClick={() => alPedirBorrar(leccion.id)}>
                   <Trash2 aria-hidden="true" />
                   {t("v2.f9.borrar")}
                 </button>
               </>
             )}
-            <span className="sp" />
-            {leccion.vista ? (
-              <span className="chip ok"><Check aria-hidden="true" className="i14" />{t("v2.f9.ya_vista")}</span>
-            ) : (
-              <button type="button" className="btn btn-primario" disabled={marcando} onClick={() => alMarcar(leccion.id)}>
-                <Check aria-hidden="true" />
-                {t("v2.f9.marcar_vista")}
-              </button>
-            )}
           </div>
-        </div>
+        </details>
       )}
-    </div>
+    </>
   );
 }
 
@@ -276,8 +286,8 @@ function NuevaLeccion({ datos, leccion, alCerrar, alCrear }: { datos: DatosForma
         <h2 id="nueva-leccion-titulo">
           <GraduationCap aria-hidden="true" />
           {t(leccion ? "v2.f9.editar_titulo" : "v2.f9.nueva")}
-          <button type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.f9.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button type="button" className="redondo cerrar" aria-label={t("v2.f9.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         <label className="et" htmlFor="leccion-titulo">{t("v2.f9.form_titulo")}</label>
@@ -335,7 +345,7 @@ function TarjetaOnboarding() {
     };
   }, [vuelta]);
   return (
-    <div className="tarjeta vidrio fila" style={{ padding: "12px 20px" }}>
+    <div className="caja fila" style={{ padding: "12px 20px" }}>
       <b>{t("v2.f9.onb_tarjeta")}</b>
       {hechos !== null && <span className={`chip ${hechos === PASOS_ONBOARDING.length ? "ok" : "gris"}`}>{t("v2.f9.onb_progreso", { n: hechos, total: PASOS_ONBOARDING.length })}</span>}
       <span className="sp" />
@@ -416,7 +426,6 @@ export function Formacion() {
     const d = estado.datos;
     cuerpo = (
       <>
-        <TarjetaOnboarding />
         <FormacionCuerpo
           datos={d}
           elegida={elegida}
@@ -437,6 +446,7 @@ export function Formacion() {
           alBorrar={(id) => void borrar(id)}
           borrando={borrando}
         />
+        <TarjetaOnboarding />
         {editando && (
           <NuevaLeccion
             datos={d}
@@ -468,8 +478,7 @@ export function Formacion() {
   }
 
   return (
-    <Pantalla titulo="v2.nav.formacion">
-      <p className="sub">{t("v2.f9.sub")}</p>
+    <Pantalla titulo="v2.nav.formacion" texto={t("v2.f9.sub")}>
       {aviso && <p role="status" className="sr-only">{aviso}</p>}
       {cuerpo}
     </Pantalla>

@@ -28,20 +28,20 @@ export function ProgresoMarcaVista({ progreso }: { progreso: ReturnType<typeof p
   const pct = porcentaje(progreso.fraccion, idioma, 0);
   const valor = Math.round(progreso.fraccion * 100);
   return (
-    <section className="vidrio tarjeta flex flex-col gap-3" aria-labelledby="progreso-marca">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id="progreso-marca" className="text-base font-bold">{t("pm.titulo", { pct })}</h2>
-        <p className="sub min-w-[min(100%,16rem)] flex-1 text-right max-[700px]:text-left">{t("pm.sub")}</p>
-      </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-[var(--panel-2)]" role="progressbar" aria-labelledby="progreso-marca" aria-valuemin={0} aria-valuemax={100} aria-valuenow={valor}>
-        <div className="h-full rounded-full bg-[var(--primario)] transition-[width]" style={{ width: `${valor}%` }} />
+    <section className="caja flex flex-col gap-3" aria-labelledby="progreso-marca">
+      <div className="fila">
+        <span className="aro" style={{ "--v": valor } as React.CSSProperties} role="progressbar" aria-labelledby="progreso-marca" aria-valuemin={0} aria-valuemax={100} aria-valuenow={valor}>{valor}</span>
+        <div className="crece">
+          <h2 id="progreso-marca" className="text-[18px] font-semibold tracking-[-.02em]">{t("pm.titulo", { pct })}</h2>
+          <p className="xs">{t("pm.sub")}</p>
+        </div>
       </div>
       <ul className="flex flex-wrap gap-2">
         {progreso.partes.map((p) => {
           const { Icono, color, texto } = ICONO[p.estado];
           return (
             <li key={p.clave}>
-              <a href={`#marca-${p.clave}`} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--borde)] bg-[var(--panel-2)] px-3 py-1.5 text-[13px] font-semibold hover:border-[var(--enfasis)]">
+              <a href={`#marca-${p.clave}`} onClick={() => document.getElementById(`marca-${p.clave}`)?.setAttribute("open", "")} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--borde)] bg-[var(--panel-2)] px-3 py-1.5 text-[13px] font-semibold hover:border-[var(--enfasis)]">
                 <Icono className={`i14 ${color}`} aria-hidden="true" />
                 {t(`pm.parte_${p.clave}` as ClaveTexto)}
                 <span className="sr-only">: {t(texto)}</span>

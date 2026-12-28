@@ -85,6 +85,9 @@ export function OnboardingV2Cuerpo({
   return (
     <>
       <p className="sub" style={{ margin: "4px 0 12px" }}>{t("v2.f9.onb_sub")}</p>
+      <div className="prog mb-4" role="progressbar" aria-label={t("v2.f9.onb_progreso", { n: progreso.hechos.length, total: PASOS_ONBOARDING.length })} aria-valuemin={0} aria-valuemax={PASOS_ONBOARDING.length} aria-valuenow={progreso.hechos.length}>
+        <i style={{ width: `${(progreso.hechos.length / PASOS_ONBOARDING.length) * 100}%` }} />
+      </div>
       <div className="pestanas" role="tablist" aria-label={t("v2.f9.onb_sistema")}>
         {plataformas.map(([p, Icono]) => (
           <button key={p} type="button" role="tab" aria-selected={progreso.plataforma === p} className={progreso.plataforma === p ? "on" : undefined} onClick={() => alPlataforma(p)}>
@@ -141,7 +144,7 @@ interface RespuestaOnboarding {
   mostrar: boolean;
 }
 
-/** Si la ventana del onboarding está a la vista: el aviso de la meta (AvisoMeta) espera a que se cierre, para no salir las dos a la vez. */
+/** Si la ventana del onboarding (o el recorrido guiado) está a la vista: el aviso de la meta (AvisoMeta) espera a que se cierre, para no salir las dos a la vez. */
 let aLaVista = 0;
 const oyentes = new Set<() => void>();
 export function onboardingALaVista(): boolean {
@@ -150,6 +153,18 @@ export function onboardingALaVista(): boolean {
 export function oirOnboarding(f: () => void): () => void {
   oyentes.add(f);
   return () => void oyentes.delete(f);
+}
+/** Cuenta la ventana de quien lo llama mientras `visible`. */
+export function useALaVista(visible = true): void {
+  useEffect(() => {
+    if (!visible) return;
+    aLaVista += 1;
+    oyentes.forEach((f) => f());
+    return () => {
+      aLaVista -= 1;
+      oyentes.forEach((f) => f());
+    };
+  }, [visible]);
 }
 
 /**
@@ -197,16 +212,7 @@ export function OnboardingV2({ automatico = false, alCerrar, alCambiar }: { auto
     if (abierta && progreso) cerrarRef.current?.focus();
   }, [abierta, progreso]);
 
-  const visible = abierta && !!progreso;
-  useEffect(() => {
-    if (!visible) return;
-    aLaVista += 1;
-    oyentes.forEach((f) => f());
-    return () => {
-      aLaVista -= 1;
-      oyentes.forEach((f) => f());
-    };
-  }, [visible]);
+  useALaVista(abierta && !!progreso);
 
   const guardar = useCallback(
     async (cambio: Partial<ProgresoOnboarding>) => {
@@ -254,8 +260,8 @@ export function OnboardingV2({ automatico = false, alCerrar, alCambiar }: { auto
         <h2 id="onb-v2-titulo">
           <Sparkles aria-hidden="true" />
           {t("v2.f9.onb_titulo")}
-          <button ref={cerrarRef} type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.f9.cerrar")} onClick={cerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrarRef} type="button" className="redondo cerrar" aria-label={t("v2.f9.cerrar")} onClick={cerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         <OnboardingV2Cuerpo

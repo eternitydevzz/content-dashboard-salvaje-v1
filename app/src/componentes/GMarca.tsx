@@ -27,6 +27,7 @@ import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
+import { MarcoAjustes } from "./MarcoAjustes";
 import { EVENTO_LOGO } from "./Cabecera";
 import { GColoresMarca, MAESTRIA, type Branding } from "./GColoresMarca";
 import { GMusicaMarca } from "./GMusicaMarca";
@@ -40,7 +41,7 @@ export const EVENTO_ARCHIVOS_MARCA = "mclips:archivos-marca";
 interface ArchivoMarcaLista { id: string; tipo: TipoArchivoMarca; nombre: string | null; con_texto: boolean; creado_en: string }
 
 /** Etiqueta de campo como `label.et` de la maqueta (12 px, seminegrita, texto-2). */
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 /** Icono de cada bloque de texto, como en la maqueta (Cliente ideal, Oferta, Competencia). */
 const ICONO_CAMPO: Partial<Record<(typeof CAMPOS_TEXTO_MARCA)[number], LucideIcon>> = { cliente_ideal: Users, oferta: Gift, competencia: Radar };
 
@@ -231,7 +232,7 @@ function Perfil() {
     return (
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={`campo-${campo}`} className={Icono ? "flex items-center gap-2 text-base font-bold" : ET}>
+          <label htmlFor={`campo-${campo}`} className={Icono ? "flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]" : ET}>
             {Icono && <Icono />}{t(`g.mar_${campo}` as ClaveTexto)}
           </label>
           <span className="sp" />
@@ -258,8 +259,8 @@ function Perfil() {
 
   if (marca.carga.cargando || marca.carga.fallo) {
     return (
-      <div className="vidrio tarjeta">
-        <h2 className="mb-3 text-base font-bold">{t("g.mar_perfil")}</h2>
+      <div className="caja">
+        <h2 className="mb-3 text-[18px] font-semibold tracking-[-.02em]">{t("g.mar_perfil")}</h2>
         {marca.carga.cargando ? <Esqueleto filas={4} /> : <AvisoFallo tipo={marca.carga.fallo!} reintentar={marca.recargar} />}
       </div>
     );
@@ -268,9 +269,9 @@ function Perfil() {
   const EstadoIcono = sucio ? PencilLine : Check;
   return (
     <form className="flex min-w-0 flex-col gap-4" onSubmit={(e) => void guardar(e)} aria-labelledby="titulo-perfil">
-      <div id="marca-tono" className="vidrio tarjeta flex scroll-mt-4 flex-col gap-4">
+      <div id="marca-tono" className="caja flex scroll-mt-4 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="titulo-perfil" className="text-base font-bold">{t("g.mar_perfil")}</h2>
+          <h2 id="titulo-perfil" className="text-[18px] font-semibold tracking-[-.02em]">{t("g.mar_perfil")}</h2>
           <span className="sp" />
           <details className="marca-ux-ayuda">
             <summary><CircleHelp className="i14" />{t("g.mar_ux_que_archivos")}</summary>
@@ -284,7 +285,7 @@ function Perfil() {
         {campoTexto("tono")}
       </div>
       {CAMPOS_TEXTO_MARCA.filter((c) => c !== "tono").map((campo) => (
-        <div key={campo} id={`marca-${campo}`} className="vidrio tarjeta scroll-mt-4">{campoTexto(campo)}</div>
+        <div key={campo} id={`marca-${campo}`} className="caja scroll-mt-4">{campoTexto(campo)}</div>
       ))}
       {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
       {hecho && <p role="status" className="aviso-caja info">{t("g.mar_guardado")}</p>}
@@ -401,8 +402,8 @@ function Logo() {
   }
 
   return (
-    <div id="marca-logo" className="vidrio tarjeta scroll-mt-4">
-      <h2 className="titulo-seccion">{t("g.mar_logo")}</h2>
+    <div id="marca-logo" className="caja scroll-mt-4">
+      <h2>{t("g.mar_logo")}</h2>
       {marca.carga.cargando ? (
         <div className="mt-3"><Esqueleto filas={2} alto="h-16" /></div>
       ) : marca.carga.fallo ? (
@@ -415,6 +416,66 @@ function Logo() {
           {hecho && <p role="status" className="aviso-caja info">{hecho}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** D.8 · Fondo propio: una imagen que ocupa el sitio del águila. Se sube al elegirla y se quita con un botón. */
+export function FondoPropio() {
+  const { t, idioma, marca } = useIdioma();
+  const [ocupado, setOcupado] = useState<"subir" | "quitar" | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; mal: boolean } | null>(null);
+
+  async function mandar(accion: "subir" | "quitar", archivo?: File) {
+    setAviso(null);
+    if (archivo && archivo.size > MAXIMO_LOGO_BYTES) return setAviso({ texto: t("d7.ajustes.fondo_grande"), mal: true });
+    setOcupado(accion);
+    const form = new FormData();
+    if (archivo) form.set("archivo", archivo);
+    let error: ErrorApi | null = { codigo: "error_red", mensaje: "" };
+    try {
+      const res = await fetch("/api/marca/fondo", { method: archivo ? "POST" : "DELETE", body: archivo ? form : undefined, credentials: "same-origin", cache: "no-store" });
+      error = res.ok ? null : ((await res.json().catch(() => null))?.error ?? error);
+    } catch {
+      // sin red: se queda el aviso de red
+    }
+    setOcupado(null);
+    if (error) return setAviso({ texto: error.codigo === "error_red" ? t("app.error_red") : traducirError(error, idioma).mensaje, mal: true });
+    setAviso({ texto: t(archivo ? "d7.ajustes.fondo_subido" : "d7.ajustes.fondo_quitado"), mal: false });
+    window.dispatchEvent(new Event(EVENTO_LOGO));
+  }
+
+  return (
+    <div id="marca-fondo" className="caja scroll-mt-4">
+      <h2>{t("d7.ajustes.fondo")}</h2>
+      <p className="s mt-1">{t("d7.ajustes.fondo_sub")}</p>
+      <div className="mt flex flex-col gap-3">
+        {marca.fondo && (
+          <div className="fila">
+            <img src={marca.fondo} alt={t("d7.ajustes.fondo_alt")} className="h-20 w-36 flex-none rounded-[14px] border border-[var(--borde)] object-cover" />
+            <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void mandar("quitar")}>
+              <RotateCcw className="i14" aria-hidden="true" />
+              {t(ocupado === "quitar" ? "d7.ajustes.fondo_quitando" : "d7.ajustes.fondo_quitar")}
+            </button>
+          </div>
+        )}
+        <label className={`marca-ux-zona${ocupado ? " ocupada" : ""}`}>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={ocupado !== null}
+            onChange={(e) => {
+              const a = e.target.files?.[0];
+              e.target.value = "";
+              if (a) void mandar("subir", a);
+            }}
+          />
+          <ImageUp aria-hidden="true" />
+          <span className="font-semibold">{t(ocupado === "subir" ? "d7.ajustes.fondo_subiendo" : marca.fondo ? "d7.ajustes.fondo_cambiar" : "d7.ajustes.fondo_zona")}</span>
+          <span className="sub">{t("g.mar_ux_logo_formatos")}</span>
+        </label>
+        {aviso && <p role={aviso.mal ? "alert" : "status"} className={`aviso-caja${aviso.mal ? "" : " info"} [overflow-wrap:anywhere]`}>{aviso.texto}</p>}
+      </div>
     </div>
   );
 }
@@ -486,21 +547,14 @@ export function GMarca() {
     };
   }, []);
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 id="titulo-pantalla" className="sr-only">{t("g.mar_titulo")}</h1>
-        <p className="sub">{t("g.mar_sub")}</p>
-      </div>
+    <MarcoAjustes aqui="marca" texto={t("g.mar_sub")}>
       <GProgresoMarca />
-      {/* Como la maqueta: a la izquierda el logo (Branding); a la derecha el perfil y sus textos (cada bloque sube sus documentos). */}
-      <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:sticky min-[1100px]:top-[84px]"><Logo key={`l${vuelta}`} /><GColoresMarca key={`c${vuelta}`} /><VolverMaestria alVolver={() => setVuelta((n) => n + 1)} /></div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <Perfil />
-          <GMusicaMarca />
-        </div>
-      </div>
-    </section>
+      <Perfil />
+      <Logo key={`l${vuelta}`} />
+      <GColoresMarca key={`c${vuelta}`} />
+      <FondoPropio />
+      <GMusicaMarca />
+      <VolverMaestria alVolver={() => setVuelta((n) => n + 1)} />
+    </MarcoAjustes>
   );
 }

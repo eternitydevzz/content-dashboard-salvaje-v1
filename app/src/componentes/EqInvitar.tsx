@@ -30,8 +30,8 @@ export function VentanaF2({ titulo, icono: Icono, alCerrar, children }: { titulo
         <h2 id="f2-ventana-titulo">
           <Icono aria-hidden="true" />
           {titulo}
-          <button ref={cerrar} type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.f2.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrar} type="button" className="redondo cerrar" aria-label={t("v2.f2.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         {children}

@@ -5,7 +5,7 @@
 // «Sacarlos del logo» (diseño 2026-12-18-colores-exactos-del-logo) abre el modo logo: cada color se elige solo entre los
 // del logo, y lo que el logo no da se queda como estaba guardado.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ImageIcon, Palette, Pencil, RotateCcw, Save, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, ImageIcon, Pencil, RotateCcw, Save, Sparkles, TriangleAlert } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { traducirError } from "@/lib/errores-ui";
 import { colorValido } from "@/lib/estilo-enlace-ui";
@@ -32,7 +32,7 @@ const COLORES = ["accent", "good", "bad", "ink"] as const;
 const DE_SERIE: Branding = { accent: "#1F7AF5", good: "#16A34A", bad: "#E5322D", ink: "#111111", letra: "" };
 /** Los de Maestria (botón «Colores de Maestria»): el azul de su estilo y el marino de su logo. */
 export const MAESTRIA: Branding = { accent: "#1F7AF5", good: "#16A34A", bad: "#E5322D", ink: "#001F56", letra: "" };
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 
 type Hueco = (typeof COLORES)[number];
 interface ColorDelLogo { hex: string; peso: number }
@@ -171,8 +171,8 @@ export function GColoresMarca() {
   const handleMal = !!f.handle?.trim() && !handleValido(f.handle);
   const validos = COLORES.every((c) => colorValido(f[c])) && !handleMal;
   return (
-    <div id="marca-colores" className="vidrio tarjeta scroll-mt-4" data-colores-marca>
-      <h2 className="titulo-seccion flex items-center gap-2"><Palette aria-hidden="true" />{t("brand.titulo")}</h2>
+    <div id="marca-colores" className="caja scroll-mt-4" data-colores-marca>
+      <h2>{t("brand.titulo")}</h2>
       <p className="sub mt-2">{t("brand.sub")}</p>
       {carga.carga.cargando ? (
         <div className="mt-3"><Esqueleto filas={2} alto="h-12" /></div>
@@ -258,7 +258,7 @@ export function GColoresMarca() {
             <span id="brand-handle-ayuda" className={handleMal ? "aviso-caja" : "sub"}>{t(handleMal ? "brand.handle_mal" : "brand.handle_ayuda")}</span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn btn-primario" disabled={!validos || ocupado !== null}>
+            <button type="submit" className="btn btn-borde" disabled={!validos || ocupado !== null}>
               <Save aria-hidden="true" />
               {ocupado === "guardar" ? t("brand.guardando") : t("brand.guardar")}
             </button>

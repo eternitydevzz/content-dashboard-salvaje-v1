@@ -9,7 +9,7 @@ import { traducir, type ClaveTexto } from "@/i18n/textos";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/", useRouter: () => ({ push: () => undefined, replace: () => undefined }) }));
 vi.mock("@/componentes/Idioma", async (original) => {
   const real = await original<typeof import("@/componentes/Idioma")>();
-  return { ...real, useIdioma: () => ({ idioma: "es", cambiar: () => undefined, marca: MARCA_MAESTRIA, ponerMarca: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir("es", k, v) }) };
+  return { ...real, SelectorIdioma: () => null, useIdioma: () => ({ idioma: "es", cambiar: () => undefined, marca: MARCA_MAESTRIA, ponerMarca: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir("es", k, v) }) };
 });
 
 import { MARCA_MAESTRIA } from "@/lib/marca-app";
@@ -22,22 +22,26 @@ import { GSistema } from "@/componentes/GSistema";
 import { Logs } from "@/componentes/Logs";
 
 const pantallas: [string, ComponentType, ClaveTexto, ClaveTexto][] = [
-  ["Cuentas", ACuentas, "a.cue_titulo", "cue.tus_cuentas_sub"],
-  ["Mi marca", GMarca, "g.mar_titulo", "g.mar_sub"],
-  ["Ajustes", GAjustes, "g.aju_titulo", "g.aju_sub"],
-  ["Sistema", GSistema, "g.sis_titulo", "g.sis_sub"],
-  ["Logs", Logs, "logs.titulo", "logs.sub"],
+  ["Cuentas", ACuentas, "nav.ajustes", "cue.tus_cuentas_sub"],
+  ["Mi marca", GMarca, "nav.ajustes", "g.mar_sub"],
+  ["Ajustes", GAjustes, "nav.ajustes", "g.aju_sub"],
+  ["Sistema", GSistema, "nav.ajustes", "g.sis_sub"],
+  ["Logs", Logs, "nav.ajustes", "logs.sub"],
 ];
+
+/** D.7: las que cuelgan de Ajustes llevan el título a la vista y el índice (MarcoAjustes); la frase va bajo el título. */
+const DE_AJUSTES = new Set(["Cuentas", "Mi marca", "Ajustes", "Sistema", "Logs"]);
 
 describe("F5 · pantallas con el aspecto de la maqueta", () => {
   for (const [nombre, Pantalla, titulo, sub] of pantallas) {
-    it(`${nombre}: h1 solo para lectores de pantalla, subtítulo visible y carga con esqueleto`, () => {
+    it(`${nombre}: título, subtítulo visible y carga con esqueleto`, () => {
       const h = renderToStaticMarkup(createElement(Pantalla));
       const h1 = /<h1([^>]*)>([^<]*)<\/h1>/.exec(h);
       expect(h1, h.slice(0, 300)).not.toBeNull();
-      expect(h1![1]).toMatch(/class="sr-only"/);
+      if (DE_AJUSTES.has(nombre)) expect(h).toMatch(/<nav class="aj-nav"[\s\S]*aria-current="page"/);
+      else expect(h1![1]).toMatch(/class="sr-only"/);
       expect(h1![2]).toBe(traducir("es", titulo));
-      expect(h).toContain(`<p class="sub">${traducir("es", sub)}</p>`);
+      expect(h).toContain(`<p${DE_AJUSTES.has(nombre) ? "" : ' class="sub"'}>${traducir("es", sub)}</p>`);
       // Mientras carga: la pieza esqueleto (decorativa) y el texto «Cargando…» en una región de estado.
       expect(h).toMatch(/class="esqueleto[^"]*"/);
       expect(h).toMatch(/aria-hidden="true" class="esqueleto/);

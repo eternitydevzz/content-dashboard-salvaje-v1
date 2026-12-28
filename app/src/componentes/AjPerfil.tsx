@@ -3,7 +3,7 @@
 // La contraseña está en su propia tarjeta (AjContrasena, 19-dic). Solo en modo central y a los roles SIN Ajustes globales (a esos les sale «Ajustes globales» en su
 // lugar). Al guardar, avisa a la cabecera (EVENTO_SESION) para que el saludo coja el nombre nuevo.
 import { useEffect, useState } from "react";
-import { Save, UserRound } from "lucide-react";
+import { Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { puede } from "@/lib/permisos";
 import { ROLES, type Rol } from "@/lib/central/tipos";
@@ -11,7 +11,7 @@ import { avisarSesion } from "./Cabecera";
 import { useIdioma } from "./Idioma";
 
 /** Etiqueta de campo como `label.et` de la maqueta. */
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 
 interface Perfil {
   nombre: string;
@@ -51,8 +51,8 @@ export function AjPerfilVista({ perfil }: { perfil: Perfil }) {
   const mal = (c: Campo) => (aviso && !aviso.ok && aviso.campo === c ? true : undefined);
 
   return (
-    <div id="mi-perfil" className="vidrio tarjeta" data-mi-perfil>
-      <h2 className="mb-3 flex items-center gap-2 text-base font-bold"><UserRound />{t("v2.e4.titulo")}</h2>
+    <div id="mi-perfil" className="caja" data-mi-perfil>
+      <h2 className="mb-3">{t("v2.e4.titulo")}</h2>
       <form className="flex flex-col gap-3" onSubmit={(e) => void guardar(e)} noValidate>
         <label className="flex flex-col gap-1.5">
           <span className={ET}>{t("v2.e4.nombre")}</span>

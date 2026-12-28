@@ -34,8 +34,8 @@ export function AjOnboarding({ enLinea = false }: { enLinea?: boolean } = {}) {
     );
   }
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="flex items-center gap-2 text-base font-bold"><RotateCcw />{t("v2.aj_onboarding")}</h2>
+    <div className="caja">
+      <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("v2.aj_onboarding")}</h2>
       <p className="sub mt-1">{t("v2.aj_onboarding_sub")}</p>
       <button type="button" className="btn btn-borde mt-3.5" onClick={() => setAbierto(true)}>
         <RotateCcw aria-hidden="true" />

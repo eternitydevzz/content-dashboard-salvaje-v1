@@ -6,8 +6,8 @@ import path from "node:path";
 import { prepararApp, peticion, params } from "../ayuda";
 
 const API = path.resolve(__dirname, "../../src/app/api");
-/** Abiertas por contrato: entrar/crear cuenta/salir, recuperar, la marca pública y su logo (regla 39). */
-const ABIERTAS = new Set(["GET /api/sesion", "POST /api/sesion", "DELETE /api/sesion", "POST /api/sesion/recuperar", "POST /api/central/contrasena-nueva", "GET /api/marca/publica", "GET /api/marca/logo"]);
+/** Abiertas por contrato: entrar/crear cuenta/salir, recuperar, la marca pública, su logo (regla 39) y su fondo (D.8). */
+const ABIERTAS = new Set(["GET /api/sesion", "POST /api/sesion", "DELETE /api/sesion", "POST /api/sesion/recuperar", "POST /api/central/contrasena-nueva", "GET /api/marca/publica", "GET /api/marca/logo", "GET /api/marca/fondo"]);
 const METODOS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 function rutas(dir: string): string[] {
