@@ -23,8 +23,6 @@ import panelTotal from './grabadas/panel-total.json';
 import panelAnterior from './grabadas/panel-anterior.json';
 
 export const BASE_ZERNIO = 'https://api.zernio.com/v2';
-/** Lo que aún se lee por v1 (analíticas y cuentas): misma clave, otra dirección. */
-export const BASE_ZERNIO_V1 = 'https://zernio.com/api';
 /** 6.3: la versión de la API con la que envía la app; se apunta en cada envío (publicacion.zernio_api, fijado.zernio_api). */
 export const API_ZERNIO: 'v1' | 'v2' = 'v2';
 /** FR-028b: margen para relojes desfasados al exigir que el duplicado sea posterior a la publicación. */
@@ -228,10 +226,10 @@ export function fechaDePost(p: PostZernio): number | null {
 
 export function crearClienteZernio(o: OpcionesZernio = {}) {
   const simular = o.simular ?? simulandoPorEntorno();
-  const transporte = (base: string, traducir = traducirError) => crearTransporte({
+  const transporte = (traducir = traducirError) => crearTransporte({
     servicio: 'zernio',
     nombre: 'Zernio',
-    base,
+    base: BASE_ZERNIO,
     autenticar: (clave) => ({ Authorization: `Bearer ${clave}` }),
     clave: o.clave ?? (() => process.env.ZERNIO_API_KEY),
     grabadas: GRABADAS,
@@ -239,7 +237,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     simular: o.simular,
     traducirError: traducir,
   });
-  const peticion = transporte(BASE_ZERNIO);
+  const peticion = transporte();
 
   /**
    * Una página de cualquier lista de v2: { data, pagination: { nextCursor, hasMore } }; `cursor` null = no hay más. Una
@@ -340,7 +338,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     const plataforma = p.plataforma ?? 'instagram';
     const cuerpo = cuerpoPost(p);
     let cuerpoError: unknown = null; // ErrorIntegracion solo lleva un extracto: aquí hace falta existingPostId entero
-    const enviar = transporte(BASE_ZERNIO, (status, c) => {
+    const enviar = transporte((status, c) => {
       cuerpoError = c;
       return traducirError(status, c);
     });

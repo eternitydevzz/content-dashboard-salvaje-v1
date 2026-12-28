@@ -487,3 +487,23 @@ describe('Zernio · carrusel de imágenes (C7)', () => {
     expect(await c.buscarDuplicado({ ...base, imagenes: [IMAGENES[0], 'https://media.zernio.com/otra.jpg'] })).toBeNull();
   });
 });
+
+describe('Zernio · solo v2 (6.5)', () => {
+  it('todas las lecturas y los envíos van a https://api.zernio.com/v2 (el archivo, a su almacén, sin la clave)', async () => {
+    const { c, llamadas } = cliente((m, u) => (u.pathname.includes('/media/') || m === 'PUT' ? subir(m, u) : m === 'POST' ? crearPost : { _origen: 'prueba', status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }));
+    const pedido = { cuentaId: 'Z1', texto: 't', videoUrl: 'https://x/v.mp4', trial: null, claveIdempotencia: 'k' };
+    await c.subirVideo({ nombre: 'a.mp4', tipo: 'video/mp4', datos: new Uint8Array([1]) });
+    await c.validarPublicacion(pedido);
+    await c.crearPublicacion(pedido);
+    await c.obtenerPublicacion('P');
+    await c.buscarPublicaciones({ ids: ['P'] });
+    await c.buscarDuplicado({ cuentaId: 'Z1', texto: 't', desde: '2026-12-10T12:00:00Z' });
+    await c.seguidoresDeCuenta('Z1');
+    await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' });
+    await c.mejoresHoras();
+    await c.panelAnaliticas({ desde: '2026-12-01', hasta: '2026-12-08' });
+    const deZernio = llamadas.filter((l) => l.metodo !== 'PUT');
+    expect(deZernio).toHaveLength(13); // 2 de la subida, 8 sueltas y 3 del panel
+    expect(deZernio.filter((l) => !l.url.href.startsWith('https://api.zernio.com/v2/'))).toEqual([]);
+  });
+});
