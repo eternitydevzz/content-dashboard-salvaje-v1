@@ -132,7 +132,7 @@ export function simulando(): boolean {
 
 // ── Probar una conexión de verdad (regla 34) ──
 // Solo comprobaciones que no gastan: `--version` y el estado de la sesión de Claude/Codex (nunca `claude -p`),
-// una lectura de GET /v1/posts en Zernio la suscripción de ElevenLabs, el saldo de ScrapeCreators y el perfil de
+// una lectura de GET /posts en Zernio, la suscripción de ElevenLabs, el saldo de ScrapeCreators y el perfil de
 // HeyGen (F5-1: gratis según su documentación).
 
 let dependenciasPrueba: { ejecutor?: Ejecutor; fetch?: Fetch } = {};

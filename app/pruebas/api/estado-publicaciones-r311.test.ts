@@ -67,7 +67,7 @@ function zernio(posts: Record<string, unknown>, analiticas: string[] = []) {
       const p = posts[decodeURIComponent(m[1])];
       return p ? g(200, p) : g(404, { error: "Post not found" });
     }
-    if (url.pathname === "/api/v1/analytics") return g(200, { posts: analiticas.map((id) => ({ _id: id, platform: "instagram", analytics: { views: 10, likes: 1, comments: 0, shares: 0, saves: 0 } })), pagination: { page: 1, limit: 50, total: analiticas.length, pages: 1 } });
+    if (url.pathname === "/v2/metrics/posts") return g(200, { data: analiticas.map((id) => ({ postId: id, platform: "instagram", metrics: { views: 10, likes: 1, comments: 0, shares: 0, saves: 0 } })), pagination: { nextCursor: null, hasMore: false } });
     return g(404, { error: "no previsto" });
   });
 }
@@ -103,7 +103,7 @@ describe("hallazgo 1: Reel borrado en Instagram", () => {
   it("si Zernio no responde al comprobar, se leen las métricas igual y el fallo queda en Logs", async () => {
     const vivo = pub({ estado: "publicada", zernio: "PV" });
     const f = fetchFalso((metodo, url) =>
-      url.pathname.startsWith("/v2/posts/") ? g(500, { error: "caído" }) : g(200, { posts: [{ _id: "PV", platform: "instagram", analytics: { views: 3 } }], pagination: { page: 1, limit: 50, total: 1, pages: 1 } }),
+      url.pathname.startsWith("/v2/posts/") ? g(500, { error: "caído" }) : g(200, { data: [{ postId: "PV", platform: "instagram", metrics: { views: 3 } }], pagination: { nextCursor: null, hasMore: false } }),
     );
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false });
     expect(r.lecturas).toBe(1);
@@ -220,8 +220,8 @@ describe("mejora 2: lectura a 0 de un Reel que ya tenía vistas", () => {
     fetchFalso((metodo, url) => {
       const m = url.pathname.match(/^\/v2\/posts\/([^/]+)$/);
       if (metodo === "GET" && m) return g(200, { id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] });
-      if (url.pathname === "/api/v1/analytics")
-        return g(200, { posts: Object.entries(vistas).map(([id, v]) => ({ _id: id, platform: "instagram", analytics: { views: v, likes: 0, comments: 0, shares: 0, saves: 0 } })), pagination: { page: 1, limit: 50, total: 1, pages: 1 } });
+      if (url.pathname === "/v2/metrics/posts")
+        return g(200, { data: Object.entries(vistas).map(([id, v]) => ({ postId: id, platform: "instagram", metrics: { views: v, likes: 0, comments: 0, shares: 0, saves: 0 } })), pagination: { nextCursor: null, hasMore: false } });
       return g(404, { error: "no previsto" });
     });
   const lecturas = (id: string) => (db.prepare("SELECT vistas FROM metrica WHERE publicacion_id = ? ORDER BY leida_en, rowid").all(id) as { vistas: number }[]).map((x) => x.vistas);

@@ -125,7 +125,7 @@ beforeEach(async () => {
   // Zernio falso: lista de posts (la programada sigue «scheduled»), analíticas vacías, y crea/sube si alguien lo pide.
   zernio = fetchFalso((metodo, url) => {
     if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(200, { data: [{ id: "PROG1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] }], pagination: { nextCursor: null, hasMore: false } });
-    if (url.pathname.endsWith("/v1/analytics")) return grabada(200, { overview: {}, posts: [] });
+    if (url.pathname.endsWith("/v2/metrics/posts")) return grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
     if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return grabada(200, null);
     if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(201, { id: "NUEVO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });

@@ -1,6 +1,5 @@
 // Cliente de Zernio: subir vídeo o imágenes, publicar (Trial Reel o carrusel), listar para evitar duplicados y leer analíticas.
-// API v2 (tarea 6.2): subir, publicar, validar, consultar y listar. Las analíticas y las cuentas siguen en v1 (tarea 6.4).
-// Fuente: docs.zernio.com, leída el 28 dic 2026 (ver grabadas/*.json → _origen); las de v1, el 8 dic 2026.
+// Todo por la API v2. Fuente: docs.zernio.com, leída el 28 dic 2026 (ver grabadas/*.json → _origen).
 // Lo marcado «NO VERIFICADO» no se ha comprobado con una cuenta real.
 import { crearTransporte, ErrorIntegracion, errorComun, simulandoPorEntorno, type Fetch, type Grabada } from '../comun/http';
 import presign from './grabadas/presign.json';
@@ -19,17 +18,19 @@ import listarCuentas from './grabadas/listar-cuentas.json';
 import validarPost from './grabadas/validar-post.json';
 import { explicarErrorZernio, problemasDeValidacion, type ExplicacionZernio } from '../../lib/errores-zernio';
 import mejoresHorasGrabada from './grabadas/mejores-horas.json';
-import panelAnaliticasGrabada from './grabadas/panel-analiticas.json';
+import panelDias from './grabadas/panel-dias.json';
+import panelTotal from './grabadas/panel-total.json';
+import panelAnterior from './grabadas/panel-anterior.json';
 
 export const BASE_ZERNIO = 'https://api.zernio.com/v2';
-/** Lo que aún se lee por v1 (analíticas y cuentas): misma clave, otra dirección. */
-export const BASE_ZERNIO_V1 = 'https://zernio.com/api';
 /** 6.3: la versión de la API con la que envía la app; se apunta en cada envío (publicacion.zernio_api, fijado.zernio_api). */
 export const API_ZERNIO: 'v1' | 'v2' = 'v2';
 /** FR-028b: margen para relojes desfasados al exigir que el duplicado sea posterior a la publicación. */
 export const MARGEN_DUPLICADO_MS = 2 * 60_000;
 /** buscarDuplicado: páginas de 100 que mira como mucho. Si la lista sigue, no se sabe si está: no se envía. */
 export const MAX_PAGINAS_DUPLICADO = 50;
+/** seguidoresDeCuenta: páginas de 100 cuentas de Instagram que mira como mucho. */
+const MAX_PAGINAS_CUENTAS = 50;
 /** Id del post de la grabada crear-post-programada.json (modo simulado, H43). */
 export const ID_POST_PROGRAMADO_SIMULADO = crearPostProgramada.cuerpo.id;
 /** Modo simulado (H43, P3-4): cada programada lleva su hora en el id («<id de la grabada>@<hora ISO>»), para que
@@ -72,12 +73,14 @@ const GRABADAS: Record<string, Grabada> = {
   'POST /posts youtube': crearPostYoutube,
   'POST /posts facebook': crearPostFacebook,
   'GET /posts': listarPosts,
-  'GET /v1/analytics': analiticas,
+  'GET /metrics/posts': analiticas,
   'GET /posts/:id': obtenerPost,
-  'GET /v1/accounts': listarCuentas,
+  'GET /accounts': listarCuentas,
   'POST /posts/validations': validarPost,
-  'GET /v1/analytics/best-time': mejoresHorasGrabada,
-  'GET /v1/analytics/dashboard': panelAnaliticasGrabada,
+  'GET /metrics/posts horas': mejoresHorasGrabada,
+  'GET /metrics/accounts dias': panelDias,
+  'GET /metrics/accounts total': panelTotal,
+  'GET /metrics/accounts anterior': panelAnterior,
 };
 
 export type EstrategiaTrial = 'MANUAL' | 'SS_PERFORMANCE';
@@ -141,7 +144,9 @@ export interface PostZernio {
 }
 
 export interface AnaliticaPost {
+  /** El id con el que Zernio sincroniza el post (externalPostId en v2). */
   postId: string;
+  /** El id de la publicación hecha por Zernio (postId en v2); null si se publicó fuera. */
   latePostId: string | null;
   url: string | null;
   vistas: number | null;
@@ -221,10 +226,10 @@ export function fechaDePost(p: PostZernio): number | null {
 
 export function crearClienteZernio(o: OpcionesZernio = {}) {
   const simular = o.simular ?? simulandoPorEntorno();
-  const transporte = (base: string, traducir = traducirError) => crearTransporte({
+  const transporte = (traducir = traducirError) => crearTransporte({
     servicio: 'zernio',
     nombre: 'Zernio',
-    base,
+    base: BASE_ZERNIO,
     autenticar: (clave) => ({ Authorization: `Bearer ${clave}` }),
     clave: o.clave ?? (() => process.env.ZERNIO_API_KEY),
     grabadas: GRABADAS,
@@ -232,8 +237,23 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     simular: o.simular,
     traducirError: traducir,
   });
-  const peticion = transporte(BASE_ZERNIO);
-  const peticionV1 = transporte(BASE_ZERNIO_V1);
+  const peticion = transporte();
+
+  /**
+   * Una página de cualquier lista de v2: { data, pagination: { nextCursor, hasMore } }; `cursor` null = no hay más. Una
+   * página vacía con cursor NO es el final. Si falta la lista o la paginación, o el cursor es el mismo que se mandó
+   * (sería un bucle sin fin), lanza: leerlo como «no hay más» haría reenviar una publicación o dar cifras a medias.
+   */
+  async function leerPagina<T>(ruta: string, query: Record<string, string | number | undefined>, claveGrabada?: string): Promise<{ data: T[]; cursor: string | null }> {
+    const r = await peticion({ metodo: 'GET', ruta, query, claveGrabada });
+    const c = (r.cuerpo ?? {}) as { data?: T[]; pagination?: { nextCursor?: string | null; hasMore?: boolean } };
+    const hayMas = c.pagination?.hasMore;
+    const cursor = hayMas ? txt(c.pagination?.nextCursor) : null;
+    if (!Array.isArray(c.data) || typeof hayMas !== 'boolean' || (hayMas && (!cursor || cursor === query.cursor))) {
+      throw new ErrorIntegracion('zernio', 'respuesta_rara', 'Zernio devolvió una lista con una forma que no entiendo.');
+    }
+    return { data: c.data, cursor };
+  }
 
   async function prepararSubida(a: { nombre: string; tipo: string }) {
     // Una clave nueva cada vez: repetirla devolvería la misma dirección de subida, que caduca en 1 h.
@@ -318,7 +338,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     const plataforma = p.plataforma ?? 'instagram';
     const cuerpo = cuerpoPost(p);
     let cuerpoError: unknown = null; // ErrorIntegracion solo lleva un extracto: aquí hace falta existingPostId entero
-    const enviar = transporte(BASE_ZERNIO, (status, c) => {
+    const enviar = transporte((status, c) => {
       cuerpoError = c;
       return traducirError(status, c);
     });
@@ -368,19 +388,10 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     };
   }
 
-  /**
-   * Una página de GET /posts, lo último creado primero; `cursor`, el de la página anterior. Una página vacía con `hayMas`
-   * NO es el final. Si la respuesta no trae la lista y la paginación, lanza: leerla como «vacía» haría reenviar.
-   */
-  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string }) {
-    const r = await peticion({ metodo: 'GET', ruta: '/posts', query: { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, cursor: a.cursor } });
-    const c = (r.cuerpo ?? {}) as { data?: PostZernio[]; pagination?: { nextCursor?: string | null; hasMore?: boolean } };
-    const hayMas = c.pagination?.hasMore;
-    const cursor = txt(c.pagination?.nextCursor);
-    if (!Array.isArray(c.data) || typeof hayMas !== 'boolean' || (hayMas && !cursor)) {
-      throw new ErrorIntegracion('zernio', 'respuesta_rara', 'Zernio devolvió la lista de publicaciones con una forma que no entiendo.');
-    }
-    return { posts: c.data, hayMas, cursor: cursor ?? undefined };
+  /** Una página de GET /posts, lo último creado primero; `cursor`, el de la página anterior (null = no hay más). */
+  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string }): Promise<{ posts: PostZernio[]; cursor: string | null }> {
+    const { data, cursor } = await leerPagina<PostZernio>('/posts', { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, cursor: a.cursor });
+    return { posts: data, cursor };
   }
 
   /**
@@ -399,11 +410,10 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     const max = a.maxPaginas ?? MAX_PAGINAS_DUPLICADO;
     const limite = Date.parse(a.desde) - MARGEN_DUPLICADO_MS;
     let dudoso = false;
-    let cursor: string | undefined;
-    let hayMas = true;
-    for (let pagina = 1; hayMas && pagina <= max; pagina++) {
+    let cursor: string | null | undefined;
+    for (let pagina = 1; cursor !== null && pagina <= max; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100, cuentaId: a.cuentaId });
-      ({ hayMas, cursor } = lote);
+      cursor = lote.cursor;
       const { posts } = lote;
       const candidatos = posts.filter(
         (p) =>
@@ -423,7 +433,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     if (dudoso) {
       throw new ErrorIntegracion('zernio', 'fecha_ilegible', 'Zernio tiene una publicación igual en esa cuenta, pero no puedo leer su fecha para saber si es esta.');
     }
-    if (hayMas) throw new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
+    if (cursor !== null) throw new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
     return null;
   }
 
@@ -441,11 +451,10 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       }
     }
     const max = a.maxPaginas ?? 5;
-    let cursor: string | undefined;
-    let hayMas = true;
-    for (let pagina = 1; hayMas && pagina <= max && faltan.size; pagina++) {
+    let cursor: string | null | undefined;
+    for (let pagina = 1; cursor !== null && pagina <= max && faltan.size; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100 });
-      ({ hayMas, cursor } = lote);
+      cursor = lote.cursor;
       for (const p of lote.posts) if (faltan.delete(p.id)) halladas.push(p);
     }
     return halladas;
@@ -469,43 +478,43 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
 
   /**
    * Mejora 1 del informe de R3-11: seguidores de una cuenta de Instagram, para no ofrecer un Trial Reel que Instagram
-   * rechazaría (pide 200). GET /v1/accounts?platform=instagram (openapi.json, 14-dic): ListedAccount.followersCount y
-   * followersLastUpdated, solo con acceso a analíticas (Zernio los refresca una vez al día). null si no se sabe.
-   * Forma VERIFICADA con la cuenta real el 14-dic-2026 (HTTP 200; followersCount 25, followersLastUpdated, hasAnalyticsAccess).
+   * rechazaría (pide 200). GET /accounts?platform=instagram: followersCount y followersLastUpdated, solo con acceso a
+   * analíticas. null si no se sabe.
    */
   async function seguidoresDeCuenta(cuentaId: string): Promise<{ seguidores: number; actualizado_en: string | null } | null> {
-    const r = await peticionV1({ metodo: 'GET', ruta: '/v1/accounts', query: { platform: 'instagram' } });
-    const cuentas = (r.cuerpo as { accounts?: unknown })?.accounts;
-    if (!Array.isArray(cuentas)) return null;
-    const c = cuentas.find((x) => x && typeof x === 'object' && (x as { _id?: unknown })._id === cuentaId) as Record<string, unknown> | undefined;
-    const n = c ? num(c.followersCount) : null;
-    return n === null || n < 0 ? null : { seguidores: n, actualizado_en: txt(c?.followersLastUpdated) };
+    let cursor: string | null | undefined;
+    for (let pagina = 1; cursor !== null && pagina <= MAX_PAGINAS_CUENTAS; pagina++) {
+      const lote: { data: Record<string, unknown>[]; cursor: string | null } = await leerPagina('/accounts', { platform: 'instagram', limit: 100, cursor });
+      cursor = lote.cursor;
+      const c = lote.data.find((x) => x?.id === cuentaId);
+      if (!c) continue;
+      const n = num(c.followersCount);
+      return n === null || n < 0 ? null : { seguidores: n, actualizado_en: txt(c.followersLastUpdated) };
+    }
+    return null;
   }
 
   /**
-   * GET /v1/analytics. `ids` solo cuenta en modo simulado: la grabada trae un solo post, y cada id pedido que sea de un
-   * post simulado de esa grabada («<_id o latePostId>~…») recibe sus mismas cifras con su propio id (en la primera página).
+   * Una página de GET /metrics/posts?syncStatus=synced: las cifras de cada publicación (`cursor` null = no hay más).
+   * `ids` solo cuenta en modo simulado: la grabada trae un solo post, y cada id pedido que sea de un post simulado de esa
+   * grabada («<externalPostId o postId>~…») recibe sus mismas cifras con su propio id (en la primera página).
    */
-  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; perfilId?: string; pagina?: number; ids?: string[] }): Promise<AnaliticaPost[]> {
-    const r = await peticionV1({
-      metodo: 'GET',
-      ruta: '/v1/analytics',
-      query: { platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, profileId: a.perfilId, page: a.pagina },
-    });
-    let posts = ((r.cuerpo as { posts?: unknown[] })?.posts ?? []) as Record<string, unknown>[];
-    if (simular && a.ids?.length && (a.pagina ?? 1) === 1) {
+  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; perfilId?: string; cursor?: string; ids?: string[] }): Promise<{ posts: AnaliticaPost[]; cursor: string | null }> {
+    const lote = await leerPagina<Record<string, unknown>>('/metrics/posts', { syncStatus: 'synced', platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, profileId: a.perfilId, limit: 50, cursor: a.cursor });
+    let filas = lote.data;
+    if (simular && a.ids?.length && !a.cursor) {
       const copias = a.ids.flatMap((id) => {
         const base = baseDeIdSimulado(id);
-        const p = base !== id && posts.find((x) => x._id === base || (x.latePostId != null && x.latePostId === base));
-        return p ? [{ ...p, _id: id, latePostId: null }] : [];
+        const p = base !== id && filas.find((x) => x.externalPostId === base || x.postId === base);
+        return p ? [{ ...p, externalPostId: id, postId: null }] : [];
       });
-      posts = [...posts, ...copias];
+      filas = [...filas, ...copias];
     }
-    return posts.map((p) => {
-      const m = (p.analytics ?? {}) as Record<string, unknown>;
+    const posts = filas.map((p) => {
+      const m = (p.metrics ?? {}) as Record<string, unknown>;
       return {
-        postId: String(p._id ?? ''),
-        latePostId: txt(p.latePostId),
+        postId: txt(p.externalPostId) ?? txt(p.postId) ?? '',
+        latePostId: txt(p.postId),
         url: txt(p.platformPostUrl),
         vistas: num(m.views),
         likes: num(m.likes),
@@ -514,42 +523,58 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
         guardados: num(m.saves),
         alcance: num(m.reach),
         impresiones: num(m.impressions),
-        // openapi.json: completionRate es de TikTok («0 elsewhere»); en Instagram ese 0 no es un dato (hallazgo 5 de R3-11).
+        // completionRate es de TikTok; en Instagram un 0 no sería un dato (hallazgo 5 de R3-11).
         retencion: p.platform === 'tiktok' ? num(m.completionRate) : null,
-        actualizada_en: txt(m.lastUpdated),
+        actualizada_en: txt(p.lastSyncedAt),
       };
     });
+    return { posts, cursor: lote.cursor };
   }
 
-  // A5: la forma de llamar a best-time y a dashboard?compare=previous_period. Basado en
-  // Enriquemarq1/zernio-library-skills@d5629640 (apps/white-label-app/zernio.js), MIT, (c) 2026 Enrique Marquez.
-  // Las respuestas, de https://zernio.com/openapi.json (21-dic-2026). Piden acceso a analíticas: en los planes antiguos es
+  // A5: la idea de pedir las mejores horas y el periodo anterior, de Enriquemarq1/zernio-library-skills@d5629640
+  // (apps/white-label-app/zernio.js), MIT, (c) 2026 Enrique Marquez. Piden acceso a analíticas: en los planes antiguos es
   // un add-on de pago (402/403). NO VERIFICADO con la cuenta real: confirmar en la factura de Zernio que no se paga aparte.
 
-  /** GET /v1/analytics/best-time: franjas con más interacción media. `dia` 0 = lunes; `hora` en UTC. */
+  /**
+   * GET /metrics/posts?groupBy=dayOfWeek,hour (los últimos 90 días): franjas con su interacción media. `dia` 0 = lunes;
+   * `hora` en UTC. Zernio numera los días desde 1 = lunes y da la SUMA de la franja: se divide por sus publicaciones.
+   */
   async function mejoresHoras(): Promise<{ dia: number; hora: number; interaccion: number; publicaciones: number }[]> {
-    const r = await peticionV1({ metodo: 'GET', ruta: '/v1/analytics/best-time', query: { platform: 'instagram' } });
-    const slots = (r.cuerpo as { slots?: unknown })?.slots;
-    return (Array.isArray(slots) ? slots : []).flatMap((x: Record<string, unknown>) => {
-      const dia = num(x?.day_of_week), hora = num(x?.hour), interaccion = num(x?.avg_engagement);
-      if (dia === null || hora === null || interaccion === null || dia < 0 || dia > 6 || hora < 0 || hora > 23) return [];
-      return [{ dia, hora, interaccion, publicaciones: num(x.post_count) ?? 0 }];
+    const { data } = await leerPagina<Record<string, unknown>>('/metrics/posts', { groupBy: 'dayOfWeek,hour', metrics: 'engagement', platform: 'instagram' }, 'GET /metrics/posts horas');
+    return data.flatMap((x) => {
+      const dia = num(x?.dayOfWeek), hora = num(x?.hour), publicaciones = num(x?.postCount), suma = num((x?.metrics as Record<string, unknown> | undefined)?.engagement);
+      if (dia === null || hora === null || suma === null || !publicaciones || dia < 1 || dia > 7 || hora < 0 || hora > 23) return [];
+      return [{ dia: dia - 1, hora, interaccion: suma / publicaciones, publicaciones }];
     });
   }
 
-  /** GET /v1/analytics/dashboard con el periodo anterior: seguidores ganados cada día (UTC) y en las dos ventanas. */
+  /**
+   * Seguidores ganados cada día (UTC) y en las dos ventanas: la pedida y la de la misma duración que acaba el día antes.
+   * v2 no compara periodos: es una llamada por ventana, más la de los días. Cada una con su followersGrowth, porque sumar
+   * los días no da el total de la ventana (el primero se compara con el de antes de ella).
+   * NO VERIFICADO con la cuenta real: que followersGrowth dé lo mismo que daba el «gained» de v1 (la documentación los
+   * define igual: el último recuento menos el primero de la ventana; por día, contra el recuento anterior).
+   */
   async function panelAnaliticas(a: { desde: string; hasta: string }) {
-    const r = await peticionV1({ metodo: 'GET', ruta: '/v1/analytics/dashboard', query: { platform: 'instagram', fromDate: a.desde, toDate: a.hasta, compare: 'previous_period' } });
-    const c = (r.cuerpo ?? {}) as Record<string, unknown>;
-    const seg = (v: unknown) => {
-      const o = v as Record<string, unknown> | undefined;
-      return o && typeof o === 'object' ? { actual: num(o.current), ganados: num(o.gained) } : null;
-    };
-    const daily = Array.isArray(c.daily) ? (c.daily as Record<string, unknown>[]) : [];
+    const DIA_MS = 86_400_000;
+    const dia = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const inicio = Date.parse(a.desde);
+    const antes = { desde: dia(inicio - (Date.parse(a.hasta) - inicio) - DIA_MS), hasta: dia(inicio - DIA_MS) };
+    const leer = async (v: { desde: string; hasta: string }, granularity: 'day' | 'total', grabada: string) =>
+      (await leerPagina<Record<string, unknown>>(
+        '/metrics/accounts',
+        { platform: 'instagram', fromDate: v.desde, toDate: v.hasta, granularity, groupBy: 'none', metrics: 'followers,followersGrowth', limit: 100 },
+        `GET /metrics/accounts ${grabada}`,
+      )).data.map((f) => {
+        const m = (f?.metrics ?? {}) as Record<string, unknown>;
+        return { dia: txt(f?.date), actual: num(m.followers), ganados: num(m.followersGrowth) };
+      });
+    const [dias, total, anterior] = await Promise.all([leer(a, 'day', 'dias'), leer(a, 'total', 'total'), leer(antes, 'total', 'anterior')]);
+    const seg = (f: (typeof total)[number] | undefined) => (f ? { actual: f.actual, ganados: f.ganados } : null);
     return {
-      dias: daily.flatMap((d) => (txt(d?.date) ? [{ dia: d.date as string, ganados: num(d.followersGained) }] : [])),
-      seguidores: seg(c.followers),
-      antes: seg(c.previousFollowers),
+      dias: dias.flatMap((d) => (d.dia ? [{ dia: d.dia, ganados: d.ganados }] : [])),
+      seguidores: seg(total[0]),
+      antes: seg(anterior[0]),
     };
   }
 

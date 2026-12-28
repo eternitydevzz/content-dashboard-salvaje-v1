@@ -1,0 +1,23 @@
+{
+  "_origen": "GET /v2/metrics/accounts?metrics=followers,followersGrowth&groupBy=none → 200 { data: AccountMetricRow[], pagination, meta } (get-account-metrics). Los mismos datos que la grabada de v1. Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API. granularity=total, la ventana pedida.",
+  "status": 200,
+  "cuerpo": {
+    "data": [
+      {
+        "date": "2026-12-06",
+        "accountId": null,
+        "platform": null,
+        "profileId": null,
+        "username": null,
+        "metrics": {
+          "followers": 1250,
+          "followersGrowth": 18
+        }
+      }
+    ],
+    "pagination": {
+      "nextCursor": null,
+      "hasMore": false
+    }
+  }
+}

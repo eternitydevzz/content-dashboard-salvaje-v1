@@ -58,7 +58,7 @@ function zernio(posts: Record<string, unknown>[], status = 200) {
   return fetchFalso((metodo, url) => {
     if (metodo !== "GET") return g(500, { error: "no previsto: solo GET" });
     if (url.pathname.endsWith("/v2/posts")) return g(status, status === 200 ? { data: posts, pagination: { nextCursor: null, hasMore: false } } : { error: "x" });
-    if (url.pathname.endsWith("/v1/analytics")) return g(200, { posts: [], pagination: { page: 1, limit: 50, pages: 1 } });
+    if (url.pathname.endsWith("/v2/metrics/posts")) return g(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
     return g(404, { error: "no previsto" });
   });
 }

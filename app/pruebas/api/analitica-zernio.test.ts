@@ -10,10 +10,18 @@ import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import type Database from "better-sqlite3";
 
 const g = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
-const HORAS = { slots: [{ day_of_week: 2, hour: 18, avg_engagement: 510.3, post_count: 15 }] };
-const PANEL = { followers: { current: 1250, gained: 18 }, previousFollowers: { current: 1232, gained: 12 }, daily: [{ date: "2026-12-20", followersGained: 3 }] };
-const zernio = (horas: { status: number; cuerpo: unknown }, panel: { status: number; cuerpo: unknown }) =>
-  fetchFalso((_m, url) => (url.pathname.endsWith("/best-time") ? g(horas.status, horas.cuerpo) : url.pathname.endsWith("/dashboard") ? g(panel.status, panel.cuerpo) : g(404, {})));
+const lista = (data: unknown[]) => ({ data, pagination: { nextCursor: null, hasMore: false } });
+const cuenta = (date: string, followers: number, followersGrowth: number) => lista([{ date, metrics: { followers, followersGrowth } }]);
+// Los mismos datos que en v1: el miércoles es 3 (en la app, 2) y la interacción llega sumada (510,3 × 15).
+const HORAS = lista([{ dayOfWeek: 3, hour: 18, postCount: 15, metrics: { engagement: 7654.5 } }]);
+/** El panel de v2: los días, el total de la ventana y el de la anterior. */
+const PANEL = (q: URLSearchParams) => (q.get("granularity") === "day" ? cuenta("2026-12-20", 1250, 3) : q.get("toDate") === "2026-12-21" ? cuenta("2026-11-22", 1250, 18) : cuenta("2026-10-23", 1232, 12));
+type Falsa = { status: number; cuerpo: unknown | ((q: URLSearchParams) => unknown) };
+const zernio = (horas: Falsa, panel: Falsa) =>
+  fetchFalso((_m, url) => {
+    const r = url.pathname === "/v2/metrics/posts" ? horas : url.pathname === "/v2/metrics/accounts" ? panel : { status: 404, cuerpo: {} };
+    return g(r.status, typeof r.cuerpo === "function" ? r.cuerpo(url.searchParams) : r.cuerpo);
+  });
 
 let db: Database.Database;
 let cookie: string;
@@ -37,13 +45,13 @@ describe("leerAnaliticaZernio", () => {
       horas: [{ dia: 2, hora: 18, interaccion: 510.3, publicaciones: 15 }],
       seguidores: { dias: [{ dia: "2026-12-20", ganados: 3 }], seguidores: { actual: 1250, ganados: 18 }, antes: { actual: 1232, ganados: 12 } },
     });
-    const panel = f.llamadas.find((l) => l.url.pathname.endsWith("/dashboard"))!.url.searchParams;
-    expect([panel.get("fromDate"), panel.get("toDate")]).toEqual(["2026-11-22", "2026-12-21"]);
+    const ventanas = f.llamadas.filter((l) => l.url.pathname === "/v2/metrics/accounts").map(({ url: { searchParams: q } }) => [q.get("granularity"), q.get("fromDate"), q.get("toDate")].join(" "));
+    expect(ventanas.sort()).toEqual(["day 2026-11-22 2026-12-21", "total 2026-10-23 2026-11-21", "total 2026-11-22 2026-12-21"]);
   });
 
   it.each([402, 403])("con %i (add-on sin contratar) esa parte es null, sin error y sin Logs", async (status) => {
     guardarClave(db, ids, "zernio", "zk_clave_de_prueba_a5_1234");
-    const f = zernio(g(status, { error: "Analytics access required" }), g(200, PANEL));
+    const f = zernio(g(status, { error: { code: status === 402 ? "analytics_addon_required" : "feature_not_available", message: "Analytics access required" } }), g(200, PANEL));
     const a = await leerAnaliticaZernio(db, ids, { fetch: f.fetch, simular: false, ahora: hoy });
     expect(a.horas).toBeNull();
     expect(a.seguidores?.seguidores).toEqual({ actual: 1250, ganados: 18 });

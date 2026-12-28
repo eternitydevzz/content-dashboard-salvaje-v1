@@ -1,4 +1,4 @@
-// GET /api/cuentas/:id/seguidores: los seguidores de la cuenta según Zernio (GET /v1/accounts, lectura gratis), para que
+// GET /api/cuentas/:id/seguidores: los seguidores de la cuenta según Zernio (GET /v2/accounts, lectura gratis), para que
 // Publicar arranque en «Post normal» si la cuenta no llega a 200 (Instagram rechaza el Trial Reel). Sin dato → null.
 // Sin simulación para Zernio solo mientras dura cada llamada y con el fetch global falso: nunca sale a internet.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -13,8 +13,8 @@ import type Database from "better-sqlite3";
 const ZID = "ZID_SEGUIDORES_2";
 const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
 const zernio = (r: { status: number; cuerpo: unknown }) =>
-  fetchFalso((metodo, url) => (metodo === "GET" && url.pathname.endsWith("/v1/accounts") ? grabada(r.status, r.cuerpo) : grabada(404, { error: "no previsto" })));
-const conSeguidores = (n: number) => grabada(200, { hasAnalyticsAccess: true, accounts: [{ _id: ZID, platform: "instagram", followersCount: n }] });
+  fetchFalso((metodo, url) => (metodo === "GET" && url.pathname.endsWith("/v2/accounts") ? grabada(r.status, r.cuerpo) : grabada(404, { error: "no previsto" })));
+const conSeguidores = (n: number) => grabada(200, { data: [{ id: ZID, platform: "instagram", followersCount: n }], pagination: { nextCursor: null, hasMore: false } });
 
 let db: Database.Database;
 let cookie: string;
@@ -59,7 +59,7 @@ describe("GET /api/cuentas/:id/seguidores", () => {
     expect(f.llamadas.length).toBe(0);
     const id = await crearCuenta("con_zernio", ZID);
     expect(await (await pedir(id, zernio(grabada(500, { error: "caído" })))).json()).toEqual({ seguidores: null });
-    expect(await (await pedir(id, zernio(grabada(200, { accounts: [] })))).json()).toEqual({ seguidores: null });
+    expect(await (await pedir(id, zernio(grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } })))).json()).toEqual({ seguidores: null });
   });
 
   it("una cuenta que no existe → 404", async () => {

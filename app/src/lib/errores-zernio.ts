@@ -36,10 +36,9 @@ export interface ExplicacionZernio {
   accion: AccionZernio;
 }
 
-/** El código (minúsculas) de un error de Zernio, o "": en v2 va en `error.code`; en v1 (analíticas y cuentas), en `code`. */
+/** El código (minúsculas) de un error de Zernio (`error.code`), o "". */
 const codigoDe = (cuerpo: unknown): string => {
-  const x = cuerpo as { code?: unknown; error?: { code?: unknown } | string } | null;
-  const c = (typeof x?.error === "object" ? x.error?.code : undefined) ?? x?.code;
+  const c = (cuerpo as { error?: { code?: unknown } } | null)?.error?.code;
   return typeof c === "string" ? c.toLowerCase() : "";
 };
 
@@ -51,9 +50,16 @@ const RECONECTAR = {
   en: "The account was disconnected from Zernio or cannot publish right now (the permission expired or was revoked): reconnect it in Zernio and try again.",
 };
 
+/** Códigos que dicen lo mismo que un status, aunque lleguen con otro (p. ej. payment_required puede venir con un 403). */
+const STATUS_DE_CODIGO: Record<string, number> = {
+  invalid_credentials: 401, insufficient_permissions: 403, payment_required: 402, payment_method_required: 402,
+  insufficient_balance: 402, usage_limit_reached: 402, analytics_addon_required: 402, rate_limited: 429,
+};
+
 /** Mensaje y acción de un error HTTP de Zernio; null si el código no lo conocemos (quien llama decide qué hacer). */
-export function explicarErrorZernio(status: number, cuerpo: unknown): ExplicacionZernio | null {
+export function explicarErrorZernio(statusHttp: number, cuerpo: unknown): ExplicacionZernio | null {
   const code = codigoDe(cuerpo);
+  const status = STATUS_DE_CODIGO[code] ?? statusHttp;
   if (CUENTA_SIN_PUBLICAR.has(code)) return { codigo: "cuenta_desconectada", ...RECONECTAR, accion: "reconectar_cuenta" };
   if (status === 401) return { codigo: "clave_invalida", es: "Zernio no acepta la clave guardada. Revísala en Ajustes → Conexiones.", en: "Zernio does not accept the saved key. Check it in Settings → Connections.", accion: "revisar_clave" };
   if (status === 403) return { codigo: "sin_permiso", es: "Zernio no deja publicar con esta clave (puede ser de solo lectura o no tener permiso de publicar). Revísala en Ajustes → Conexiones.", en: "Zernio does not allow publishing with this key (it may be read-only or lack the publishing permission). Check it in Settings → Connections.", accion: "revisar_clave" };

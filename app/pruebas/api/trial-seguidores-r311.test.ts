@@ -1,5 +1,5 @@
 // Mejora 1 del informe de R3-11 (docs/INFORME-R3-11.md §4): Instagram rechaza el Trial Reel de una cuenta con menos de
-// 200 seguidores (ensayo del 12-dic). La vista previa lo mira antes en Zernio (GET /v1/accounts, followersCount) y, si se
+// 200 seguidores (ensayo del 12-dic). La vista previa lo mira antes en Zernio (GET /v2/accounts, followersCount) y, si se
 // sabe que no llega, da 422 trial_sin_seguidores y no emite token. Si Zernio no da el dato, todo sigue como antes.
 // Sin simulación para Zernio solo mientras dura cada llamada y con el fetch global falso: nunca sale a internet.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -38,10 +38,10 @@ function crearVersion(ids: { marca_id: string; persona_id: string }): string {
   return v;
 }
 
-/** Zernio falso: GET /v1/accounts con `cuentas`; lo demás, 404. */
+/** Zernio falso: GET /v2/accounts con `cuentas`; lo demás, 404. */
 const zernio = (cuentas: { status: number; cuerpo: unknown }) =>
-  fetchFalso((metodo, url) => (metodo === "GET" && url.pathname.endsWith("/v1/accounts") ? grabada(cuentas.status, cuentas.cuerpo) : grabada(404, { error: "no previsto" })));
-const conSeguidores = (n: number) => grabada(200, { hasAnalyticsAccess: true, accounts: [{ _id: ZID, platform: "instagram", followersCount: n, followersLastUpdated: "2026-12-14T06:00:00Z" }] });
+  fetchFalso((metodo, url) => (metodo === "GET" && url.pathname.endsWith("/v2/accounts") ? grabada(cuentas.status, cuentas.cuerpo) : grabada(404, { error: "no previsto" })));
+const conSeguidores = (n: number) => grabada(200, { data: [{ id: ZID, platform: "instagram", followersCount: n, followersLastUpdated: "2026-12-14T06:00:00Z" }], pagination: { nextCursor: null, hasMore: false } });
 
 async function vistaPrevia(f: ReturnType<typeof fetchFalso>, tipo: "trial" | "normal"): Promise<Response> {
   const antes = process.env.MCLIPS_SIMULAR;
@@ -54,7 +54,7 @@ async function vistaPrevia(f: ReturnType<typeof fetchFalso>, tipo: "trial" | "no
     vi.unstubAllGlobals();
   }
 }
-const pedidosCuentas = (f: ReturnType<typeof fetchFalso>) => f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/accounts")).length;
+const pedidosCuentas = (f: ReturnType<typeof fetchFalso>) => f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/accounts")).length;
 
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
@@ -94,7 +94,7 @@ describe("vista previa de un Trial Reel: seguidores (mejora 1 de R3-11)", () => 
   });
 
   it("si Zernio no da el dato (sin acceso a analíticas) o falla, no bloquea", async () => {
-    expect((await vistaPrevia(zernio(grabada(200, { hasAnalyticsAccess: false, accounts: [{ _id: ZID, platform: "instagram" }] })), "trial")).status).toBe(200);
+    expect((await vistaPrevia(zernio(grabada(200, { data: [{ id: ZID, platform: "instagram" }], pagination: { nextCursor: null, hasMore: false } })), "trial")).status).toBe(200);
     const caido = zernio(grabada(500, { error: "caído" }));
     expect((await vistaPrevia(caido, "trial")).status).toBe(200);
     expect(pedidosCuentas(caido)).toBeGreaterThan(0);
