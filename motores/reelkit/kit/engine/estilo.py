@@ -39,14 +39,6 @@ PARECIDAS = {
     "times": "Tinos", "crimson": "Crimson Pro", "crimson text": "Crimson Pro", "helvetica neue": "Inter Tight"}
 
 
-def letra_parecida(nombre):
-    """La letra de FUENTES tal cual (sin mirar mayúsculas), la libre más parecida de PARECIDAS, o None."""
-    if not isinstance(nombre, str):
-        return None
-    n = nombre.strip().lower()
-    return next((f for f in FUENTES if f.lower() == n), None) or PARECIDAS.get(n)
-
-
 # PARCHE T7d (18-dic): wipe, whip_pan y zoom_through, más «barrido» y «golpe» en el subtítulo, hook.anim «desenfoque» y
 # presenter.camara copian piezas de hyperframes-registry (kit/assets/hyperframes/<pieza>/, con su fuente y licencia).
 # R6 (Fase 7, 20-dic): seis entradas de subtítulo y tres transiciones más, del mismo modo (HyperFrames 0.10.10).

@@ -359,8 +359,6 @@ def test_r5_letras_nuevas_y_parecidas():
     assert estilo.FUENTES[:13][-1] == "EB Garamond" and len(estilo.FUENTES) == 39  # P8: + Tinos, Crimson Pro, Inter Tight
     assert estilo.leer({"look": {"font": "Bebas Neue"}})["font"] == "Bebas Neue"
     assert all(v in estilo.FUENTES and k == k.lower() and k.title() not in estilo.FUENTES for k, v in estilo.PARECIDAS.items())
-    assert estilo.letra_parecida("Proxima Nova") == "Montserrat" and estilo.letra_parecida(" bebas neue ") == "Bebas Neue"
-    assert estilo.letra_parecida("Comic Sans") is None and estilo.letra_parecida(None) is None
 
 
 def test_r5_parecidas_iguales_en_la_app():

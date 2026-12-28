@@ -22,7 +22,6 @@ except ImportError:
     import estilo
 
 TIPOS = ("whoosh", "pop", "impact", "riser", "click")
-MOMENTOS = ("corte", "palabra_resaltada", "gancho", "cierre", "zoom")
 SEPARACION_S = 0.15  # dos sonidos más juntos se pisan: queda el del primer evento del spec
 TOLERANCIA_PULSO_S = 0.08
 ARCHIVO = re.compile(r"^[a-z]+-\d{2}\.wav$")
