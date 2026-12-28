@@ -3,6 +3,7 @@
 import {
   BadgeCheck,
   Building2,
+  CalendarDays,
   ChartLine,
   CircleCheckBig,
   Film,
@@ -35,7 +36,7 @@ export type ItemMenu = EnlaceNav | { grupo: ClaveTexto };
 
 type Pantalla =
   | "inicio" | "competencia" | "guiones" | "publicar" | "metricas" | "reels" | "marca" | "clientes" | "equipo" | "clippers" | "cuentas"
-  | "editar" | "estilos" | "carruseles" | "jugo" | "fijados" | "brutos"
+  | "editar" | "estilos" | "carruseles" | "jugo" | "fijados" | "calendario" | "brutos"
   | "revision" | "trials" | "publicado"
   | "pagos" | "formacion" | "logs" | "errores" | "claves" | "ajustes";
 type Grupo = "|Ideas" | "|Crear" | "|Publicar" | "|Gestión" | "|Lo mío";
@@ -59,6 +60,7 @@ const PANTALLAS: Record<Pantalla, EnlaceNav> = {
   carruseles: { href: "/carruseles", clave: "nav.carruseles", icono: GalleryHorizontal },
   jugo: { href: "/jugo", clave: "nav.jugo", icono: Citrus },
   fijados: { href: "/fijados", clave: "v2.nav.fijados", icono: Pin },
+  calendario: { href: "/calendario", clave: "nav.calendario", icono: CalendarDays },
   brutos: { href: "/brutos", clave: "v2.nav.brutos", icono: Video },
   revision: { href: "/revision", clave: "v2.nav.revision", icono: CircleCheckBig },
   trials: { href: "/trials", clave: "v2.nav.trials", icono: FlaskConical },
@@ -83,11 +85,11 @@ const GRUPOS: Record<Grupo, ClaveTexto> = {
 };
 
 const MENU: Record<Rol, (Pantalla | Grupo)[]> = {
-  superadmin: ["inicio", "clientes", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "formacion", "logs", "errores", "claves", "ajustes", "marca"],
-  admin: ["inicio", "clientes", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "formacion", "logs", "errores", "ajustes", "marca"],
-  director: ["inicio", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "ajustes", "marca"],
+  superadmin: ["inicio", "clientes", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "calendario", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "formacion", "logs", "errores", "claves", "ajustes", "marca"],
+  admin: ["inicio", "clientes", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "calendario", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "formacion", "logs", "errores", "ajustes", "marca"],
+  director: ["inicio", "equipo", "clippers", "cuentas", "|Ideas", "competencia", "guiones", "|Crear", "editar", "estilos", "carruseles", "fijados", "calendario", "|Publicar", "publicar", "revision", "trials", "metricas", "reels", "|Gestión", "pagos", "ajustes", "marca"],
   admin_clippers: ["inicio", "equipo", "clippers", "cuentas", "|Gestión", "pagos", "formacion", "ajustes"],
-  clipper: ["inicio", "|Ideas", "competencia", "guiones", "|Crear", "editar", "carruseles", "fijados", "|Lo mío", "publicar", "revision", "cuentas", "pagos", "formacion", "ajustes"],
+  clipper: ["inicio", "|Ideas", "competencia", "guiones", "|Crear", "editar", "carruseles", "fijados", "calendario", "|Lo mío", "publicar", "revision", "cuentas", "pagos", "formacion", "ajustes"],
   usuario: ["inicio", "publicado", "brutos", "cuentas", "ajustes"],
 };
 

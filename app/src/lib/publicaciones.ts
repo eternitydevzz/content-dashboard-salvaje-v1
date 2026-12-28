@@ -1205,9 +1205,27 @@ export interface PublicacionLista {
 export const LIMITE_PUBLICACIONES = 500;
 export const LIMITE_PUBLICACIONES_MAX = 1000;
 
-function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: number; antes?: string; id?: string }): PublicacionLista[] {
-  const filtros = [o.antes !== undefined ? "AND p.id < ?" : "", o.id !== undefined ? "AND p.id = ?" : ""].join(" ");
-  const valores = [marca_id, ...(o.antes !== undefined ? [o.antes] : []), ...(o.id !== undefined ? [o.id] : []), o.limite];
+export interface FiltrosLista {
+  antes?: string;
+  /** D.2 (Calendario): de `desde` (incluido) a `hasta` (sin incluir), por la hora programada o publicada; sin ella, la de creación. */
+  desde?: string;
+  hasta?: string;
+  /** D.2: solo lo de las cuentas que hay en este equipo y, de las que ya no están, lo de esta persona. */
+  persona?: string;
+}
+
+function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: number; id?: string } & FiltrosLista): PublicacionLista[] {
+  // datetime(): unas fechas se guardan con milisegundos y otras sin ellos; comparadas como texto no cuadran.
+  const cuando = "datetime(COALESCE(p.publicada_en, p.creado_en))";
+  const puestos = ([
+    ["AND p.id < ?", o.antes],
+    ["AND p.id = ?", o.id],
+    [`AND ${cuando} >= datetime(?)`, o.desde],
+    [`AND ${cuando} < datetime(?)`, o.hasta],
+    ["AND (p.persona_id = ? OR p.cuenta_social_id IN (SELECT id FROM cuenta_social WHERE eliminado_en IS NULL))", o.persona],
+  ] as const).filter(([, v]) => v !== undefined);
+  const filtros = puestos.map(([sql]) => sql).join(" ");
+  const valores = [marca_id, ...puestos.map(([, v]) => v), o.limite];
   const filas = db
     .prepare(
       `SELECT p.id, p.estado, p.tipo, p.version_id, p.carrusel_id, p.cuenta_social_id, p.zernio_post_id, p.zernio_api, p.publicada_en, p.url, p.retirada_en, p.creado_en, p.error_id, e.texto AS error,
@@ -1229,8 +1247,8 @@ function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: 
 }
 
 /** Las publicaciones de la marca, la más reciente primero: como mucho `limite` (500) y, con `antes`, las anteriores a ese id. */
-export function listarPublicaciones(db: Database.Database, marca_id: string, o: { limite?: number; antes?: string } = {}): PublicacionLista[] {
-  return filasPublicacion(db, marca_id, { limite: o.limite ?? LIMITE_PUBLICACIONES, antes: o.antes });
+export function listarPublicaciones(db: Database.Database, marca_id: string, o: { limite?: number } & FiltrosLista = {}): PublicacionLista[] {
+  return filasPublicacion(db, marca_id, { ...o, limite: o.limite ?? LIMITE_PUBLICACIONES });
 }
 
 /** Mejoras 19-dic: el último tipo publicado en cada cuenta de la marca (solo las que tienen), para proponerlo en Publicar. */

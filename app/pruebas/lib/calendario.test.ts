@@ -1,0 +1,92 @@
+// D.2 · Calendario: la parte sin pantalla (semanas, días en hora local, colores por cuenta).
+import { afterEach, describe, expect, it } from "vitest";
+import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
+import type { PublicacionLista } from "@/lib/publicaciones";
+import { menuDe, enlacesDe, fueraDelRol } from "@/componentes/navegacion-v2";
+import { GRUPOS_NAVEGACION } from "@/componentes/navegacion";
+import { ROLES } from "@/lib/central/tipos";
+
+const zona = process.env.TZ;
+afterEach(() => {
+  process.env.TZ = zona;
+});
+const entrada = (id: string, cuando: string): EntradaCalendario => ({ id, cuando, estado: "publicada", tipo: "normal", cuenta_social_id: "A1", gancho: null, url: null });
+
+describe("semanas del mes y de la semana", () => {
+  it("febrero de 2027: 4 semanas justas, del lunes 1 al domingo 28", () => {
+    const s = semanasDelMes(2027, 1);
+    expect(s).toHaveLength(4);
+    expect(s.every((x) => x.length === 7)).toBe(true);
+    expect(clave(s[0][0])).toBe("2027-02-01");
+    expect(clave(s[3][6])).toBe("2027-02-28");
+  });
+  it("diciembre de 2026 empieza en martes: su primera semana trae el lunes 30 de noviembre", () => {
+    const s = semanasDelMes(2026, 11);
+    expect(clave(s[0][0])).toBe("2026-11-30");
+    expect(clave(s[0][1])).toBe("2026-12-01");
+    expect(clave(s.at(-1)![6])).toBe("2027-01-03");
+  });
+  it("la semana de un domingo va del lunes anterior a ese domingo", () => {
+    expect(diasDeLaSemana(new Date(2027, 1, 28, 23, 30)).map(clave)).toEqual(["2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25", "2027-02-26", "2027-02-27", "2027-02-28"]);
+  });
+});
+
+describe("porDia", () => {
+  it("una de las 23:30 queda en su día local, y cada día va por hora", () => {
+    const tarde = new Date(2026, 11, 9, 23, 30).toISOString(); // en UTC ya es día 10
+    expect(tarde.slice(0, 10)).toBe("2026-12-10");
+    const m = porDia([entrada("c", tarde), entrada("a", new Date(2026, 11, 9, 8).toISOString()), entrada("b", new Date(2026, 11, 9, 12).toISOString())]);
+    expect([...m.keys()]).toEqual(["2026-12-09"]);
+    expect(m.get("2026-12-09")!.map((e) => e.id)).toEqual(["a", "b", "c"]);
+  });
+  it("en los cambios de hora de marzo y octubre ninguna cambia de día ni falta un día", () => {
+    process.env.TZ = "Europe/Madrid";
+    for (const [mes, dia] of [[2, 28], [9, 31]] as const) {
+      const horas = [new Date(2027, mes, dia, 0, 5), new Date(2027, mes, dia, 3, 30), new Date(2027, mes, dia, 23, 55)];
+      expect(horas[0].getTimezoneOffset()).not.toBe(horas[2].getTimezoneOffset()); // sí es el día del cambio
+      const m = porDia(horas.map((h, i) => entrada(String(i), h.toISOString())));
+      expect([...m.keys()]).toEqual([clave(new Date(2027, mes, dia))]);
+      const dias = semanasDelMes(2027, mes).flat().map(clave);
+      expect(new Set(dias).size).toBe(dias.length);
+      expect(dias).toHaveLength(35);
+    }
+  });
+});
+
+describe("colorDeCuenta", () => {
+  it("los primeros son distintos y dan 4,5:1 con su letra blanca", () => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const colores = Array.from({ length: 8 }, (_, i) => colorDeCuenta(i));
+    expect(new Set(colores).size).toBe(8);
+    for (const c of colores) expect(1.05 / (lum(c) + 0.05), c).toBeGreaterThanOrEqual(4.5);
+    expect(colorDeCuenta(8)).toBe(colorDeCuenta(0));
+  });
+});
+
+describe("aEntrada: qué se enseña de cada publicación", () => {
+  const p = { id: "P", estado: "pendiente", tipo: "trial", carrusel_id: null, cuenta_social_id: "A1", publicada_en: "2027-01-01T10:00:00Z", creado_en: "2026-12-01T10:00:00Z", url: null, gancho: "G", retirada_en: null, error: null, reintentable: false } as PublicacionLista;
+  it("programada, pendiente (sin hora: su día es el de creación), en duda, fallida, borrada y carrusel", () => {
+    expect(aEntrada(p)).toMatchObject({ estado: "programada", cuando: p.publicada_en, tipo: "trial" });
+    expect(aEntrada({ ...p, publicada_en: null })).toMatchObject({ estado: "pendiente", cuando: p.creado_en });
+    expect(aEntrada({ ...p, reintentable: true }).estado).toBe("pendiente");
+    expect(aEntrada({ ...p, estado: "fallida" }).estado).toBe("fallida");
+    expect(aEntrada({ ...p, estado: "publicada", retirada_en: "2027-01-02T10:00:00Z" }).estado).toBe("retirada");
+    expect(aEntrada({ ...p, tipo: "normal", carrusel_id: "K" }).tipo).toBe("carrusel");
+  });
+});
+
+describe("/calendario en los menús", () => {
+  it("modo local: en Crear", () => {
+    expect(GRUPOS_NAVEGACION.find((g) => g.id === "crear")!.enlaces.map((e) => e.href)).toContain("/calendario");
+  });
+  it("modo equipo: los roles con Crear lo tienen y pueden abrirlo; los demás, no", () => {
+    for (const rol of ROLES) {
+      const crea = ["superadmin", "admin", "director", "clipper"].includes(rol);
+      expect(enlacesDe(menuDe(rol)).some((e) => e.href === "/calendario"), rol).toBe(crea);
+      expect(fueraDelRol(rol, "/calendario"), rol).toBe(!crea);
+    }
+  });
+});

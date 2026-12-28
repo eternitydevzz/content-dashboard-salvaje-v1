@@ -46,6 +46,7 @@ import { es as es_b5a, en as en_b5a } from "./v2/b5"; // B5 · cadencia de métr
 import { es as es_b5c, en as en_b5c } from "./v2/b5c"; // B5 (C) · medir con la app cerrada
 import { es as es_onbc, en as en_onbc } from "./v2/onboarding-app"; // onboarding de la app
 import { es as es_sonidos, en as en_sonidos } from "./v2/sonidos"; // 5B.7 · sonidos
+import { es as es_cal, en as en_cal } from "./v2/calendario"; // D · Calendario
 export type IdiomaInterfaz = "es" | "en";
 
 const es = {
@@ -2186,6 +2187,7 @@ const es = {
   ...es_b5c, // B5 (C) · medir con la app cerrada
   ...es_onbc, // onboarding de la app
   ...es_sonidos, // 5B.7 · sonidos
+  ...es_cal, // D · Calendario
 };
 
 type Claves = keyof typeof es;
@@ -4323,6 +4325,7 @@ const en: Record<Claves, string> = {
   ...en_b5c, // B5 (C) · medir con la app cerrada
   ...en_onbc, // onboarding de la app
   ...en_sonidos, // 5B.7 · sonidos
+  ...en_cal, // D · Calendario
 };
 
 export type ClaveTexto = Claves;

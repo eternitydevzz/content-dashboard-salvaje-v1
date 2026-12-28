@@ -2,6 +2,7 @@
 // (lo comprueba pruebas/lib/navegacion.test.ts). Fuera de v1 no hay entrada aunque la maqueta la tenga (roles, clientes, pagos…).
 import {
   BadgeCheck,
+  CalendarDays,
   ChartLine,
   Clapperboard,
   FileText,
@@ -53,6 +54,7 @@ export const GRUPOS_NAVEGACION: { id: IdGrupoNav; clave: ClaveTexto; enlaces: En
       { href: "/carruseles", clave: "nav.carruseles", icono: GalleryHorizontal },
       // Fase 5.3: Fijados (imágenes estilo YouTube para fijar en el perfil) entra en el menú.
       { href: "/fijados", clave: "v2.nav.fijados", icono: Pin },
+      { href: "/calendario", clave: "nav.calendario", icono: CalendarDays },
       // «Sacar todo el jugo» (tanda 3 §16) fuera del menú por decisión del dueño (22-dic); /jugo sigue existiendo.
     ],
   },
