@@ -351,8 +351,12 @@ describe("una publicación", () => {
 
   it("si acaba fallida no suena y deja de releer", async () => {
     await publicar("pendiente");
-    guardada = fila({ estado: "fallida", error: "mal" });
+    guardada = fila({ estado: "fallida", error: "Zernio no pudo publicar" });
     await avanzar(5_000);
+    const tarjeta = [...caja.querySelectorAll("[role=status]")].find((e) => e.textContent?.includes(ES("c.pub_resultado")))!;
+    expect(tarjeta.querySelector(".chip.mal")?.textContent).toBe(ES("c.pub_estado_fallida"));
+    expect(tarjeta.textContent).toContain("Zernio no pudo publicar");
+    expect(tarjeta.textContent).not.toContain(ES("c.pub_ok_pendiente"));
     const n = releidas();
     await avanzar(300_000);
     expect([tonos, releidas()]).toEqual([0, n]);
