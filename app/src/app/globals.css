@@ -28,6 +28,8 @@ color-scheme: dark;
 /* Capas de Tailwind v4: lo de aquí va en `base` y `components`, así una utilidad (`text-right`, `min-h-[46px]`, `p-0`…)
    gana a la pieza sin `!`, como manda Tailwind. Los tokens de arriba y los @keyframes van fuera: no compiten con nada. */
 @layer base {
+/* La cabecera va pegada arriba (5B.4): lo que se enfoca o se enlaza con # no queda debajo. */
+html { scroll-padding-top: 90px; }
 body {
 font-family: var(--sans); -webkit-font-smoothing: antialiased; color: var(--texto); font-size: 14px; line-height: 1.5;
 background: var(--fondo); min-height: 100dvh;
@@ -114,10 +116,10 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 6px 16px -6px rgb(13 27 70 / 
 .logo-propio > img { width: 82%; height: 82%; object-fit: contain; display: block; }
 .logo-propio[data-tono="fondo"] > img { width: 94%; height: 94%; }
 
-/* estructura (F1): barra lateral de vidrio + cabecera azul marino; por debajo de 900 px la barra va en un cajón (☰). */
+/* estructura (F1): menú lateral + cabecera azul marino en píldora. El menú flota desde 1024 px (bloque 5B.4); por debajo va en un cajón (☰). */
 .app { display: flex; gap: 16px; padding: 12px; min-height: 100dvh; }
 .app.app-sin-sesion { display: block; max-width: 1200px; margin: 0 auto; }
-.lateral { width: 256px; flex: none; position: sticky; top: 12px; z-index: 30; height: calc(100dvh - 24px); display: flex; flex-direction: column; padding: 18px 12px 12px; border-radius: 26px; border: 1px solid var(--borde); }
+.lateral { display: flex; flex-direction: column; padding: 18px 12px 12px; border-radius: 26px; border: 1px solid var(--borde); background: var(--solido); }
 .marca { display: flex; align-items: center; gap: 11px; padding: 2px 8px 14px; }
 .marca b { font-size: 15px; }
 .marca small { display: block; color: var(--texto-3); font-size: 12px; }
@@ -126,11 +128,12 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 6px 16px -6px rgb(13 27 70 / 
 .nav a { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border-radius: 12px; color: var(--texto-2); font-weight: 500; transition: background .2s, color .2s; }
 .nav a:hover { background: rgb(43 89 209 / .08); color: var(--texto); }
 .nav a.on { background: var(--primario); color: #fff; box-shadow: 0 8px 20px -8px rgb(43 89 209 / .8); }
-.dark .nav a.on { background: #3560d8; }
 /* El dorado de la maqueta (--oro sobre --oro-suave) no llega a AA en claro: el número va en un dorado más oscuro. */
 .nav .num { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--oro-suave); color: #855400; }
 .dark .nav .num { color: var(--oro); }
-.nav a.on .num { background: rgb(255 255 255 / .22); color: #fff; }
+.nav a.on .num { background: #fff; color: var(--primario); }
+.nav a:focus-visible { outline-offset: -2px; }
+.nav a.on:focus-visible { outline-color: #fff; }
 .yo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--borde); margin-top: 10px; }
 .yo b { font-size: 12.5px; }
 .yo > .basis-full { height: 0; }
@@ -138,11 +141,11 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 6px 16px -6px rgb(13 27 70 / 
 .ava { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; background: linear-gradient(135deg, #3f6ee6, #1c3fa0); }
 .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--texto-2); flex: none; }
 .ic:hover:not(:disabled) { background: rgb(43 89 209 / .1); color: var(--enfasis); }
-.principal { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.cabecera { border-radius: 26px; padding: 22px 26px; color: #fff; display: flex; align-items: center; gap: 14px; position: relative; overflow: hidden;
+.principal { flex: 1; min-width: 0; max-width: 1200px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
+.cabecera { border-radius: 99px; padding: 7px 9px 7px 24px; color: #fff; display: flex; align-items: center; gap: 12px; position: sticky; top: 12px; z-index: 30; overflow: hidden;
 background: radial-gradient(500px 200px at 85% 0%, rgb(99 140 255 / .45), transparent 70%), linear-gradient(120deg, #0d1b46, #16307a 60%, #2b59d1); box-shadow: 0 20px 40px -24px rgb(13 27 70 / .8); }
 .cabecera .fecha { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; min-height: 1.5em; }
-.cabecera .titulo { font-size: 30px; font-weight: 600; letter-spacing: -.75px; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
+.cabecera .titulo { font-size: 20px; font-weight: 600; letter-spacing: -.4px; line-height: 1.2; overflow-wrap: anywhere; }
 .cabecera :focus-visible { outline-color: #fff; }
 .redondo { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex: none; background: rgb(255 255 255 / .14); border: 1px solid rgb(255 255 255 / .2); color: #fff; transition: background .2s; }
 .redondo:hover { background: rgb(255 255 255 / .24); }
@@ -168,19 +171,44 @@ background: radial-gradient(500px 200px at 85% 0%, rgb(99 140 255 / .45), transp
 .boton-menu, .cerrar-cajon { display: none; }
 .barra-entrada { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .contenido { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-bottom: 50px; }
-@media (max-width: 899px) {
-.app { padding: 10px; }
+@media (max-width: 1023px) {
 .lateral { position: fixed; top: 10px; bottom: 10px; left: 10px; z-index: 70; height: auto; width: min(300px, calc(100vw - 40px));
 transform: translateX(calc(-100% - 20px)); visibility: hidden; transition: transform .25s ease, visibility .25s; }
 /* Al abrir, visible al momento (si no, el foco no puede entrar en el primer enlace). */
 .lateral.abierta { transform: none; visibility: visible; transition: transform .25s ease; }
 .boton-menu, .cerrar-cajon { display: grid; }
 .fondo-cajon { position: fixed; inset: 0; z-index: 60; background: rgb(13 27 70 / .35); }
-.cabecera { padding: 16px 18px; border-radius: 22px; gap: 12px; }
-.cabecera .titulo { font-size: 24px; }
+.cabecera { padding-left: 9px; }
+}
+@media (max-width: 599px) {
+html { scroll-padding-top: 140px; }
+.cabecera { border-radius: 26px; padding: 9px 9px 11px; }
+.cabecera .fecha, .cabecera .titulo { padding-inline: 9px; }
+}
+@media (max-width: 899px) {
+.app { padding: 10px; }
 .buscar { width: 42px; padding: 0; justify-content: center; }
 .buscar .texto, .buscar kbd { display: none; }
 .paleta-pie > [aria-hidden="true"] { display: none; }
+}
+
+/* 5B.4 · Menú flotante (el «dock» de la marca): 72 px con solo los iconos y 240 px con el ratón encima o con el foco del teclado
+   dentro, por encima del contenido. Lo de dentro mide siempre lo mismo y el menú lo recorta: al abrir nada cambia de sitio. */
+@media (min-width: 1024px) {
+.app:not(.app-sin-sesion) { padding-left: 100px; }
+.lateral { position: fixed; top: 12px; bottom: 12px; left: 12px; z-index: 40; width: 72px; overflow: clip; transition: width .3s cubic-bezier(.22, 1, .36, 1); }
+.lateral:is(:hover, :has(:focus-visible)) { width: 240px; }
+.lateral > * { width: 214px; }
+.lateral .marca { padding-inline: 3px 8px; }
+.lateral .nav a { min-height: 40px; padding-inline: 14px 12px; white-space: nowrap; transition: width .3s cubic-bezier(.22, 1, .36, 1), background .2s, color .2s; }
+.lateral .yo { padding-inline: 4px 8px; }
+.lateral :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { transition: opacity .2s; }
+.lateral:not(:hover):not(:has(:focus-visible)) :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { opacity: 0; }
+.lateral:not(:hover):not(:has(:focus-visible)) .yo { background: none; border-color: transparent; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav .grupo { color: transparent; background: linear-gradient(var(--borde-fuerte) 0 0) 0 50% / 22px 1px no-repeat; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav a { position: relative; width: 46px; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav .num { position: absolute; top: 7px; left: 28px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav a:not(.on) .num { background: var(--aviso); }
 }
 
 /* datos */
@@ -461,31 +489,6 @@ background: radial-gradient(1100px 640px at 82% -10%, rgb(43 89 209 / .16), tran
 .falta { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--aviso-suave); color: var(--aviso); font-size: 13px; font-weight: 500; }
 .conectar-pasos { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 6px; }
 .conectar-pasos .paso { flex-direction: row; }
-}
-
-/* front-facil:L · barra lateral contraíble (docs/maqueta-v3.html, .plegar y .app.plegado). La clase lateral-plegado va en <html>
-   (SCRIPT_LATERAL, antes de pintar); solo desde 900 px: por debajo la barra es el cajón de siempre. */
-@layer components {
-.plegar { display: none; width: 30px; height: 30px; border: 1px solid var(--borde); color: var(--texto-3); }
-.plegar:hover:not(:disabled) { border-color: var(--enfasis); }
-.plegar svg.lucide { width: 14px; height: 14px; }
-@media (min-width: 900px) {
-.plegar { display: grid; }
-.lateral { transition: width .28s cubic-bezier(.2, .8, .2, 1), padding .28s; }
-.lateral-plegado .lateral { width: 78px; padding: 18px 10px 12px; }
-.lateral-plegado .marca { flex-direction: column; padding: 2px 0 14px; }
-.lateral-plegado .marca > a { flex: none; }
-.lateral-plegado .lateral .txt, .lateral-plegado .nav .grupo, .lateral-plegado .selector-lateral, .lateral-plegado .yo > .basis-full, .lateral-plegado .idioma-yo { display: none; }
-/* Los grupos, una raya fina. */
-.lateral-plegado .nav [role="group"] { border-top: 1px solid var(--borde); margin-top: 10px; padding-top: 10px; }
-.lateral-plegado .nav a { justify-content: center; gap: 0; padding: 11px 0; }
-/* El contador de Errores, un punto dorado en la esquina del icono (no suma ancho: el icono sigue centrado). */
-.lateral-plegado .nav .num { width: 8px; height: 8px; min-width: 0; padding: 0; margin-left: -8px; font-size: 0; background: var(--oro); translate: 6px -9px; }
-/* El nombre al pasar el ratón o con el foco. Sin position en el enlace: el bocadillo se coloca respecto a .lateral (sticky)
-   y así no lo recorta el desplazamiento del <nav>; --tip-y (Cabecera.tsx) es la mitad del enlace. */
-.lateral-plegado .nav a[data-tip]:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: var(--tip-y, 50%); translate: 0 -50%; z-index: 30; padding: 6px 10px; border-radius: 9px; border: 1px solid rgb(255 255 255 / .14); background: var(--marino); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; box-shadow: var(--sombra); pointer-events: none; }
-.lateral-plegado .yo { flex-direction: column; padding: 8px 0; }
-}
 }
 
 /* front-facil:G · pantalla Guiones (maqueta v3: recorrido por pasos, galería, texto del guion). */

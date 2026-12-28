@@ -1,10 +1,10 @@
 "use client";
-// Marco de la app (F1, como docs/maqueta-v1.html): con sesión, barra lateral de vidrio + cabecera azul marino; por debajo de
-// 900 px la barra va en un cajón que abre ☰. Sin sesión, solo una barra con el logo, el idioma y el tema.
+// Marco de la app (F1, como docs/maqueta-v1.html): con sesión, menú lateral flotante (5B.4) + cabecera azul marino; por debajo
+// de 1024 px el menú va en un cajón que abre ☰. Sin sesión, solo una barra con el logo, el idioma y el tema.
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from "lucide-react";
+import { LogOut, Menu, Settings, X } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { ZONA_APP } from "@/lib/fechas";
 import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
@@ -18,7 +18,6 @@ import { Buscador } from "./Buscador";
 import { SelectorCliente } from "./EqClientes";
 import { ROLES, type Rol } from "@/lib/central/tipos";
 import { puede } from "@/lib/permisos";
-import { CLASE_PLEGADO, aplicarPlegado, guardarPlegado } from "@/lib/lateral";
 
 /** Aviso de Mi marca a la cabecera para que vuelva a pedir el logo al subirlo o quitarlo (regla 23) y el nombre al guardarlo (FR-006). */
 export const EVENTO_LOGO = "mclips:logo";
@@ -359,8 +358,8 @@ function MenuPorRol({ menu, activo, errores }: { menu: ItemMenu[]; activo: strin
 }
 
 /**
- * Un enlace de la barra lateral, con su icono y, en «Errores», el contador (P4). Front fácil: con la barra plegada solo queda el
- * icono, el nombre sale al pasar el ratón o con el foco (data-tip) y el contador es un punto; aria-label lleva nombre y contador.
+ * Un enlace de la barra lateral, con su icono y, en «Errores», el contador (P4). Con el menú cerrado (5B.4) solo se ve el icono y
+ * el contador es un punto; aria-label lleva siempre el nombre y el contador.
  */
 function EnlaceLateral({ e, activo, errores }: { e: EnlaceNav; activo: boolean; errores: number }) {
   const { t } = useIdioma();
@@ -373,7 +372,6 @@ function EnlaceLateral({ e, activo, errores }: { e: EnlaceNav; activo: boolean; 
       aria-current={activo ? "page" : undefined}
       className={activo ? "on" : undefined}
       aria-label={n > 0 ? `${nombre} · ${t("f1.errores_contador", { n })}` : nombre}
-      data-tip={nombre}
     >
       <Icono />
       <span className="txt">{nombre}</span>
@@ -420,24 +418,6 @@ export function CabeceraVista({
 }) {
   const { t, idioma } = useIdioma();
   const [abierto, setAbierto] = useState(false);
-  // Front fácil: barra plegada (solo iconos). La clase de <html> ya la puso SCRIPT_LATERAL antes de pintar; aquí solo se lee.
-  const [plegado, setPlegado] = useState(false);
-  useEffect(() => setPlegado(document.documentElement.classList.contains(CLASE_PLEGADO)), []);
-  function alternarPlegado() {
-    const nuevo = !plegado;
-    setPlegado(nuevo);
-    aplicarPlegado(document.documentElement, nuevo);
-    guardarPlegado(window.localStorage, nuevo);
-  }
-  // El bocadillo del nombre (::after, globals.css) se coloca respecto a .lateral para que el <nav> no lo recorte; su altura
-  // se calcula aquí porque la posición estática no sigue al menú desplazado.
-  function colocarTip(e: React.SyntheticEvent) {
-    const a = (e.target as Element).closest("a");
-    const l = lateral.current;
-    if (!a || !l) return;
-    const r = a.getBoundingClientRect();
-    l.style.setProperty("--tip-y", `${r.top - l.getBoundingClientRect().top - l.clientTop + r.height / 2}px`);
-  }
   const [fecha, setFecha] = useState("");
   const [saludo, setSaludo] = useState<ClaveTexto>("nav.bienvenida");
   const botonMenu = useRef<HTMLButtonElement>(null);
@@ -482,7 +462,7 @@ export function CabeceraVista({
     lateral.current?.querySelector<HTMLElement>("nav a")?.focus();
     const tecla = (e: KeyboardEvent) => e.key === "Escape" && cerrarCajon();
     // Si la ventana se ensancha con el cajón abierto, se cierra (si no, el contenido se quedaría inerte).
-    const ancho = window.matchMedia("(min-width: 900px)");
+    const ancho = window.matchMedia("(min-width: 1024px)");
     const alAnchar = () => ancho.matches && setAbierto(false);
     window.addEventListener("keydown", tecla);
     ancho.addEventListener("change", alAnchar);
@@ -510,17 +490,6 @@ export function CabeceraVista({
                 <small>{t("f1.subtitulo")}</small>
               </span>
             </Link>
-            <button
-              type="button"
-              className="ic plegar"
-              aria-expanded={!plegado}
-              aria-controls="lateral"
-              aria-label={t(plegado ? "lat.abrir" : "lat.contraer")}
-              title={t(plegado ? "lat.abrir" : "lat.contraer")}
-              onClick={alternarPlegado}
-            >
-              {plegado ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </button>
             <button type="button" className="ic cerrar-cajon" aria-label={t("f1.cerrar_menu")} onClick={cerrarCajon}>
               <X />
             </button>
@@ -533,7 +502,7 @@ export function CabeceraVista({
                   <SelectorLateral rol={estado.rol} />
                 </div>
               )}
-              <nav ref={menu} className="nav" aria-label={t("a3.nav_principal")} onMouseOver={colocarTip} onFocus={colocarTip}>
+              <nav ref={menu} className="nav" aria-label={t("a3.nav_principal")}>
                 {menuRol ? (
                   <MenuPorRol menu={menuRol} activo={activo} errores={estado.errores} />
                 ) : (
