@@ -141,7 +141,7 @@ interface RespuestaOnboarding {
   mostrar: boolean;
 }
 
-/** Si la ventana del onboarding está a la vista: el aviso de la meta (AvisoMeta) espera a que se cierre, para no salir las dos a la vez. */
+/** Si la ventana del onboarding (o el recorrido guiado) está a la vista: el aviso de la meta (AvisoMeta) espera a que se cierre, para no salir las dos a la vez. */
 let aLaVista = 0;
 const oyentes = new Set<() => void>();
 export function onboardingALaVista(): boolean {
@@ -150,6 +150,18 @@ export function onboardingALaVista(): boolean {
 export function oirOnboarding(f: () => void): () => void {
   oyentes.add(f);
   return () => void oyentes.delete(f);
+}
+/** Cuenta la ventana de quien lo llama mientras `visible`. */
+export function useALaVista(visible = true): void {
+  useEffect(() => {
+    if (!visible) return;
+    aLaVista += 1;
+    oyentes.forEach((f) => f());
+    return () => {
+      aLaVista -= 1;
+      oyentes.forEach((f) => f());
+    };
+  }, [visible]);
 }
 
 /**
@@ -197,16 +209,7 @@ export function OnboardingV2({ automatico = false, alCerrar, alCambiar }: { auto
     if (abierta && progreso) cerrarRef.current?.focus();
   }, [abierta, progreso]);
 
-  const visible = abierta && !!progreso;
-  useEffect(() => {
-    if (!visible) return;
-    aLaVista += 1;
-    oyentes.forEach((f) => f());
-    return () => {
-      aLaVista -= 1;
-      oyentes.forEach((f) => f());
-    };
-  }, [visible]);
+  useALaVista(abierta && !!progreso);
 
   const guardar = useCallback(
     async (cambio: Partial<ProgresoOnboarding>) => {

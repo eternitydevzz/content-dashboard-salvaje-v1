@@ -1,4 +1,49 @@
 // Textos de la D.7, zona «Ajustes, entrada y equipo». Claves «d7.ajustes.*», en los dos idiomas.
-export const es = {};
+export const es = {
+  // Recorrido guiado (D.6)
+  "d7.ajustes.rec_inicio": "Empieza siempre aquí",
+  "d7.ajustes.rec_inicio_texto": "Este cartel te dice qué toca ahora. Pulsa su botón y sigue.",
+  "d7.ajustes.rec_menu": "Todo tu trabajo, en este menú",
+  "d7.ajustes.rec_menu_texto": "Ideas, crear y publicar. Lo que se configura una vez está en Ajustes.",
+  "d7.ajustes.rec_videos": "Sube un vídeo tuyo",
+  "d7.ajustes.rec_videos_texto": "Suelta el archivo o pega un enlace. La app saca los mejores clips.",
+  "d7.ajustes.rec_editar": "Elige cómo se ve",
+  "d7.ajustes.rec_editar_texto": "Toca un estilo y la app monta el vídeo.",
+  "d7.ajustes.rec_publicar": "Publica sin miedo",
+  "d7.ajustes.rec_publicar_texto": "Primero ves cómo queda. Nada sale hasta que tú lo confirmas.",
+  "d7.ajustes.rec_calendario": "Mira qué sale cada día",
+  "d7.ajustes.rec_calendario_texto": "Cada color es una cuenta. Pulsa un día para programar algo.",
+  "d7.ajustes.rec_ajustes": "Conecta lo que uses",
+  "d7.ajustes.rec_ajustes_texto": "Claude es lo único que hace falta. Lo demás, cuando lo necesites.",
+  "d7.ajustes.rec_ayuda": "¿Te pierdes? Pulsa aquí",
+  "d7.ajustes.rec_ayuda_texto": "Este botón repite el recorrido siempre que quieras.",
+  "d7.ajustes.rec_de": "{n} de {total}",
+  "d7.ajustes.rec_siguiente": "Siguiente",
+  "d7.ajustes.rec_atras": "Atrás",
+  "d7.ajustes.rec_saltar": "Saltar",
+  "d7.ajustes.rec_empezar": "Empezar",
+};
 
-export const en: typeof es = {};
+export const en: typeof es = {
+  "d7.ajustes.rec_inicio": "Always start here",
+  "d7.ajustes.rec_inicio_texto": "This banner tells you what to do now. Press its button and go on.",
+  "d7.ajustes.rec_menu": "All your work, in this menu",
+  "d7.ajustes.rec_menu_texto": "Ideas, create and publish. What you set up once is in Settings.",
+  "d7.ajustes.rec_videos": "Upload one of your videos",
+  "d7.ajustes.rec_videos_texto": "Drop the file or paste a link. The app picks the best clips.",
+  "d7.ajustes.rec_editar": "Choose how it looks",
+  "d7.ajustes.rec_editar_texto": "Tap a style and the app edits the video.",
+  "d7.ajustes.rec_publicar": "Publish without fear",
+  "d7.ajustes.rec_publicar_texto": "You see how it looks first. Nothing goes out until you confirm it.",
+  "d7.ajustes.rec_calendario": "See what goes out each day",
+  "d7.ajustes.rec_calendario_texto": "Each color is an account. Press a day to schedule something.",
+  "d7.ajustes.rec_ajustes": "Connect what you use",
+  "d7.ajustes.rec_ajustes_texto": "Claude is the only thing you need. The rest, when you need it.",
+  "d7.ajustes.rec_ayuda": "Lost? Press here",
+  "d7.ajustes.rec_ayuda_texto": "This button repeats the tour whenever you want.",
+  "d7.ajustes.rec_de": "{n} of {total}",
+  "d7.ajustes.rec_siguiente": "Next",
+  "d7.ajustes.rec_atras": "Back",
+  "d7.ajustes.rec_saltar": "Skip",
+  "d7.ajustes.rec_empezar": "Start",
+};
