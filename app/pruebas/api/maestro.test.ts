@@ -43,6 +43,15 @@ describe("POST /api/maestro", () => {
     expect(prompts[0]).toContain('{"respuesta"');
   });
 
+  it("contesta de cualquier tema (28-dic): el prompt ya no le ordena limitarse a la guía ni decir que no lo sabe", async () => {
+    const prompts = claudeFalso();
+    await preguntar({ pregunta: "¿Qué es un gancho?" });
+    expect(prompts[0]).toContain("cualquier tema");
+    expect(prompts[0]).not.toMatch(/solo con lo que dice la guía|di que no lo sabes/);
+    expect(prompts[0]).toContain("GUÍA DE LA APP"); // la guía sigue: es lo que sabe de la app
+    expect(prompts[0]).toContain("Como mucho 80 palabras");
+  });
+
   it("del historial solo viajan los últimos mensajes, y los que no son texto se descartan", async () => {
     const prompts = claudeFalso();
     const historial = [...Array.from({ length: 10 }, (_, i) => ({ rol: "persona", texto: `mensaje ${i}` })), { rol: "otro", texto: "colado" }, { rol: "maestro", texto: 7 }];
