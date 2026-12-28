@@ -83,9 +83,8 @@ td[style*="--primario"], .chip[class*="bg-[var(--primario)]"] { --primario: #006
 .chip.gris { background: rgb(15 26 51 / .06); color: var(--texto-2); }
 .chip.morado { background: var(--morado-suave); color: var(--morado); }
 .dark .chip.gris { background: rgb(255 255 255 / .1); }
-/* Contraste AA en oscuro (A10): azul claro sobre el azul suave, y verde de botón más oscuro para el texto blanco. */
+/* Contraste AA en oscuro (A10): azul claro sobre el azul suave. */
 .dark .chip:not(.ok):not(.aviso):not(.mal):not(.gris):not(.morado), .dark .aviso-caja.info, .dark .aviso-ro { color: #a9c1ff; }
-.dark .btn-ok { background: #15924a; }
 .red { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 10px; font-weight: 800; color: #fff; }
 .red.ig { background: linear-gradient(135deg, #b5520c, #c21d68, #8134af); }
 .red.tt { background: #111; }
@@ -532,7 +531,6 @@ background: radial-gradient(1100px 640px at 82% -10%, color-mix(in srgb, var(--p
 .pub3-recorrido button[aria-current="step"] i { background: var(--primario); color: var(--sobre-primario, #fff); }
 .pub3-recorrido button.hecho { color: var(--texto); }
 .pub3-recorrido button.hecho i { background: var(--ok); color: #fff; }
-.dark .pub3-recorrido button.hecho i { color: #06210f; }
 .pub3-recorrido .flecha { color: var(--texto-3); }
 /* G3: a 375 px los pasos bajan de línea y la flecha quedaba suelta al final o al principio de una. */
 @media (max-width: 479px) { .gui3-recorrido .flecha, .pub3-recorrido .flecha { display: none; } }
@@ -649,6 +647,8 @@ button.pub3-vid:disabled { opacity: .5; cursor: not-allowed; }
 .est3-recorrido li[aria-current="step"] { color: var(--texto); background: var(--solido); border-color: var(--enfasis); box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--primario) 60%, transparent); }
 .est3-recorrido li[aria-current="step"] i { background: var(--primario); color: var(--sobre-primario, #fff); }
 .est3-recorrido li.hecho i { background: var(--ok); color: #fff; }
+/* En oscuro --ok es un verde claro: letra oscura encima (el blanco da 1,77:1). */
+.dark .btn-ok, .dark .paso.hecho i, .dark .gui3-recorrido button.hecho i, .dark .pub3-recorrido button.hecho i, .dark .est3-recorrido li.hecho i { color: #06210f; }
 .est3-comparar { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 1000px) { .est3-comparar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .est3-comparar > :last-child { grid-column: 1 / -1; } }
 .est3-medio { aspect-ratio: 9 / 16; width: 100%; border-radius: 16px; overflow: hidden; position: relative; background: linear-gradient(170deg, #c9d7fb, #7d9ff0 55%, #006ae9); border: 1px solid var(--borde); }

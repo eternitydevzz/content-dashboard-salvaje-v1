@@ -104,3 +104,18 @@ describe("5B.2 · el relleno y la letra no se mezclan", () => {
     expect(css).not.toMatch(/\.dark \.btn-primario/);
   });
 });
+
+describe("texto encima del verde --ok (pasos hechos y .btn-ok)", () => {
+  const VERDES = [".btn-ok", ".paso.hecho i", ".gui3-recorrido button.hecho i", ".pub3-recorrido button.hecho i", ".est3-recorrido li.hecho i"];
+  it("lista completa: toda regla con fondo --ok y letra", () => {
+    const reglas = [...css.matchAll(/\n([^\n{}]+) \{ background: var\(--ok\); color: #fff; \}/g)].map((m) => m[1]);
+    expect(reglas).toEqual(VERDES);
+  });
+  it("en claro, blanco; en oscuro, letra oscura: los dos llegan a 4,5:1", () => {
+    expect(contraste([255, 255, 255], rgb(token(CLARO, "--ok")))).toBeGreaterThanOrEqual(AA);
+    const oscura = css.match(/\n([^\n{}]+) \{ color: (#06210f); \}/);
+    expect(oscura?.[1].split(", ")).toEqual(VERDES.map((s) => `.dark ${s}`));
+    expect(contraste(rgb(oscura![2]), rgb(token(OSCURO, "--ok")))).toBeGreaterThanOrEqual(AA);
+    expect(css).not.toMatch(/\.dark \.btn-ok \{ background/);
+  });
+});
