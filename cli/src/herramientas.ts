@@ -797,7 +797,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   {
     nombre: 'anadir_cuenta',
     uso: 'mclips cuentas anadir <usuario> [--zernio <id>]',
-    descripcion: 'Añade una cuenta propia de Instagram. --zernio es su id de cuenta en Zernio; en modo central solo lo da dirección o el admin de clippers: un clipper la añade sin él.',
+    descripcion: 'Añade una cuenta propia de Instagram. --zernio es su id de cuenta en Zernio.',
     confirmacion: 'no',
     esquema: esquema({ usuario: s('Usuario de Instagram.'), zernio_cuenta_id: s('Id de la cuenta en Zernio (opcional).') }, ['usuario']),
     cli: { posicionales: ['usuario'], opciones: { '--zernio': 'zernio_cuenta_id' } },

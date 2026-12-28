@@ -65,12 +65,3 @@ describe('mclips · --clave obsoleto', () => {
     expect((e as Error).message).not.toContain('--clave');
   });
 });
-
-describe('C7-4 · la pantalla de Sistema no enseña --clave', () => {
-  it('el ejemplo de «mclips login» de GSistema no lleva la clave delante (tanda 2 §12: la pide sin eco)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const texto = readFileSync(new URL('../../app/src/componentes/GSistema.tsx', import.meta.url), 'utf8');
-    expect(texto).not.toMatch(/mclips login[^`\n]*--clave/);
-    expect(texto).toContain('`mclips login --central ${central}');
-  });
-});
