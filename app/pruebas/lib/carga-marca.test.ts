@@ -50,6 +50,6 @@ describe("5B.5 · pantalla de carga de la marca", () => {
     const conGiro = fs.readdirSync(COMPONENTES, { recursive: true, encoding: "utf8" })
       .filter((f) => f.endsWith(".tsx") && fs.readFileSync(path.join(COMPONENTES, f), "utf8").includes("animate-spin"));
     expect(conGiro).toEqual([]);
-    expect(fs.readFileSync(path.join(COMPONENTES, "VSubir.tsx"), "utf8")).toContain("<Cargando />");
+    expect(fs.readFileSync(path.join(COMPONENTES, "VSubir.tsx"), "utf8")).toContain('<span aria-hidden="true"><Cargando /></span>'); // la fase ya se anuncia debajo: aquí, solo a la vista
   });
 });
