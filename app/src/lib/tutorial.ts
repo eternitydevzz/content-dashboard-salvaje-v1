@@ -33,3 +33,20 @@ export function marcarTutorialVisto(almacen: Pick<Storage, "setItem">): void {
     // sin almacén no hay nada que recordar
   }
 }
+
+/**
+ * El hueco que resalta una zona. Una zona pequeña (un botón redondo, un icono del menú) lleva un círculo perfecto centrado
+ * en ella; una grande, un rectángulo con el mismo margen por los cuatro lados. Pegada a un borde de la ventana, el margen
+ * (o el radio) se encoge por igual: recortar un solo lado la dejaba ovalada y descentrada.
+ */
+export function cajaDelFoco(r: { left: number; top: number; right: number; bottom: number }, W: number, H: number): { x0: number; y0: number; x1: number; y1: number; redondo: boolean } {
+  const [ancho, alto] = [r.right - r.left, r.bottom - r.top];
+  const redondo = ancho < 60 && alto < 60;
+  if (redondo) {
+    const [cx, cy] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    const radio = Math.max(0, Math.min(Math.max(ancho, alto) / 2 + 8, cx, cy, W - cx, H - cy));
+    return { x0: cx - radio, y0: cy - radio, x1: cx + radio, y1: cy + radio, redondo };
+  }
+  const margen = Math.max(0, Math.min(8, r.left, r.top, W - r.right, H - r.bottom));
+  return { x0: r.left - margen, y0: r.top - margen, x1: r.right + margen, y1: r.bottom + margen, redondo };
+}

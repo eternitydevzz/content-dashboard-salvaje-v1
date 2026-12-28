@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { llamar } from "@/lib/llamar";
-import { PASOS_TUTORIAL, marcarTutorialVisto, tutorialVisto, type PasoTutorial } from "@/lib/tutorial";
+import { PASOS_TUTORIAL, cajaDelFoco, marcarTutorialVisto, tutorialVisto, type PasoTutorial } from "@/lib/tutorial";
 import { EVENTO_RECORRIDO, EVENTO_SESION } from "./Cabecera";
 import { useIdioma } from "./Idioma";
 import { useALaVista } from "./OnboardingV2";
@@ -106,21 +106,21 @@ function Recorrido({ pasos, alTerminar }: { pasos: PasoTutorial[]; alTerminar: (
       const globo = capa.current?.querySelector<HTMLElement>(".globo");
       if (!el || !globo) return seguir();
       el.scrollIntoView?.({ block: "nearest" });
-      const [W, H] = [window.innerWidth, window.innerHeight];
+      // El ancho de la capa, no el de la ventana: innerWidth cuenta la barra de desplazamiento y descuadraba el resaltado.
+      const [W, H] = [capa.current?.clientWidth || window.innerWidth, capa.current?.clientHeight || window.innerHeight];
       const r = el.getBoundingClientRect();
       const [ancho, alto] = [globo.offsetWidth, globo.offsetHeight];
-      const x0 = Math.max(6, r.left - 8);
-      const y0 = Math.max(6, r.top - 8);
-      const x1 = Math.min(W - 6, r.right + 8);
-      let y1 = Math.min(H - 6, r.bottom + 8);
+      const caja = cajaDelFoco(r, W, H);
+      const { x0, y0, x1, redondo } = caja;
+      let y1 = caja.y1;
       const alLado = W - x1 > ancho + 32;
-      if (H - y1 <= alto + 24 && y0 <= alto + 24 && !alLado) y1 = Math.max(y0 + 120, H - alto - 30);
+      if (!redondo && H - y1 <= alto + 24 && y0 <= alto + 24 && !alLado) y1 = Math.max(y0 + 120, H - alto - 30);
       let left = Math.min(Math.max(16, (x0 + x1 - ancho) / 2), Math.max(16, W - ancho - 16));
       let top = H - alto - 14;
       if (H - y1 >= alto + 24) top = y1 + 14;
       else if (alLado) [left, top] = [x1 + 16, Math.min(y0 + 40, H - alto - 16)];
       else if (y0 > alto + 24) top = y0 - alto - 14;
-      setSitio({ foco: { inset: `${y0}px ${W - x1}px ${H - y1}px ${x0}px`, borderRadius: r.width < 60 ? "50%" : undefined }, globo: { left, top: Math.max(16, top) } });
+      setSitio({ foco: { left: x0, top: y0, width: x1 - x0, height: y1 - y0, borderRadius: redondo ? "50%" : undefined }, globo: { left, top: Math.max(16, top) } });
     };
     colocar();
     siguiente.current?.focus({ preventScroll: true });

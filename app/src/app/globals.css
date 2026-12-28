@@ -941,7 +941,7 @@ html[data-marca-propia] .cartel { background: radial-gradient(70% 120% at 100% 0
 
 /* recorrido guiado */
 .tour { position: fixed; inset: 0; z-index: 90; }
-.foco { position: absolute; border-radius: 22px; box-shadow: 0 0 0 4px var(--enfasis), 0 0 0 9999px var(--velo); pointer-events: none; transition: inset .35s var(--curva); }
+.foco { position: absolute; border-radius: 22px; box-shadow: 0 0 0 4px var(--enfasis), 0 0 0 9999px var(--velo); pointer-events: none; transition: left .35s var(--curva), top .35s var(--curva), width .35s var(--curva), height .35s var(--curva); }
 .globo { position: absolute; width: min(350px, calc(100% - 32px)); background: var(--solido); border: 1px solid var(--borde-fuerte); border-radius: 24px; padding: 20px 22px; box-shadow: var(--sombra); }
 .globo h2 { font-size: 20px; font-weight: 600; margin: 6px 0; }
 .globo .puntos { display: flex; gap: 5px; }

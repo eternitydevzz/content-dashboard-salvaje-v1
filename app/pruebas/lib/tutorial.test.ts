@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // D.6 · Recorrido guiado: sale una vez a quien entra por primera vez, se relanza con el botón de ayuda, y nunca se queda colgado.
+import { cajaDelFoco } from "@/lib/tutorial";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -190,5 +191,49 @@ describe("recorrido", () => {
     await act(async () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((b) => b.textContent === TEXTOS.es["v2.f9.onb_luego"])!.click());
     await espera(globo, "el globo tras el onboarding");
     expect(paso()).toBe("inicio");
+  });
+});
+
+// 28-dic (Cristian): el resaltado de un botón redondo pegado al borde salía ovalado y descentrado.
+
+describe("el resaltado del recorrido", () => {
+  const centro = (c: { x0: number; y0: number; x1: number; y1: number }) => [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
+
+  it("un botón redondo pegado a la esquina: círculo perfecto y centrado en el botón", () => {
+    // El botón de ayuda: 44 × 44, a 12 px del borde derecho y a 10 del de arriba, en una ventana de 1200 × 900.
+    const c = cajaDelFoco({ left: 1144, top: 10, right: 1188, bottom: 54 }, 1200, 900);
+    expect(c.redondo).toBe(true);
+    expect(c.x1 - c.x0).toBe(c.y1 - c.y0);
+    expect(centro(c)).toEqual([1166, 32]);
+    expect(c.x0).toBeGreaterThanOrEqual(0);
+    expect(c.y0).toBeGreaterThanOrEqual(0);
+    expect(c.x1).toBeLessThanOrEqual(1200);
+  });
+
+  it("un icono del menú, más ancho que alto: sigue siendo un círculo centrado", () => {
+    const c = cajaDelFoco({ left: 24, top: 300, right: 72, bottom: 344 }, 1200, 900);
+    expect(c.redondo).toBe(true);
+    expect(c.x1 - c.x0).toBe(c.y1 - c.y0);
+    expect(centro(c)).toEqual([48, 322]);
+  });
+
+  it("una zona grande: rectángulo con el mismo margen por los cuatro lados", () => {
+    const c = cajaDelFoco({ left: 100, top: 120, right: 1100, bottom: 420 }, 1200, 900);
+    expect(c.redondo).toBe(false);
+    expect([100 - c.x0, 120 - c.y0, c.x1 - 1100, c.y1 - 420]).toEqual([8, 8, 8, 8]);
+  });
+
+  it("se coloca con left, top, ancho y alto dentro de su capa (con «inset» y el ancho de la ventana, la barra de desplazamiento lo descuadraba)", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const fuente = fs.readFileSync(path.resolve(__dirname, "../../src/componentes/Tutorial.tsx"), "utf8");
+    expect(fuente).toMatch(/foco: \{ left: x0, top: y0, width: x1 - x0, height: y1 - y0/);
+    expect(fuente).not.toMatch(/foco: \{ inset/);
+    expect(fuente).toMatch(/capa\.current\?\.clientWidth/);
+  });
+
+  it("una zona grande pegada a un borde: el margen se encoge igual por todos los lados, no por uno solo", () => {
+    const c = cajaDelFoco({ left: 3, top: 120, right: 600, bottom: 420 }, 1200, 900);
+    expect([3 - c.x0, 120 - c.y0, c.x1 - 600, c.y1 - 420]).toEqual([3, 3, 3, 3]);
   });
 });
