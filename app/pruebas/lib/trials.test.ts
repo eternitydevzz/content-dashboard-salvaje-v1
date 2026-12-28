@@ -178,7 +178,7 @@ describe("/api/trials", () => {
   });
 });
 
-describe("Pantalla Trial Reels (V.trials de la maqueta v3: Por subir / Subidos / Ganadores con miniaturas)", () => {
+describe("Pantalla Trial Reels (maqueta D.7: En prueba / Ganadores / Por subir con miniaturas)", () => {
   const datosPantalla: DatosTrials = {
     activos: [{ publicacion_id: "P1", version_id: "V1", titulo: "Así facturé 10K en 30 días", usuario: "john.ai.clips1", red: "instagram", publicada_en: hace(48), vistas: 48200, retencion: 0.71, compartidos: 820, comentarios: 210, pegando: true, al_feed_en: null }],
     ganadores: [{ publicacion_id: "P2", version_id: "V2", titulo: "¿Sigues haciéndolo a mano?", usuario: "cristianews.ai", red: "instagram", publicada_en: hace(72), vistas: 92000, retencion: null, compartidos: 1800, comentarios: 410, pegando: false, al_feed_en: null }],
@@ -187,7 +187,7 @@ describe("Pantalla Trial Reels (V.trials de la maqueta v3: Por subir / Subidos /
     puede_pasar_feed: true,
     umbral_pegando: 10_000,
   };
-  const base = { datos: datosPantalla, soloPegan: false, onPestana: () => {}, onSoloPegan: () => {}, onAlFeed: () => {}, onReglas: () => {} };
+  const base = { datos: datosPantalla, soloPegan: false, onPestana: () => {}, onSoloPegan: () => {}, onAlFeed: () => {} };
   const pintar = (o: Partial<Parameters<typeof TrLista>[0]> & { pestana: PestanaTrials }) => renderToStaticMarkup(createElement(TrLista, { ...base, ...o }));
 
   it("Recorrido 20-dic: en 375 px el número de cada pestaña no baja de línea (sin salto y sin icono por debajo de 420 px)", () => {
@@ -199,26 +199,34 @@ describe("Pantalla Trial Reels (V.trials de la maqueta v3: Por subir / Subidos /
     }
   });
 
-  it("tres pestañas con su número y «Cómo funciona» (abre las reglas en una ventana, como la maqueta)", () => {
+  it("tres pestañas con su número, primero las que están en prueba", () => {
     const h = pintar({ pestana: "por_subir" });
-    for (const t of ["Por subir · 1", "Subidos · 2", "Ganadores · 1", "Cómo funciona"]) expect(h).toContain(t);
-    expect(h).toMatch(/aria-haspopup="dialog"[^>]*>.*Cómo funciona/);
+    expect(h.match(/(En prueba|Ganadores|Por subir) · \d/g)).toEqual(["En prueba · 2", "Ganadores · 1", "Por subir · 1"]);
   });
 
-  it("Por subir: tarjeta con la foto del gancho y «Subir como Trial» a Publicar con ?version=&tipo=trial", () => {
+  it("D.7: un ganador que sigue en prueba sale arriba con el único botón azul; sin permiso o ya en el perfil, no", () => {
+    const ganador = { ...datosPantalla.ganadores[0], publicacion_id: "P1", titulo: "La que ganó" };
+    const h = pintar({ pestana: "subidos", datos: { ...datosPantalla, ganadores: [ganador] } });
+    expect(h).toContain("«La que ganó» ha ganado");
+    expect(h.match(/btn-primario/g)).toHaveLength(1);
+    expect(pintar({ pestana: "subidos", datos: { ...datosPantalla, ganadores: [ganador], puede_pasar_feed: false } })).not.toContain("ha ganado");
+    expect(pintar({ pestana: "subidos" })).not.toContain("ha ganado"); // P2 no está en prueba
+  });
+
+  it("Por subir: tarjeta con la foto del gancho y «Subir como prueba» a Publicar con ?version=&tipo=trial", () => {
     const h = pintar({ pestana: "por_subir" });
     expect(h).toContain('src="/api/versiones/V5/poster"');
     expect(h).toContain("Nadie te cuenta esto");
     expect(h).toContain('href="/publicar?version=V5&amp;tipo=trial"');
-    expect(h).toContain("Subir como Trial");
-    expect(h).not.toContain("Al feed");
+    expect(h).toContain("Subir como prueba");
+    expect(h).not.toContain("Pasarlo a mi perfil");
   });
 
-  it("Subidos: los activos con sus métricas y «Al feed», y los programados con su chip (sin «Al feed»)", () => {
+  it("En prueba: los activos con sus métricas y «Pasarlo a mi perfil», y los programados con su chip (sin ese botón)", () => {
     const h = pintar({ pestana: "subidos" });
-    for (const t of ["Así facturé 10K en 30 días", "@john.ai.clips1", "48.200", "71 %", "Mañana a las 9", 'aria-label="Programado"', 'src="/api/versiones/V1/poster"', 'src="/api/versiones/V4/poster"', "Lo decide una persona"]) expect(h).toContain(t);
-    expect(h.match(/Al feed<\/button>/g)).toHaveLength(1);
-    expect(h).not.toContain("Subir como Trial");
+    for (const t of ["Así facturé 10K en 30 días", "@john.ai.clips1", "48.200", "71 %", "Mañana a las 9", 'aria-label="Programado"', 'src="/api/versiones/V1/poster"', 'src="/api/versiones/V4/poster"', "lo decides tú"]) expect(h).toContain(t);
+    expect(h.match(/Pasarlo a mi perfil<\/button>/g)).toHaveLength(1);
+    expect(h).not.toContain("Subir como prueba");
   });
 
   it("Ganadores: «Volver a subir» lleva a Publicar con esa versión como Reel normal", () => {
@@ -226,28 +234,28 @@ describe("Pantalla Trial Reels (V.trials de la maqueta v3: Por subir / Subidos /
     expect(h).toContain("Volver a subir");
     expect(h).toContain('href="/publicar?version=V2&amp;tipo=normal"');
     expect(h).toContain("92.000");
-    expect(h).toContain("Top 20 %");
+    expect(h).toContain("Ganador</span>");
   });
 
-  it("«Solo los que pegan» deja solo los que pegan; sin permiso no hay «Al feed»", () => {
+  it("«Solo los que pegan» deja solo los que pegan; sin permiso no hay «Pasarlo a mi perfil»", () => {
     const h = pintar({ pestana: "subidos", soloPegan: true, datos: { ...datosPantalla, puede_pasar_feed: false, activos: [...datosPantalla.activos, { ...datosPantalla.activos[0], publicacion_id: "P3", titulo: "No pega", pegando: false }] } });
     expect(h).toContain("Así facturé");
     expect(h).not.toContain("No pega");
     expect(h).not.toContain("Mañana a las 9");
-    expect(h).not.toContain("Al feed</button>");
+    expect(h).not.toContain("Pasarlo a mi perfil</button>");
   });
 
   it("vacíos que dicen qué hacer y llevan allí", () => {
     const vacio = { ...datosPantalla, activos: [], pendientes: [], ganadores: [], por_subir: [] };
     expect(pintar({ pestana: "por_subir", datos: vacio })).toContain('href="/versiones"');
     expect(pintar({ pestana: "subidos", datos: vacio })).toContain('href="/publicar"');
-    // Ganadores vacío: un botón a «Subidos», donde se ve qué va pegando.
-    expect(pintar({ pestana: "ganadores", datos: vacio })).toMatch(/<div class="vacio[^>]*>.*<button[^>]*>Ver los subidos<\/button>/);
+    // Ganadores vacío: un botón a «En prueba», donde se ve qué va pegando.
+    expect(pintar({ pestana: "ganadores", datos: vacio })).toMatch(/<div class="vacio[^>]*>.*<button[^>]*>Ver los que están en prueba<\/button>/);
   });
 
   it("Reglas de publicación: las 4 de la maqueta (el título lo pone la ventana)", () => {
     const h = renderToStaticMarkup(createElement(TrReglas));
-    for (const t of ["aprendidas en MaesTrials", "Mismo vídeo", "4 días", "Máx. 10", "30-45 min", "Top 20 %"]) expect(h).toContain(t);
+    for (const t of ["4 días", "mismo vídeo", "10 al día", "30 a 45 minutos", "El 20 % mejor"]) expect(h).toContain(t);
   });
 
   it("todas las claves v2.f4b.* están en español y en inglés", () => {
@@ -256,10 +264,10 @@ describe("Pantalla Trial Reels (V.trials de la maqueta v3: Por subir / Subidos /
     expect(Object.keys(textosEs).length).toBeGreaterThan(10);
   });
 
-  it("§6.5: mientras se pide «Al feed», el botón de esa tarjeta sale desactivado; el de las demás, no", () => {
+  it("§6.5: mientras se pide «Pasarlo a mi perfil», el botón de esa tarjeta sale desactivado; el de las demás, no", () => {
     const datos = { ...datosPantalla, activos: [...datosPantalla.activos, { ...datosPantalla.activos[0], publicacion_id: "P3", titulo: "Otro" }] };
     const h = pintar({ pestana: "subidos", datos, enviando: "P1" });
-    const alFeed = [...h.matchAll(/<button[^>]*>(?:(?!<\/button>).)*Al feed<\/button>/g)].map((m) => m[0]);
+    const alFeed = [...h.matchAll(/<button[^>]*>(?:(?!<\/button>).)*Pasarlo a mi perfil<\/button>/g)].map((m) => m[0]);
     expect(alFeed).toHaveLength(2);
     expect(alFeed[0]).toContain("disabled");
     expect(alFeed[1]).not.toContain("disabled");

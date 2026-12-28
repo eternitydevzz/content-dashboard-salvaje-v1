@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Front fácil P (plan 2026-12-20 §6, maqueta v3 V.publicar): Publicar enseña un paso cada vez. «Siguiente» y «Revisar y
-// publicar» avanzan, la barra de pasos vuelve a uno ya hecho, en el paso 3 «Publicar ahora» y «Programar» van arriba y
+// Front fácil P (plan 2026-12-20 §6, maqueta v3 V.publicar): Publicar enseña un paso cada vez. «Seguir con este vídeo» y
+// «Revisar» avanzan, la barra de pasos vuelve a uno ya hecho, en el paso 3 «Publicar ahora» y «Programar» van tras el resumen y
 // con ?version= se empieza en el paso 2. Sobre el fondo de color sale la primera frase del vídeo (su gancho).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
@@ -70,28 +70,28 @@ const pulsar = async (b: Element | null) => {
 const visto = (id: string) => !caja.querySelector(`#pub3-paso-${id}`)!.closest("[hidden]");
 const pasosVistos = () => [1, 2, 3].filter((n) => visto(String(n)));
 const enCurso = () => caja.querySelector("nav [aria-current=step]")?.textContent ?? "";
-const paso = (clave: "pub3.paso_clip" | "pub3.paso_cuenta" | "pub3.paso_publicar") => [...caja.querySelectorAll("nav button")].find((b) => b.textContent?.includes(ES(clave))) as HTMLButtonElement;
+const paso = (clave: "d7.publicar.paso_1" | "d7.publicar.paso_2" | "d7.publicar.paso_3") => [...caja.querySelectorAll("nav button")].find((b) => b.textContent?.includes(ES(clave))) as HTMLButtonElement;
 
 describe("Publicar · un paso cada vez (front fácil P)", () => {
   it("sin parámetros: solo el paso 1; «Siguiente» espera a la versión y lleva al 2; «Revisar y publicar» al 3; la barra vuelve atrás", async () => {
     await pintar("");
     expect(pasosVistos()).toEqual([1]);
-    expect(enCurso()).toContain(ES("pub3.paso_clip"));
-    expect(boton(ES("pub3.siguiente"))!.disabled).toBe(true);
-    expect(paso("pub3.paso_cuenta").disabled).toBe(true);
+    expect(enCurso()).toContain(ES("d7.publicar.paso_1"));
+    expect(boton(ES("d7.publicar.seguir"))!.disabled).toBe(true);
+    expect(paso("d7.publicar.paso_2").disabled).toBe(true);
     await pulsar(caja.querySelector("[data-clip=C1] button"));
     await esperar(() => caja.querySelector("[data-version=V1]"), "las versiones");
     await pulsar(caja.querySelector("[data-version=V1]"));
     expect(pasosVistos()).toEqual([1]); // elegir la versión no salta solo: lo decide «Siguiente»
-    await pulsar(boton(ES("pub3.siguiente")));
+    await pulsar(boton(ES("d7.publicar.seguir")));
     expect(pasosVistos()).toEqual([2]);
-    expect(enCurso()).toContain(ES("pub3.paso_cuenta"));
-    expect(boton(ES("pub3.revisar"))!.disabled).toBe(true); // con dos cuentas, falta elegir una
+    expect(enCurso()).toContain(ES("d7.publicar.paso_2"));
+    expect(boton(ES("d7.publicar.revisar"))!.disabled).toBe(true); // con dos cuentas, falta elegir una
     await pulsar(caja.querySelector("[data-cuenta=A2]"));
-    await pulsar(boton(ES("pub3.revisar")));
+    await pulsar(boton(ES("d7.publicar.revisar")));
     expect(pasosVistos()).toEqual([3]);
-    expect(paso("pub3.paso_clip").className).toContain("hecho");
-    await pulsar(paso("pub3.paso_clip"));
+    expect(paso("d7.publicar.paso_1").className).toContain("hecho");
+    await pulsar(paso("d7.publicar.paso_1"));
     expect(pasosVistos()).toEqual([1]);
     expect(caja.querySelector("[data-version=V1]")!.getAttribute("aria-pressed")).toBe("true"); // lo elegido sigue
   });
@@ -103,15 +103,16 @@ describe("Publicar · un paso cada vez (front fácil P)", () => {
     await esperar(() => caja.querySelector("[data-clip=C1] button")?.getAttribute("aria-pressed") === "true", "el clip de la versión");
   });
 
-  it("en el paso 3, «Publicar ahora» y «Programar» van antes del resumen; los recientes siguen debajo", async () => {
+  it("en el paso 3, «Publicar ahora» y «Programar» van tras el resumen (maqueta D.7); los recientes, debajo y plegados", async () => {
     await pintar("clip=C1&version=V1&cuenta=A1", { publicaciones: [{ id: "P1", estado: "publicada", tipo: "normal", version_id: "V1", cuenta_social_id: "A1", publicada_en: "2026-12-01T10:00:00Z", creado_en: "2026-12-01T10:00:00Z", error: null, reintentable: false, gancho: "Así facturé 10K" }] });
-    await pulsar(boton(ES("pub3.revisar")));
+    await pulsar(boton(ES("d7.publicar.revisar")));
     expect(pasosVistos()).toEqual([3]);
     const ahora = boton(ES("c.pub_publicar_ahora"))!;
     expect(boton(ES("c.pub_programar_boton"))).not.toBeNull();
-    expect(ahora.compareDocumentPosition(caja.querySelector("#pub3-paso-3 dl")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ahora.compareDocumentPosition(caja.querySelector("#pub3-paso-3 ul.lista")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     await esperar(() => caja.querySelector("ul.pub3-recientes li"), "los recientes");
     expect(caja.querySelector("ul.pub3-recientes")!.closest("[hidden]")).toBeNull();
+    expect(caja.querySelector("ul.pub3-recientes")!.closest("details")!.open).toBe(false);
   });
 
   it("sobre el fondo de color sale el gancho del vídeo; sin gancho, la etiqueta del clip o la cuenta", async () => {

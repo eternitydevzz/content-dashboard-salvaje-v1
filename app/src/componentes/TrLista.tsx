@@ -1,11 +1,11 @@
 "use client";
-// Trial Reels (v2, F4b, V2-FR-028; front fácil 2c, maqueta v3 V.trials): tres pestañas con tarjetas y la foto del gancho.
-// «Por subir» (versiones limpias sin subir → «Subir como Trial» en Publicar), «Subidos» (activos con «Al feed», que solo lo
-// anota una persona, y los programados con su chip) y «Ganadores» («Volver a subir» en Publicar como Reel normal).
+// Trial Reels (v2, F4b, V2-FR-028; D.7, docs/maqueta-nueva.html `trials`): el ganador que falta por pasar al perfil, arriba, y
+// tres pestañas con la foto del gancho: «En prueba» (activos con «Pasarlo a mi perfil», que solo lo anota una persona, y los
+// programados con su chip), «Ganadores» («Volver a subir» en Publicar como Reel normal) y «Por subir» («Subir como prueba»).
 // Solo pinta: los datos y las acciones llegan de la página (GET /api/trials, POST /api/trials/al-feed). No publica nada:
 // subir sigue pasando por Publicar y su confirmación.
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, CircleHelp, FlaskConical, Repeat, Trophy, Upload } from "lucide-react";
+import { ArrowUpRight, CalendarClock, FlaskConical, Repeat, Trophy, Upload } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { PubVideo } from "./PubVideo";
 import { Vacio } from "./Estados";
@@ -40,7 +40,6 @@ export function TrLista({
   onSoloPegan,
   onAlFeed,
   enviando = null,
-  onReglas,
 }: {
   datos: DatosTrials;
   pestana: PestanaTrials;
@@ -50,8 +49,6 @@ export function TrLista({
   onAlFeed: (f: FilaTrial) => void;
   /** §6.5: la publicación cuyo «Al feed» está en marcha (su botón se desactiva). */
   enviando?: string | null;
-  /** Abre «Cómo funciona» (una ventana, como la maqueta). */
-  onReglas: () => void;
 }) {
   const { t, idioma } = useIdioma();
   const pegan = (l: FilaTrial[]) => (soloPegan ? l.filter((f) => f.pegando) : l);
@@ -59,6 +56,9 @@ export function TrLista({
   const ganadores = pegan(datos.ganadores);
   const cuantos: Record<PestanaTrials, number> = { por_subir: datos.por_subir.length, subidos: datos.pendientes.length + datos.activos.length, ganadores: datos.ganadores.length };
   const pendiente = new Set(datos.pendientes.map((f) => f.publicacion_id));
+  // Un ganador que sigue en prueba es lo que más urge. Se anota igual que desde su tarjeta de «En prueba».
+  const enPrueba = new Set(datos.activos.map((f) => f.publicacion_id));
+  const porPasar = datos.puede_pasar_feed ? datos.ganadores.find((f) => enPrueba.has(f.publicacion_id)) : undefined;
   const fechaCorta = (iso: string) => new Date(iso).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   const vacioPegan = t("v2.f4b.vacio_pegan", { n: formatoMetrica(datos.umbral_pegando, idioma) ?? "" });
 
@@ -67,7 +67,7 @@ export function TrLista({
     const hace = haceCuanto(f.publicada_en);
     const ret = formatoRetencion(f.retencion, idioma);
     const metricas = [
-      ret && `${t("v2.f4b.col_retencion")} ${ret}`,
+      ret && `${t("d7.publicar.tri_vistos_3s")}: ${ret}`,
       f.compartidos != null && `${formatoMetrica(f.compartidos, idioma)} ${t("v2.f4b.col_compartidos").toLowerCase()}`,
       f.comentarios != null && `${formatoMetrica(f.comentarios, idioma)} ${t("v2.f4b.col_comentarios").toLowerCase()}`,
     ].filter(Boolean);
@@ -84,13 +84,23 @@ export function TrLista({
 
   return (
     <>
-      <div className="fila flex-wrap">
-        <div className="pestanas" role="group" aria-label={t("tri3.pestanas")}>
-          {([["por_subir", Upload], ["subidos", FlaskConical], ["ganadores", Trophy]] as const).map(([p, Icono]) => (
-            <button key={p} type="button" aria-pressed={p === pestana} className={`whitespace-nowrap ${p === pestana ? "on" : ""}`} onClick={() => onPestana(p)}>
+      {porPasar && (
+        <div className="aviso-fila ok">
+          <Trophy aria-hidden="true" />
+          <div className="crece [overflow-wrap:anywhere]">
+            <b>{t("d7.publicar.tri_ha_ganado", { titulo: porPasar.titulo })}</b>
+            <p className="s">{t("d7.publicar.tri_ha_ganado_linea")}</p>
+          </div>
+          <button type="button" className="btn btn-primario" disabled={enviando === porPasar.publicacion_id} onClick={() => onAlFeed(porPasar)}>{t("d7.publicar.tri_a_perfil")}</button>
+        </div>
+      )}
+      <div className="fila mt">
+        <div className="tabs" role="group" aria-label={t("tri3.pestanas")}>
+          {([["subidos", FlaskConical, "d7.publicar.tri_en_prueba"], ["ganadores", Trophy, "tri3.ganadores"], ["por_subir", Upload, "tri3.por_subir"]] as const).map(([p, Icono, nombre]) => (
+            <button key={p} type="button" aria-pressed={p === pestana} className="whitespace-nowrap" onClick={() => onPestana(p)}>
               {/* En 375 px las tres pestañas con icono no caben y el número bajaba de línea: sin icono por debajo de 420 px. */}
               <Icono className="i14 max-[419px]:hidden" aria-hidden="true" />
-              {`${t(`tri3.${p}`)} · ${cuantos[p]}`}
+              {`${t(nombre)} · ${cuantos[p]}`}
             </button>
           ))}
         </div>
@@ -99,27 +109,23 @@ export function TrLista({
           <label className="interruptor">
             <input type="checkbox" checked={soloPegan} onChange={(e) => onSoloPegan(e.target.checked)} />
             <i />
-            {t("v2.f4b.solo_pegan")}
+            {t("d7.publicar.tri_solo_despegan")}
           </label>
         )}
-        <button type="button" className="btn btn-borde btn-peq" aria-haspopup="dialog" onClick={onReglas}>
-          <CircleHelp className="i14" aria-hidden="true" />
-          {t("tri3.como_funciona")}
-        </button>
       </div>
 
-      <div className="vidrio tarjeta">
+      <div>
         {pestana === "por_subir" &&
           (datos.por_subir.length === 0 ? (
             <Vacio texto={t("tri3.vacio_por_subir")} boton={t("tri3.ir_editar")} href="/versiones" />
           ) : (
-            <ul className="pub3-galeria">
+            <ul className="rejilla-clips">
               {datos.por_subir.map((v) => (
-                <li key={v.version_id}>
+                <li key={v.version_id} className="flex flex-col gap-2">
                   <PubVideo id={v.version_id} poster={poster(v.version_id)} frase={v.titulo} pie={<b>{v.titulo}</b>} />
-                  <Link className="btn btn-primario btn-peq w-full" href={`/publicar?version=${encodeURIComponent(v.version_id)}&tipo=trial`} aria-label={t("tri3.subir_trial_aria", { titulo: v.titulo })}>
+                  <Link className="btn btn-borde btn-peq w-full" href={`/publicar?version=${encodeURIComponent(v.version_id)}&tipo=trial`} aria-label={t("d7.publicar.tri_subir_aria", { titulo: v.titulo })}>
                     <Upload className="i14" aria-hidden="true" />
-                    {t("tri3.subir_trial")}
+                    {t("d7.publicar.tri_subir")}
                   </Link>
                 </li>
               ))}
@@ -130,23 +136,23 @@ export function TrLista({
           (subidos.length === 0 ? (
             soloPegan && cuantos.subidos ? <p className="sub">{vacioPegan}</p> : <Vacio texto={t("tri3.vacio_subidos")} boton={t("tri3.ir_publicar")} href="/publicar" />
           ) : (
-            <ul className="pub3-galeria">
+            <ul className="rejilla-clips">
               {subidos.map((f) => {
                 const prog = pendiente.has(f.publicacion_id);
                 return (
-                  <li key={f.publicacion_id}>
+                  <li key={f.publicacion_id} className="flex flex-col gap-2">
                     <PubVideo
                       id={f.publicacion_id}
                       poster={poster(f.version_id)}
                       frase={f.titulo}
                       insignia={vistas(f)}
-                      esquina={prog ? <span className="chip prog">{f.publicada_en ? <><CalendarClock className="i14" aria-label={t("tri3.programado")} />{fechaCorta(f.publicada_en)}</> : t("tri3.pendiente")}</span> : f.pegando ? <span className="chip ok">{t("tri3.pegando")}</span> : undefined}
+                      esquina={prog ? <span className="chip prog">{f.publicada_en ? <><CalendarClock className="i14" aria-label={t("tri3.programado")} />{fechaCorta(f.publicada_en)}</> : t("tri3.pendiente")}</span> : f.pegando ? <span className="chip ok">{t("d7.publicar.tri_despegando")}</span> : undefined}
                       pie={pie(f)}
                     />
                     {!prog && datos.puede_pasar_feed && (
-                      <button type="button" className="btn btn-borde btn-peq w-full" disabled={enviando === f.publicacion_id} aria-label={t("v2.f4b.al_feed_aria", { titulo: f.titulo })} onClick={() => onAlFeed(f)}>
+                      <button type="button" className="btn btn-borde btn-peq w-full" disabled={enviando === f.publicacion_id} aria-label={t("d7.publicar.tri_a_perfil_aria", { titulo: f.titulo })} onClick={() => onAlFeed(f)}>
                         <ArrowUpRight className="i14" aria-hidden="true" />
-                        {t("v2.f4b.al_feed")}
+                        {t("d7.publicar.tri_a_perfil")}
                       </button>
                     )}
                   </li>
@@ -157,14 +163,14 @@ export function TrLista({
 
         {pestana === "ganadores" &&
           (ganadores.length === 0 ? (
-            soloPegan && cuantos.ganadores ? <p className="sub">{vacioPegan}</p> : <Vacio texto={t("v2.f4b.vacio_ganadores")} boton={t("tri3.ver_subidos")} onClick={() => onPestana("subidos")} />
+            soloPegan && cuantos.ganadores ? <p className="sub">{vacioPegan}</p> : <Vacio texto={t("v2.f4b.vacio_ganadores")} boton={t("d7.publicar.tri_ver_prueba")} onClick={() => onPestana("subidos")} />
           ) : (
-            <ul className="pub3-galeria">
+            <ul className="rejilla-clips">
               {ganadores.map((f) => (
-                <li key={f.publicacion_id}>
-                  <PubVideo id={f.publicacion_id} poster={poster(f.version_id)} frase={f.titulo} insignia={vistas(f)} esquina={<span className="chip ok"><Trophy className="i14" aria-hidden="true" />{t("tri3.top")}</span>} pie={pie(f)} />
+                <li key={f.publicacion_id} className="flex flex-col gap-2">
+                  <PubVideo id={f.publicacion_id} poster={poster(f.version_id)} frase={f.titulo} insignia={vistas(f)} esquina={<span className="chip ok"><Trophy className="i14" aria-hidden="true" />{t("d7.publicar.tri_ganador")}</span>} pie={pie(f)} />
                   {f.version_id && (
-                    <Link className="btn btn-primario btn-peq w-full" href={`/publicar?version=${encodeURIComponent(f.version_id)}&tipo=normal`} aria-label={t("tri3.volver_subir_aria", { titulo: f.titulo })}>
+                    <Link className="btn btn-borde btn-peq w-full" href={`/publicar?version=${encodeURIComponent(f.version_id)}&tipo=normal`} aria-label={t("tri3.volver_subir_aria", { titulo: f.titulo })}>
                       <Repeat className="i14" aria-hidden="true" />
                       {t("tri3.volver_subir")}
                     </Link>
@@ -174,7 +180,7 @@ export function TrLista({
             </ul>
           ))}
 
-        {pestana === "subidos" && <p className="sub mt-3">{t("v2.f4b.pie")}</p>}
+        {pestana === "subidos" && <p className="ay">{t("d7.publicar.tri_pie")}</p>}
       </div>
     </>
   );

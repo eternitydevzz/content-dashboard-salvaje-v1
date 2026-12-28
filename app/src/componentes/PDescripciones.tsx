@@ -92,8 +92,8 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
   const etiquetaFormato = (f: string) => (FORMATOS_CONOCIDOS.includes(f) ? t(`b.ver.formato_${f}` as "b.ver.formato_base") : f || "—");
 
   return (
-    <section className="vidrio tarjeta" aria-labelledby="desc-titulo">
-      <h2 id="desc-titulo" className="titulo-seccion">{t("p.desc_titulo")}</h2>
+    <section className="caja" aria-labelledby="desc-titulo">
+      <h2 id="desc-titulo">{t("p.desc_titulo")}</h2>
       <p className="sub mt-2">{t("p.desc_sub")}</p>
       <form onSubmit={escribir} className="mt-3 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-56">
@@ -127,14 +127,14 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
               const d = partirDescripcion(v.descripcion);
               return (
                 <li key={v.id} className="flex min-w-0 items-start gap-3 rounded-2xl border border-[var(--borde)] bg-[var(--solido)] p-3">
-                  <div className="flex aspect-[9/16] w-[72px] flex-none items-start justify-center overflow-hidden rounded-xl bg-[linear-gradient(170deg,#c9d7fb,#7d9ff0_55%,#006ae9)] px-1 pt-3 sm:w-[96px]">
-                    <span className="rounded-md bg-white px-1 py-[3px] text-center text-[9.5px] font-extrabold leading-tight text-[#0f1a33] [overflow-wrap:anywhere] sm:text-[10.5px]">{etiquetaFormato(v.formato)}</span>
+                  <div className="flex aspect-[9/16] w-[72px] flex-none items-start justify-center overflow-hidden rounded-xl bg-[var(--primario)] px-1 pt-3 sm:w-[96px]">
+                    <span className="rounded-md bg-[var(--solido)] px-1 py-[3px] text-center text-[9.5px] font-extrabold leading-tight text-[var(--texto)] [overflow-wrap:anywhere] sm:text-[10.5px]">{etiquetaFormato(v.formato)}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <b className="block">{t("b.ver.version", { n: v.n })}</b>
                     <p className="mt-2"><span className="sub">{t("p.desc_gancho")}: </span><strong className="[overflow-wrap:anywhere]">{v.gancho}</strong></p>
                     <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{d.texto}</p>
-                    {d.hashtags && <p className="mt-1 font-medium text-[var(--enfasis)] [overflow-wrap:anywhere] [.dark_&]:text-[#a9c1ff]" aria-label={t("p.desc_hashtags")}>{d.hashtags}</p>}
+                    {d.hashtags && <p className="mt-1 font-medium text-[var(--enfasis)] [overflow-wrap:anywhere]" aria-label={t("p.desc_hashtags")}>{d.hashtags}</p>}
                   </div>
                 </li>
               );

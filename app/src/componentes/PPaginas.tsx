@@ -124,7 +124,7 @@ export function VisorCaptura({ src, nombre, url, alCerrar }: { src: string; nomb
   }
 
   return (
-    <div ref={caja} role="dialog" aria-modal="true" aria-labelledby="visor-captura-titulo" onKeyDown={alPulsar} className="fixed inset-0 z-50 flex flex-col gap-3 bg-[#05070d] p-3 text-white sm:p-6">
+    <div ref={caja} role="dialog" aria-modal="true" aria-labelledby="visor-captura-titulo" onKeyDown={alPulsar} className="fixed inset-0 z-50 flex flex-col gap-3 bg-black p-3 text-white sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="visor-captura-titulo" className="w-full min-w-0 font-bold [overflow-wrap:anywhere] sm:w-auto sm:flex-1">{t("pag.captura_de", { nombre })}</h2>
         <button type="button" aria-pressed={real} onClick={() => setReal((r) => !r)} className="btn btn-borde btn-peq !bg-white/10 !text-white">
@@ -239,8 +239,8 @@ export function PPaginas({ clipId, huecos, eleccion, alElegir, alCambiarPaginas,
 
   const yaBuscado = Boolean(datos?.buscado_en);
   return (
-    <section className="vidrio tarjeta" aria-labelledby="pag-titulo">
-      <h2 id="pag-titulo" className="titulo-seccion">{t("pag.titulo")}</h2>
+    <section className="caja" aria-labelledby="pag-titulo">
+      <h2 id="pag-titulo">{t("pag.titulo")}</h2>
       <p className="sub mt-2">{t("pag.sub")}</p>
       {!clipId ? (
         <p className="sub mt-3">{t("pag.elige_clip")}</p>
@@ -265,7 +265,7 @@ export function PPaginas({ clipId, huecos, eleccion, alElegir, alCambiarPaginas,
           )}
         </>
       )}
-      {/* En <body>: la tarjeta (.vidrio) usa backdrop-filter, que encerraría un `fixed` dentro de ella. */}
+      {/* En <body>: un antepasado con backdrop-filter o transform encerraría un `fixed` dentro de él. */}
       {ampliada &&
         createPortal(
           <VisorCaptura src={urlCaptura(clipId, ampliada.id, datos?.buscado_en ?? null)} nombre={ampliada.nombre} url={ampliada.url} alCerrar={() => setAmpliada(null)} />,

@@ -23,8 +23,6 @@ import { Logs } from "@/componentes/Logs";
 
 const pantallas: [string, ComponentType, ClaveTexto, ClaveTexto][] = [
   ["Cuentas", ACuentas, "a.cue_titulo", "cue.tus_cuentas_sub"],
-  ["Publicar", CPublicar, "c.titulo_publicar", "c.pub_sub"],
-  ["Métricas", CMetricas, "c.titulo_metricas", "c.met_sub"],
   ["Mi marca", GMarca, "g.mar_titulo", "g.mar_sub"],
   ["Ajustes", GAjustes, "g.aju_titulo", "g.aju_sub"],
   ["Sistema", GSistema, "g.sis_titulo", "g.sis_sub"],
@@ -42,6 +40,19 @@ describe("F5 · pantallas con el aspecto de la maqueta", () => {
       expect(h).toContain(`<p class="sub">${traducir("es", sub)}</p>`);
       // Mientras carga: la pieza esqueleto (decorativa) y el texto «Cargando…» en una región de estado.
       expect(h).toMatch(/class="esqueleto[^"]*"/);
+      expect(h).toMatch(/aria-hidden="true" class="esqueleto/);
+      expect(h).toContain(`<div role="status" class="flex flex-col gap-2"><span class="sr-only">${traducir("es", "app.cargando")}</span>`);
+    });
+  }
+
+  // D.7: estas ya pintan el título a la vista con <Pantalla> (docs/maqueta-nueva.html).
+  for (const [nombre, Componente, titulo, sub] of [
+    ["Publicar", CPublicar, "d7.publicar.titulo_1", "d7.publicar.sub_1"],
+    ["Métricas", CMetricas, "c.titulo_metricas", "d7.publicar.met_sub"],
+  ] as [string, ComponentType, ClaveTexto, ClaveTexto][]) {
+    it(`${nombre} (D.7): h1 a la vista con su frase y carga con esqueleto`, () => {
+      const h = renderToStaticMarkup(createElement(Componente));
+      expect(h).toContain(`<h1 id="titulo-pantalla">${traducir("es", titulo)}</h1><p>${traducir("es", sub)}</p>`);
       expect(h).toMatch(/aria-hidden="true" class="esqueleto/);
       expect(h).toContain(`<div role="status" class="flex flex-col gap-2"><span class="sr-only">${traducir("es", "app.cargando")}</span>`);
     });

@@ -37,7 +37,7 @@ const DIAS_SERIE = 30;
 function Cabecera({ id, icono: Icono, titulo, sub }: { id: string; icono: typeof Layers; titulo: string; sub: string }) {
   return (
     <>
-      <h2 id={id} className="flex items-center gap-2 text-base font-bold"><Icono className="i14" />{titulo}</h2>
+      <h2 id={id} className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><Icono className="i14" />{titulo}</h2>
       <p className="sub mt-1">{sub}</p>
     </>
   );
@@ -62,7 +62,7 @@ export function InteraccionesPorDia({ lecturas, hoy, fechas, diaDe = diaLocal }:
   const conDato = serie.some((p) => CLAVES_INTERACCION.some((k) => p[k] !== null));
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-inter">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-inter">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1"><Cabecera id="titulo-mas-inter" icono={Layers} titulo={t("f5.mas_inter_titulo")} sub={t("f5.mas_inter_sub")} /></div>
         {conDato && <p className="text-right"><b className="block text-[22px] font-bold tabular-nums">{num(total)}</b><small className="sub">{t("f5.dia_total")}</small></p>}
@@ -104,7 +104,7 @@ export function Composicion({ lecturas }: { lecturas: LecturaGrafico[] }) {
   const partes = composicion(lecturas);
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-comp">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-comp">
       <Cabecera id="titulo-mas-comp" icono={ChartPie} titulo={t("f5.mas_comp_titulo")} sub={t("f5.mas_comp_sub")} />
       {partes.length === 0 ? (
         <p className="vacio !py-8">{t("f5.mas_comp_vacio")}</p>
@@ -143,7 +143,7 @@ export function MejorDia({ lecturas, pubs, local: horaDe }: { lecturas: LecturaG
   const mejor = conDato.length ? conDato.reduce((a, b) => ((b.media as number) > (a.media as number) ? b : a)) : null;
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-dia">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-dia">
       <Cabecera id="titulo-mas-dia" icono={IconoRadar} titulo={t("f5.mas_dia_titulo")} sub={t("f5.mas_dia_sub")} />
       {conDato.length < 2 ? (
         <p className="vacio !py-8">{t("f5.mas_dia_pocos")}</p>
@@ -183,7 +183,7 @@ export function TendenciaReels({ lecturas, pubs, nombre, corto }: { lecturas: Le
   const serie = tendenciaReels(lecturas, pubs).map((x, i) => ({ ...x, i: i + 1, corto: corto(x.publicacion_id) }));
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-tend">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-tend">
       <Cabecera id="titulo-mas-tend" icono={TrendingUp} titulo={t("f5.mas_tend_titulo")} sub={t("f5.mas_tend_sub")} />
       {serie.length < 2 ? (
         <p className="vacio !py-8">{t("f5.graf_pocos")}</p>
@@ -236,7 +236,7 @@ export function DetalleReel({ lecturas, nombre, fechas, diaDe = diaLocal }: { le
   const barras = vs.filter((x) => x.clave !== "vistas" && (x.reel !== null || x.media !== null)).map((x) => ({ ...x, nombre: t(ROTULO[x.clave as ClaveInteraccion]) }));
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-reel">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-reel">
       <Cabecera id="titulo-mas-reel" icono={Video} titulo={t("f5.mas_reel_titulo")} sub={t("f5.mas_reel_sub")} />
       <label className="mt-3 flex min-w-0 flex-col gap-1">
         <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("f5.graf_video")}</span>
@@ -326,7 +326,7 @@ export function SinMeta() {
   const { t } = useIdioma();
   const partes: ClaveTexto[] = ["f5.mas_meta_alcance", "f5.mas_meta_seguidores", "f5.mas_meta_historias", "f5.mas_meta_audiencia"];
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-mas-meta">
+    <div className="caja" role="region" aria-labelledby="titulo-mas-meta">
       <Cabecera id="titulo-mas-meta" icono={Lock} titulo={t("f5.mas_meta_titulo")} sub={t("f5.mas_meta_sub")} />
       <ul className="mt-3 flex flex-wrap gap-2">
         {partes.map((k) => (

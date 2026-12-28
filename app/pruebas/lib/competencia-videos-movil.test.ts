@@ -72,12 +72,17 @@ const titulos = () => [...caja.querySelectorAll("h2")].map((h) => h.textContent)
 const llamadasVideos = () => fetchFalso.mock.calls.filter(([u]) => String(u) === "/api/videos-competencia").length;
 
 describe("Competencia · pantalla integrada (T12)", () => {
-  it("orden de arriba abajo: cuentas, lo más viral, Tú contra ellos; sin tabla ni selector veces/vistas", async () => {
+  it("tres pestañas (D.7): los vídeos a la vista; cuentas y «Tú y ellos», montadas pero ocultas; sin tabla ni selector veces/vistas", async () => {
     await pintar();
     const t = titulos();
     expect(t.indexOf("Lo más viral")).toBeGreaterThan(-1);
     expect(t.indexOf("Tú contra ellos")).toBeGreaterThan(t.indexOf("Lo más viral"));
-    expect(caja.textContent).toContain("Mira qué les funciona a otros y conviértelo en tu contenido");
+    expect(caja.querySelector("h1")!.textContent).toBe("Mira qué les funciona a otros");
+    const oculto = (s: string) => !!caja.querySelector(s)!.closest("[hidden]");
+    expect([oculto("[data-reel]"), oculto("#comp-tu-vs-ellos"), oculto("button.vigilada.anadir")]).toEqual([false, true, true]);
+    ([...caja.querySelectorAll("button")].find((b) => b.textContent === "Tú y ellos") as HTMLButtonElement).click();
+    await esperar(() => !oculto("#comp-tu-vs-ellos"), "la pestaña «Tú y ellos»");
+    expect(oculto("[data-reel]")).toBe(true);
     await esperar(() => caja.textContent?.includes("@otra.cuenta"), "las cuentas");
     expect(caja.querySelector("table")).toBeNull();
     expect([...caja.querySelectorAll("button")].some((b) => b.textContent === "Vistas")).toBe(false);
@@ -90,6 +95,15 @@ describe("Competencia · pantalla integrada (T12)", () => {
     expect(rejilla.closest(".\\@container")).not.toBeNull();
     // Por defecto solo los que superan la media, de más a menos.
     expect([...caja.querySelectorAll("[data-reel]")].map((b) => b.getAttribute("data-reel"))).toEqual(["V3", "V1"]);
+  });
+
+  it("D.7: «Añadir cuenta» enseña las cuentas, abre el formulario y lleva el foco a su campo; no manda nada", async () => {
+    await pintar();
+    const posts = fetchFalso.mock.calls.filter((c) => (c as unknown as [unknown, RequestInit?])[1]?.method === "POST").length;
+    ([...caja.querySelectorAll("header button")].find((b) => b.textContent === "Añadir cuenta") as HTMLButtonElement).click();
+    await esperar(() => document.activeElement?.matches("form input"), "el foco en el campo");
+    expect(document.activeElement!.closest("[hidden]")).toBeNull();
+    expect(fetchFalso.mock.calls.filter((c) => (c as unknown as [unknown, RequestInit?])[1]?.method === "POST").length).toBe(posts);
   });
 
   it("los KPI siguen contando lo leído", async () => {

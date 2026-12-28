@@ -1,15 +1,16 @@
 "use client";
-// Pantalla Reels (diseño 2026-12-14-pantalla-reels), inspirada en la pestaña Reels de Arko: KPI, dispersión vistas ×
+// «Mis reels», la otra pestaña de Métricas (diseño 2026-12-14-pantalla-reels; D.7, docs/maqueta-nueva.html `reels`): KPI, dispersión vistas ×
 // engagement, mapa de calor de cuándo publicas y rejilla de tarjetas con ×N vs tu media. Un null nunca se pinta como 0.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
-import { ChartColumn, Eye, Film, Heart, Medal, Send } from "lucide-react";
+import { ChartColumn, ChevronDown, Eye, Film, Heart, Medal, Send, TrendingUp } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { useCarga } from "./useCarga";
 import { AvisoFallo } from "./Estados";
 import { PosterReel } from "./PosterReel";
-import { Kpi } from "./CMetricas";
+import { Kpi, PestanasMetricas } from "./CMetricas";
+import { Pantalla } from "./Pantalla";
 import { textoVsMedia } from "./CGraficosMetricas";
 import { formatoMetrica } from "@/lib/publicar-ui";
 import { conVsMedia, cuantosTriplican, filtrarOrdenar, mapaCalor, resumenReels, topReels, type FiltroTipo, type OrdenReels, type ReelCalculado, type ReelLista } from "@/lib/reels-calculos";
@@ -19,7 +20,7 @@ import type { LecturaGrafico } from "@/lib/metricas-graficos";
 import { compacto, conteoCompacto, EJE, localDe, numero, porcentaje } from "@/lib/formato-graficos";
 
 const FILTROS: FiltroTipo[] = ["todos", "trial", "normal"];
-const ORDENES: OrdenReels[] = ["recientes", "vistas", "engagement", "vs_media", "tiron"];
+const ORDENES: OrdenReels[] = ["vistas", "recientes", "engagement", "vs_media", "tiron"];
 
 /** Color de la insignia ×N: verde desde ×1,5, rojo hasta ×0,67, neutra en medio o sin dato. */
 export function claseVsMedia(vs: number | null): "ok" | "mal" | "gris" {
@@ -35,9 +36,9 @@ function Dispersion({ reels }: { reels: ReelCalculado[] }) {
   const mediaV = puntos.length ? puntos.reduce((s, x) => s + x.vistas, 0) / puntos.length : 0;
   const mediaE = puntos.length ? puntos.reduce((s, x) => s + x.engagement, 0) / puntos.length : 0;
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-rl-disp">
-      <h2 id="titulo-rl-disp" className="text-base font-bold">{t("rl.disp_titulo")}</h2>
-      <p className="sub mt-1">{t("rl.disp_sub")}</p>
+    <div className="caja" role="region" aria-labelledby="titulo-rl-disp">
+      <h2 id="titulo-rl-disp">{t("d7.publicar.rl_disp")}</h2>
+      <p className="xs">{t("d7.publicar.rl_disp_sub")}</p>
       {puntos.length < 2 ? (
         <p className="vacio !py-8">{t("rl.disp_pocos")}</p>
       ) : (
@@ -77,9 +78,9 @@ function MapaCalor({ reels }: { reels: ReelCalculado[] }) {
   const mapa = mapaCalor(reels);
   const max = Math.max(0, ...mapa.flat().map((c) => c.vistas_media ?? 0));
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-rl-calor">
-      <h2 id="titulo-rl-calor" className="text-base font-bold">{t("rl.calor_titulo")}</h2>
-      <p className="sub mt-1">{t("rl.calor_sub")}</p>
+    <div className="caja" role="region" aria-labelledby="titulo-rl-calor">
+      <h2 id="titulo-rl-calor">{t("rl.calor_titulo")}</h2>
+      <p className="xs">{t("rl.calor_sub")}</p>
       <div className="relative mt-4 overflow-x-auto">
         <table className="calor w-full">
           <thead>
@@ -124,10 +125,10 @@ function TopReels({ reels }: { reels: ReelCalculado[] }) {
   if (!top.length) return null;
   const triplican = cuantosTriplican(reels);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-rl-top">
+    <div className="caja" role="region" aria-labelledby="titulo-rl-top">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[min(100%,16rem)] flex-1">
-          <h2 id="titulo-rl-top" className="flex items-center gap-2 text-base font-bold"><Medal className="i14" />{t("rl.top_titulo")}</h2>
+          <h2 id="titulo-rl-top" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><Medal className="i14" />{t("rl.top_titulo")}</h2>
           <p className="sub mt-1">{t("rl.top_sub")}</p>
         </div>
         {triplican !== null && (
@@ -177,28 +178,29 @@ function Tarjeta({ x, serie }: { x: ReelCalculado; serie?: { dia: string; valor:
   const fecha = x.publicada_en ? new Date(x.publicada_en).toLocaleString(localDe(idioma), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
   const dur = x.duracion_s !== null ? `${Math.round(x.duracion_s)} s` : null;
   return (
-    <li className="vidrio tarjeta flex gap-3 !p-3">
-      <PosterReel versionId={x.version_id} className="h-[112px] w-[63px] rounded-lg" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{x.gancho ?? <span className="sub">{t("rl.sin_gancho")}</span>}</p>
-        <div className="flex flex-wrap gap-1">
-          <span className={`chip ${x.tipo === "trial" ? "morado" : ""}`}>{t(x.tipo === "trial" ? "rl.chip_trial" : "rl.chip_normal")}</span>
+    <li className="tarj">
+      <span className="clip">
+        <PosterReel versionId={x.version_id} className="h-full w-full !border-0" />
+        {x.vsMedia !== null && (
+          <span className="ar"><span className={`chip ${claseVsMedia(x.vsMedia)}`} aria-label={t("rl.vs_media_aria", { n: textoVsMedia(x.vsMedia, idioma) })}>{textoVsMedia(x.vsMedia, idioma)}</span></span>
+        )}
+        {dur && <span className="dur">{dur}</span>}
+      </span>
+      <div className="pie">
+        <b className="line-clamp-2">{x.gancho ?? t("rl.sin_gancho")}</b>
+        <p className="xs">
+          {x.vistas === null ? t("rl.sin_lecturas") : <><span className="tabular-nums">{numero(x.vistas, idioma)}</span> {t("rl.vistas")}</>}
+          {x.engagement !== null && ` · ${porcentaje(x.engagement, idioma)} ${t("d7.publicar.rl_reaccionan")}`}
+        </p>
+        <p className="xs">{fecha}{x.cuenta && ` · @${x.cuenta}`}</p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {x.tipo === "trial" && <span className="chip morado">{t("rl.chip_trial")}</span>}
           {x.estilo && <span className="chip gris">{x.estilo}</span>}
           {x.retirada_en && <span className="chip aviso">{t("rl.chip_retirada")}</span>}
+          {x.outlier !== null && <span data-outlier className="chip gris" title={t("v2.b4.outlier_ayuda", { n: x.outlier })}>{t("v2.b4.outlier", { n: x.outlier })}</span>}
+          {x.tiron !== null && x.tiron > 0 && <span className="chip">{t("rl.tiron", { n: numero(x.tiron, idioma) })}</span>}
         </div>
-        {x.vistas === null ? (
-          <p className="sub mt-auto">{t("rl.sin_lecturas")}</p>
-        ) : (
-          <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1">
-            <b className="tabular-nums">{numero(x.vistas, idioma)}</b><span className="sub">{t("rl.vistas")}</span>
-            {x.vsMedia !== null && <span className={`chip ${claseVsMedia(x.vsMedia)}`} aria-label={t("rl.vs_media_aria", { n: textoVsMedia(x.vsMedia, idioma) })}>{textoVsMedia(x.vsMedia, idioma)}</span>}
-            {x.outlier !== null && <span data-outlier className="chip gris" title={t("v2.b4.outlier_ayuda", { n: x.outlier })}>{t("v2.b4.outlier", { n: x.outlier })}</span>}
-            {x.engagement !== null && <span className="sub">{porcentaje(x.engagement, idioma)} {t("rl.eng_corto")}</span>}
-            {x.tiron !== null && x.tiron > 0 && <span className="chip">{t("rl.tiron", { n: numero(x.tiron, idioma) })}</span>}
-          </p>
-        )}
         {serie && <MiniGrafica serie={serie} />}
-        <p className="sub text-[12px]">{fecha}{dur && ` · ${dur}`}{x.cuenta && ` · @${x.cuenta}`}</p>
       </div>
     </li>
   );
@@ -209,12 +211,12 @@ function Tarjeta({ x, serie }: { x: ReelCalculado; serie?: { dia: string; valor:
 export function ReelsVista({ reels, ahora, lecturas }: { reels: ReelLista[]; ahora: Date; lecturas?: LecturaGrafico[] }) {
   const { t, idioma } = useIdioma();
   const [tipo, setTipo] = useState<FiltroTipo>("todos");
-  const [orden, setOrden] = useState<OrdenReels>("recientes");
+  const [orden, setOrden] = useState<OrdenReels>("vistas");
   const calculados = useMemo(() => conVsMedia(reels, ahora), [reels, ahora]);
   const series = useMemo(() => (lecturas ? miniSeries(lecturas) : undefined), [lecturas]);
   if (!reels.length) {
     return (
-      <div className="vidrio tarjeta">
+      <div className="caja">
         <p className="vacio">{t("rl.vacio")}</p>
         <p className="text-center"><Link className="btn btn-primario" href="/publicar"><Send />{t("rl.ir_publicar")}</Link></p>
       </div>
@@ -223,41 +225,56 @@ export function ReelsVista({ reels, ahora, lecturas }: { reels: ReelLista[]; aho
   const res = resumenReels(calculados);
   const num = (n: number | null) => numero(n, idioma);
   const lista = filtrarOrdenar(calculados, tipo, orden);
+  const triplican = cuantosTriplican(calculados) ?? 0;
+  const mejor = triplican > 0 ? calculados.reduce((a, b) => ((b.vsMedia ?? 0) > (a.vsMedia ?? 0) ? b : a)) : null;
   return (
     <>
-      <div className="rejilla g4" role="group" aria-label={t("rl.resumen")}>
-        <Kpi icono={Film} rotulo={t("rl.kpi_reels")} valor={num(res.reels)} nota={t("rl.kpi_reels_nota")} />
-        <Kpi icono={Eye} rotulo={t("rl.kpi_vistas")} valor={num(res.vistas_total)} nota={t("rl.kpi_vistas_nota")} />
-        <Kpi icono={ChartColumn} rotulo={t("rl.kpi_media")} valor={num(res.vistas_media)} nota={t("rl.kpi_media_nota")} />
-        <Kpi icono={Heart} rotulo={t("rl.kpi_eng")} valor={res.engagement_medio === null ? "—" : porcentaje(res.engagement_medio, idioma)} nota={t("rl.kpi_eng_nota")} />
-      </div>
-      <div className="rejilla g2">
-        <Dispersion reels={calculados} />
-        <MapaCalor reels={calculados} />
-      </div>
-      <TopReels reels={calculados} />
-      <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-rl-lista">
-        <div className="flex flex-wrap items-end gap-3">
-          <h2 id="titulo-rl-lista" className="text-base font-bold">{t("rl.lista_titulo")}</h2>
-          <span className="sp flex-1" />
-          <div className="pestanas" role="group" aria-label={t("rl.filtro")}>
+      {mejor && (
+        <div className="aviso-fila ok">
+          <TrendingUp aria-hidden="true" />
+          <div className="crece [overflow-wrap:anywhere]">
+            <b>{triplican === 1 ? t("d7.publicar.rl_triplica_1") : t("d7.publicar.rl_triplica_n", { n: triplican })}</b>
+            {mejor.gancho && <p className="s">{t("d7.publicar.rl_triplica_linea", { gancho: mejor.gancho })}</p>}
+          </div>
+          <Link className="btn btn-primario" href={`/publicar?version=${encodeURIComponent(mejor.version_id)}`}>{t("d7.publicar.met_volver_subir")}</Link>
+        </div>
+      )}
+      <section className="mt" aria-labelledby="titulo-rl-lista">
+        <div className="fila">
+          <h2 id="titulo-rl-lista">{t("rl.lista_titulo")}</h2>
+          <span className="sp" />
+          <div className="tabs" role="group" aria-label={t("rl.filtro")}>
             {FILTROS.map((f) => (
-              <button key={f} type="button" aria-pressed={f === tipo} className={f === tipo ? "on" : undefined} onClick={() => setTipo(f)}>{t(`rl.filtro_${f}` as ClaveTexto)}</button>
+              <button key={f} type="button" aria-pressed={f === tipo} onClick={() => setTipo(f)}>{t(`rl.filtro_${f}` as ClaveTexto)}</button>
             ))}
           </div>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("rl.orden")}</span>
-            <select value={orden} onChange={(e) => setOrden(e.target.value as OrdenReels)}>
-              {ORDENES.map((o) => <option key={o} value={o}>{t(`rl.orden_${o}` as ClaveTexto)}</option>)}
-            </select>
-          </label>
+          <select className="campo !w-auto" aria-label={t("rl.orden")} value={orden} onChange={(e) => setOrden(e.target.value as OrdenReels)}>
+            {ORDENES.map((o) => <option key={o} value={o}>{t(`rl.orden_${o}` as ClaveTexto)}</option>)}
+          </select>
         </div>
         {lista.length === 0 ? (
           <p className="vacio !py-8">{t("rl.ninguno_filtro")}</p>
         ) : (
-          <ul className="rejilla g3 mt-4">{lista.map((x) => <Tarjeta key={x.id} x={x} serie={series ? (series.get(x.id) ?? []) : undefined} />)}</ul>
+          <ul className="rejilla-clips mt">{lista.map((x) => <Tarjeta key={x.id} x={x} serie={series ? (series.get(x.id) ?? []) : undefined} />)}</ul>
         )}
+        <p className="ay">{t("d7.publicar.rl_veces")}</p>
+      </section>
+      <div className="dos mt">
+        <Dispersion reels={calculados} />
+        <MapaCalor reels={calculados} />
       </div>
+      <details className="mas">
+        <summary><ChartColumn aria-hidden="true" /><span>{t("d7.publicar.rl_mas")} <small>{t("d7.publicar.rl_mas_nota")}</small></span><ChevronDown aria-hidden="true" /></summary>
+        <div className="flex flex-col gap-4">
+          <div className="rejilla g4" role="group" aria-label={t("rl.resumen")}>
+            <Kpi icono={Film} rotulo={t("rl.kpi_reels")} valor={num(res.reels)} nota={t("rl.kpi_reels_nota")} />
+            <Kpi icono={Eye} rotulo={t("rl.kpi_vistas")} valor={num(res.vistas_total)} nota={t("rl.kpi_vistas_nota")} />
+            <Kpi icono={ChartColumn} rotulo={t("rl.kpi_media")} valor={num(res.vistas_media)} nota={t("rl.kpi_media_nota")} />
+            <Kpi icono={Heart} rotulo={t("d7.publicar.rl_disp")} valor={res.engagement_medio === null ? "—" : porcentaje(res.engagement_medio, idioma)} nota={t("rl.kpi_eng_nota")} />
+          </div>
+          <TopReels reels={calculados} />
+        </div>
+      </details>
     </>
   );
 }
@@ -269,12 +286,8 @@ export function CReels() {
   const metricas = useCarga<{ metricas: LecturaGrafico[] }>("/api/metricas");
   const [ahora] = useState(() => new Date());
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 id="titulo-pantalla" className="sr-only">{t("rl.titulo")}</h1>
-        <p className="sub">{t("rl.sub")}</p>
-      </div>
+    <Pantalla titulo="c.titulo_metricas" texto={t("d7.publicar.rl_sub")}>
+      <PestanasMetricas actual="/reels" />
       {reels.carga.cargando ? (
         <>
           <span className="sr-only" role="status">{t("app.cargando")}</span>
@@ -286,6 +299,6 @@ export function CReels() {
       ) : (
         <ReelsVista reels={reels.carga.datos.reels} ahora={ahora} lecturas={metricas.carga.cargando || metricas.carga.fallo ? undefined : metricas.carga.datos.metricas} />
       )}
-    </section>
+    </Pantalla>
   );
 }

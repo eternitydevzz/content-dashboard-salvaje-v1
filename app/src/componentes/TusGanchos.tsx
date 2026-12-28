@@ -4,14 +4,14 @@
 // vistas por origen.
 // Un solo bloque para Ajustes (debajo del interruptor) y para la tarjeta de Métricas. Solo lee: 0 llamadas a Claude.
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import type { ClaveTexto } from "@/i18n/textos";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
-import { useCargaConPermiso } from "./useCarga";
+import type { useCargaConPermiso } from "./useCarga";
 import { useIdioma } from "./Idioma";
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "text-[13px] font-semibold text-[var(--texto-2)]";
 
 export interface Medido {
   gancho: string;
@@ -88,17 +88,16 @@ export function TusGanchos({ datos }: { datos: DatosGanchos }) {
 
 /**
  * Métricas → tarjeta «Tus ganchos». Con los ganchos apagados lo dice en una línea y enlaza a Ajustes (donde está el
- * interruptor). Sigue a la ruta: si no deja verlo (403), la tarjeta no sale.
+ * interruptor). Sigue a la ruta: si no deja verlo (403), la tarjeta no sale. La carga la hace Métricas, que también la usa.
  */
-export function TarjetaTusGanchos() {
+export function TarjetaTusGanchos({ carga, recargar }: Pick<ReturnType<typeof useCargaConPermiso<DatosGanchos>>, "carga" | "recargar">) {
   const { t } = useIdioma();
-  const { carga, recargar } = useCargaConPermiso<DatosGanchos>("/api/ganchos/aprenden");
   if (carga.cargando === false && carga.fallo === "sin_permiso") return null;
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-tus-ganchos">
-      <h2 id="titulo-tus-ganchos" className="flex items-center gap-2 text-base font-bold"><Sparkles />{t("v2.gan.tus_titulo")}</h2>
-      <p className="sub mt-1">{t("v2.gan.tus_sub")}</p>
-      <div className="mt-3">
+    <details className="mas" aria-labelledby="titulo-tus-ganchos">
+      <summary><Sparkles aria-hidden="true" /><h2 id="titulo-tus-ganchos" className="font-semibold">{t("v2.gan.tus_titulo")}</h2><ChevronDown aria-hidden="true" /></summary>
+      <div>
+        <p className="xs mb-3">{t("v2.gan.tus_sub")}</p>
         {carga.cargando ? (
           <Esqueleto filas={2} />
         ) : carga.fallo && carga.fallo !== "sin_permiso" ? (
@@ -115,6 +114,6 @@ export function TarjetaTusGanchos() {
           </>
         )}
       </div>
-    </div>
+    </details>
   );
 }

@@ -2,11 +2,11 @@
 // F5b · Pagos por clipper y mes (V2-FR-043, V.pagos de la maqueta). Vistas ganadas en el mes × tarifa del mes. El clipper
 // ve solo su fila (lo decide la RLS del central); superadmin y admin cierran un mes acabado y marcan lo pagado.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, Lock, Wallet, BadgeDollarSign } from "lucide-react";
+import { Lock } from "lucide-react";
 import type { DatosPagos, FilaPago } from "@/lib/central/pagos";
 import { llamar } from "@/lib/llamar";
 import { dinero, mesesRecientes, nombreMes, numero } from "@/lib/pagos-ui";
-import { Kpi } from "./CMetricas";
+import { Pantalla } from "./Pantalla";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useIdioma } from "./Idioma";
@@ -20,91 +20,84 @@ export interface PropsPagMes {
   alCerrar: () => void;
   alMarcar: (fila: FilaPago) => void;
   ocupado: boolean;
+  /** El resultado de la última acción, bajo el título. */
+  aviso?: React.ReactNode;
 }
 
-export function PagMesVista({ datos, meses, alCambiarMes, alCerrar, alMarcar, ocupado }: PropsPagMes) {
+export function PagMesVista({ datos, meses, alCambiarMes, alCerrar, alMarcar, ocupado, aviso }: PropsPagMes) {
   const { t, idioma } = useIdioma();
   const [confirmar, setConfirmar] = useState(false);
   const titulo = nombreMes(datos.mes, idioma);
   const soloMia = !datos.puede_marcar && datos.filas.length <= 1;
   return (
-    <>
-      <div className="rejilla g3">
-        <Kpi icono={Eye} rotulo={t("v2.f5b.kpi_vistas")} valor={numero(datos.total_vistas, idioma)} nota={t(datos.trials_cuentan ? "v2.f5b.kpi_vistas_feed_trials" : "v2.f5b.kpi_vistas_feed")} />
-        <Kpi
-          icono={Wallet}
-          rotulo={t(soloMia ? "v2.f5b.kpi_total_mio" : "v2.f5b.kpi_total")}
-          valor={dinero(datos.total_importe, idioma)}
-          nota={t(datos.cerrado ? "v2.f5b.kpi_total_nota_cerrado" : "v2.f5b.kpi_total_nota_abierto")}
-        />
-        <Kpi
-          icono={BadgeDollarSign}
-          rotulo={t("v2.f5b.kpi_tarifa")}
-          valor={t("v2.f5b.tarifa_valor", { dinero: dinero(datos.tarifa, idioma) })}
-          nota={t(datos.cerrado ? "v2.f5b.tarifa_nota_cerrado" : "v2.f5b.tarifa_nota_abierto")}
-        />
-      </div>
-      <div className="vidrio tarjeta">
-        <div className="fila flex-wrap">
-          <h2 className="text-base font-bold">{titulo}</h2>
-          <span className="sp" />
-          {datos.puede_cerrar && !confirmar && (
-            <button type="button" className="btn btn-borde btn-peq" disabled={ocupado} onClick={() => setConfirmar(true)}><Lock aria-hidden="true" className="i14" />{t("v2.f5b.cerrar_mes")}</button>
-          )}
-          <select className="!w-auto" aria-label={t("v2.f5b.mes")} value={datos.mes} onChange={(e) => alCambiarMes(e.target.value)}>
+    <Pantalla
+      titulo="v2.nav.pagos"
+      texto={t(soloMia ? "d7.publicar.pag_sub_mio" : "d7.publicar.pag_sub")}
+      acciones={datos.puede_cerrar && !confirmar ? <button type="button" className="btn btn-primario" disabled={ocupado} onClick={() => setConfirmar(true)}><Lock aria-hidden="true" />{t("v2.f5b.cerrar_mes")}</button> : undefined}
+    >
+      {aviso}
+      {confirmar && (
+        <div role="alertdialog" aria-labelledby="pag-cerrar-txt" className="aviso-caja flex flex-col gap-2">
+          <p id="pag-cerrar-txt">{t("v2.f5b.cerrar_confirmar", { mes: titulo })}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primario btn-peq" disabled={ocupado} onClick={() => { setConfirmar(false); alCerrar(); }}>{t("v2.f5b.cerrar_si")}</button>
+            <button type="button" className="btn btn-borde btn-peq" onClick={() => setConfirmar(false)}>{t("v2.f5b.cancelar")}</button>
+          </div>
+        </div>
+      )}
+      <section className="caja">
+        <div className="fila e">
+          <div>
+            <p className="cifra">{dinero(datos.total_importe, idioma)}</p>
+            <p className="s mt-2">{t(soloMia ? "d7.publicar.pag_a_cobrar" : "d7.publicar.pag_a_pagar", { mes: titulo, vistas: numero(datos.total_vistas, idioma), tarifa: dinero(datos.tarifa, idioma) })}</p>
+          </div>
+          <select className="campo !w-auto" aria-label={t("v2.f5b.mes")} value={datos.mes} onChange={(e) => alCambiarMes(e.target.value)}>
             {meses.map((m) => (
               <option key={m} value={m}>{nombreMes(m, idioma)}</option>
             ))}
           </select>
         </div>
-        {confirmar && (
-          <div role="alertdialog" aria-labelledby="pag-cerrar-txt" className="aviso-caja mt-3 flex flex-col gap-2">
-            <p id="pag-cerrar-txt">{t("v2.f5b.cerrar_confirmar", { mes: titulo })}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-primario btn-peq" disabled={ocupado} onClick={() => { setConfirmar(false); alCerrar(); }}>{t("v2.f5b.cerrar_si")}</button>
-              <button type="button" className="btn btn-borde btn-peq" onClick={() => setConfirmar(false)}>{t("v2.f5b.cancelar")}</button>
-            </div>
-          </div>
-        )}
+        <p className="ay">{t(datos.cerrado ? "d7.publicar.pag_cerrado" : "d7.publicar.pag_abierto")} {t(datos.trials_cuentan ? "d7.publicar.pag_con_trials" : "d7.publicar.pag_sin_trials")}</p>
+      </section>
+      <section className="caja" aria-label={titulo}>
         {datos.filas.length === 0 ? (
-          <p className="sub mt-3">{t("v2.f5b.vacio")}</p>
+          <p className="sub">{t("v2.f5b.vacio")}</p>
         ) : (
-          <div className="mt-2.5 overflow-x-auto">
-            <table>
+          <div className="desliza relative">
+            <table className="tabla">
               <thead>
                 <tr>
-                  <th scope="col">{t("v2.f5b.col_clipper")}</th>
-                  <th scope="col">{t("v2.f5b.col_clips")}</th>
-                  <th scope="col">{t("v2.f5b.col_vistas")}</th>
-                  <th scope="col">{t("v2.f5b.col_cobrar")}</th>
+                  <th scope="col">{t("d7.publicar.pag_persona")}</th>
+                  <th scope="col" className="num">{t("d7.publicar.pag_videos")}</th>
+                  <th scope="col" className="num">{t("v2.f5b.col_vistas")}</th>
+                  <th scope="col" className="num">{t("v2.f5b.col_cobrar")}</th>
                   <th scope="col">{t("v2.f5b.col_estado")}</th>
+                  {datos.puede_marcar && <th scope="col"><span className="sr-only">{t("d7.publicar.pag_accion")}</span></th>}
                 </tr>
               </thead>
               <tbody>
                 {datos.filas.map((f) => (
                   <tr key={f.id}>
                     <td><b className="[overflow-wrap:anywhere]">{f.nombre}</b></td>
-                    <td>{numero(f.publicaciones, idioma)}</td>
-                    <td>{numero(f.vistas, idioma)}</td>
-                    <td><b>{dinero(f.importe, idioma)}</b></td>
-                    <td>
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className={`chip ${CHIP[f.estado]}`}>{t(`v2.f5b.estado_${f.estado}`)}</span>
-                        {datos.puede_marcar && f.estado === "cerrado" && (
-                          <button type="button" className="btn btn-borde btn-peq" disabled={ocupado} aria-label={t("v2.f5b.marcar_pagado_de", { nombre: f.nombre })} onClick={() => alMarcar(f)}>
-                            <CheckCircle2 aria-hidden="true" className="i14" />{t("v2.f5b.marcar_pagado")}
-                          </button>
+                    <td className="num" data-t={t("d7.publicar.pag_videos")}>{numero(f.publicaciones, idioma)}</td>
+                    <td className="num" data-t={t("v2.f5b.col_vistas")}>{numero(f.vistas, idioma)}</td>
+                    <td className="num" data-t={t("v2.f5b.col_cobrar")}><b>{dinero(f.importe, idioma)}</b></td>
+                    <td data-t={t("v2.f5b.col_estado")}><span className={`chip ${CHIP[f.estado]}`}>{t(`v2.f5b.estado_${f.estado}`)}</span></td>
+                    {datos.puede_marcar && (
+                      <td>
+                        {f.estado === "cerrado" && (
+                          <button type="button" className="btn btn-borde btn-peq" disabled={ocupado} aria-label={t("v2.f5b.marcar_pagado_de", { nombre: f.nombre })} onClick={() => alMarcar(f)}>{t("v2.f5b.marcar_pagado")}</button>
                         )}
-                      </span>
-                    </td>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </Pantalla>
   );
 }
 
@@ -143,27 +136,32 @@ export function PagMes() {
     await cargar();
   }
 
+  const avisoVisto = aviso && <p role={aviso.tipo === "mal" ? "alert" : "status"} className={`aviso-caja ${aviso.tipo === "ok" ? "info" : ""} [overflow-wrap:anywhere]`}>{aviso.texto}</p>;
+  if (!estado.cargando && "datos" in estado) {
+    return (
+      <PagMesVista
+        datos={estado.datos}
+        meses={meses}
+        ocupado={ocupado}
+        aviso={avisoVisto}
+        alCambiarMes={(m) => { setEstado({ cargando: true }); setMes(m); }}
+        alCerrar={() => void accion({ accion: "cerrar", mes: estado.datos.mes }, t("v2.f5b.cerrado_ok"))}
+        alMarcar={(f) => void accion({ accion: "pagado", id: f.id }, t("v2.f5b.pagado_ok"))}
+      />
+    );
+  }
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        <h1 id="titulo-pantalla" className="sr-only">{t("v2.nav.pagos")}</h1>
-        <p className="sub">{t("v2.f5b.pagos_sub")}</p>
-      </div>
-      {aviso && <p role={aviso.tipo === "mal" ? "alert" : "status"} className={`aviso-caja ${aviso.tipo === "ok" ? "info" : ""} [overflow-wrap:anywhere]`}>{aviso.texto}</p>}
+    <Pantalla titulo="v2.nav.pagos">
+      {avisoVisto}
       {estado.cargando ? (
         <Esqueleto filas={4} />
-      ) : "fallo" in estado ? (
-        estado.fallo === "solo_central" ? <p className="sub">{t("v2.f5b.solo_central")}</p> : estado.fallo === "red" && estado.mensaje ? <p role="alert" className="aviso-caja">{estado.mensaje}</p> : <AvisoFallo tipo={estado.fallo} reintentar={() => void cargar()} />
+      ) : estado.fallo === "solo_central" ? (
+        <p className="vacio">{t("v2.f5b.solo_central")}</p>
+      ) : estado.fallo === "red" && estado.mensaje ? (
+        <p role="alert" className="aviso-caja">{estado.mensaje}</p>
       ) : (
-        <PagMesVista
-          datos={estado.datos}
-          meses={meses}
-          ocupado={ocupado}
-          alCambiarMes={(m) => { setEstado({ cargando: true }); setMes(m); }}
-          alCerrar={() => void accion({ accion: "cerrar", mes: estado.datos.mes }, t("v2.f5b.cerrado_ok"))}
-          alMarcar={(f) => void accion({ accion: "pagado", id: f.id }, t("v2.f5b.pagado_ok"))}
-        />
+        <AvisoFallo tipo={estado.fallo} reintentar={() => void cargar()} />
       )}
-    </section>
+    </Pantalla>
   );
 }

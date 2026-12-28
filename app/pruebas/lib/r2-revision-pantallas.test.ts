@@ -34,10 +34,10 @@ const tarjeta = (e: EnvioVisto) => renderToStaticMarkup(createElement(TarjetaEnv
 const enlaces = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
 describe("TarjetaEnvio: los dos enlaces (V2-FR-030)", () => {
-  it("«Ver en Drive» lleva al envío y «Carpeta del perfil», a la carpeta del clipper, los dos en otra pestaña", () => {
+  it("«Ver el vídeo en Drive» lleva al envío y «Ver su carpeta», a la carpeta del clipper, los dos en otra pestaña", () => {
     const html = tarjeta(ENVIO);
     expect(enlaces(html)).toEqual(["https://drive.google.com/drive/folders/envio-1", "https://drive.google.com/drive/folders/mateo"]);
-    expect(html).toMatch(/href="https:\/\/drive\.google\.com\/drive\/folders\/mateo"[^>]*target="_blank"[^>]*>.*Carpeta del perfil/);
+    expect(html).toMatch(/href="https:\/\/drive\.google\.com\/drive\/folders\/mateo"[^>]*target="_blank"[^>]*>.*Ver su carpeta/);
   });
 
   it("si el envío usó la carpeta del perfil (el mismo enlace), solo un botón", () => {

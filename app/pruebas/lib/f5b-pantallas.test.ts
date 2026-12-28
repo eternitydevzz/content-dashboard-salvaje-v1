@@ -98,10 +98,10 @@ const DATOS: DatosPagos = {
 describe("PagMes", () => {
   const base = { meses: ["2026-12-01", "2026-11-01"], alCambiarMes: () => {}, alCerrar: () => {}, alMarcar: () => {}, ocupado: false };
 
-  it("como la maqueta: 3 KPIs y la tabla Clipper / Clips publicados / Vistas / A cobrar / Estado", () => {
+  it("como la maqueta (D.7): el total en grande con su cuenta y la tabla Persona / Vídeos / Vistas / A cobrar / Estado", () => {
     const html = pintar(createElement(PagMesVista, { ...base, datos: DATOS }));
-    for (const t of ["Vistas que cuentan (mes)", "5.500", "feed + Trial Reels", "Total a pagar", "$5,50", "Tarifa", "$1,00 / 1.000 vistas", "fijada al cerrar el mes"]) expect(html).toContain(t);
-    for (const t of ["Clipper", "Clips publicados", "Vistas", "A cobrar", "Estado", "Mateo R.", "3.500", "$3,50"]) expect(html).toContain(t);
+    for (const t of ["$5,50</p>", "a pagar en Noviembre 2026: 5.500 vistas, a $1,00 cada 1.000", "Cuentan los reels normales y los Trial Reels.", "la tarifa ya no cambia"]) expect(html).toContain(t);
+    for (const t of ["Persona", "Vídeos", "Vistas", "A cobrar", "Estado", "Mateo R.", "3.500", "$3,50"]) expect(html).toContain(t);
     expect(html).toContain("Noviembre 2026");
     expect(html).toMatch(/chip aviso[^>]*>Pendiente/);
     expect(html).toMatch(/chip ok[^>]*>Pagado/);
@@ -117,8 +117,9 @@ describe("PagMes", () => {
     const html = pintar(createElement(PagMesVista, { ...base, datos: { ...DATOS, puede_marcar: false, cerrado: false, trials_cuentan: false, filas: [{ ...DATOS.filas[0], estado: "abierto" }] } }));
     expect(html).not.toContain("Marcar pagado");
     expect(html).not.toContain("Cerrar el mes");
-    expect(html).toContain("solo feed");
-    expect(html).toContain("se cambia en Ajustes");
+    expect(html).toContain("no los Trial Reels");
+    expect(html).toContain("El mes sigue abierto y puede subir");
+    expect(html).toContain("a cobrar en Noviembre 2026");
     expect(html).toMatch(/chip gris[^>]*>En curso/);
   });
 

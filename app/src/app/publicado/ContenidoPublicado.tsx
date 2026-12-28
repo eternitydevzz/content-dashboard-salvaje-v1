@@ -28,23 +28,23 @@ export function PublicadoVista({ datos }: { datos: DatosPublicado }) {
         <Eye aria-hidden="true" className="size-4" />
         {t("v2.f5a.solo_lectura_publicado")}
       </div>
-      <section className="tarjeta vidrio" aria-labelledby="publicado-todo">
-        <h3 id="publicado-todo" className="mb-1.5">{t("v2.f5a.publicado_titulo")}</h3>
+      <section className="caja" aria-labelledby="publicado-todo">
+        <h2 id="publicado-todo">{t("v2.f5a.publicado_titulo")}</h2>
         {datos.publicaciones.length === 0 ? (
           <p className="vacio">{t("v2.f5a.publicado_vacio")}</p>
         ) : (
           // D1: en 375 px se desliza la tabla, no la página (como TablaPegando).
-          <div className="overflow-x-auto">
-            <table>
+          <div className="desliza mt">
+            <table className="tabla">
               <thead>
                 <tr>
                   <th scope="col">{t("v2.f5a.col_cuenta")}</th>
                   <th scope="col">{t("v2.f5a.col_tipo")}</th>
                   <th scope="col">{t("v2.f5a.col_publicado")}</th>
-                  <th scope="col">{t("v2.f5a.col_vistas")}</th>
-                  <th scope="col">{t("v2.f5a.col_likes")}</th>
-                  <th scope="col">{t("v2.f5a.col_comentarios")}</th>
-                  <th scope="col">{t("v2.f5a.col_compartidos")}</th>
+                  <th scope="col" className="num">{t("v2.f5a.col_vistas")}</th>
+                  <th scope="col" className="num">{t("v2.f5a.col_likes")}</th>
+                  <th scope="col" className="num">{t("v2.f5a.col_comentarios")}</th>
+                  <th scope="col" className="num">{t("v2.f5a.col_compartidos")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -53,12 +53,12 @@ export function PublicadoVista({ datos }: { datos: DatosPublicado }) {
                     <td>
                       <b>@{f.nombre}</b> <span className="sub">{nombres.red(f.red)}</span>
                     </td>
-                    <td><span className="chip">{nombres.tipo(f.tipo)}</span></td>
-                    <td className="sub">{fecha(f.publicada_en)}</td>
-                    <td>{numero(f.vistas, idioma)}</td>
-                    <td>{numero(f.likes, idioma)}</td>
-                    <td>{numero(f.comentarios, idioma)}</td>
-                    <td>{numero(f.compartidos, idioma)}</td>
+                    <td data-t={t("v2.f5a.col_tipo")}><span className="chip">{nombres.tipo(f.tipo)}</span></td>
+                    <td className="sub" data-t={t("v2.f5a.col_publicado")}>{fecha(f.publicada_en)}</td>
+                    <td className="num" data-t={t("v2.f5a.col_vistas")}>{numero(f.vistas, idioma)}</td>
+                    <td className="num" data-t={t("v2.f5a.col_likes")}>{numero(f.likes, idioma)}</td>
+                    <td className="num" data-t={t("v2.f5a.col_comentarios")}>{numero(f.comentarios, idioma)}</td>
+                    <td className="num" data-t={t("v2.f5a.col_compartidos")}>{numero(f.compartidos, idioma)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -66,8 +66,8 @@ export function PublicadoVista({ datos }: { datos: DatosPublicado }) {
           </div>
         )}
       </section>
-      <section className="tarjeta vidrio" aria-labelledby="publicado-pegando">
-        <h3 id="publicado-pegando" className="mb-1.5">{t("v2.f5a.pegando_titulo")}</h3>
+      <section className="caja" aria-labelledby="publicado-pegando">
+        <h2 id="publicado-pegando">{t("v2.f5a.pegando_titulo")}</h2>
         <TablaPegando filas={datos.pegando} umbral={datos.umbral_pegando} />
       </section>
     </>
