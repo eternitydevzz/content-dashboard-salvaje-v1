@@ -2,7 +2,7 @@
 // Cada pieza usa la clase .cm-confetti de app/onboarding-app.css.
 export function confeti(n = 90) {
   if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const colores = ["#2b59d1", "#6a92f7", "#0d1b46", "#ffffff", "#e5ac35"];
+  const colores = ["#0070f8", "#4da3ff", "#006ae9", "#ffffff", "#e5ac35"];
   for (let i = 0; i < n; i++) {
     const p = document.createElement("i");
     p.className = "cm-confetti";
