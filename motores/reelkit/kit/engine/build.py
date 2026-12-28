@@ -254,7 +254,11 @@ def cta_scene(ctx, C):
     texto = C.get("style") in ("texto", "sting")  # A4: el sting es el cierre en texto con la entrada de logo-sting
     sting = C.get("style") == "sting"
     # PARCHE Maestria Clips (19-dic): el bloque del cierre (logo + texto o caja) se mueve entero si tapa la cara.
-    cara = cara_en_pantalla(ctx.spec, lambda z: estilo.encuadre_y(E, ctx, z))
+    alejar = estilo.zoom_marco(ctx.spec.get("cara"), estilo.banda(E, ctx))
+    encuadre = lambda z: estilo.encuadre_y(E, ctx, z * alejar)
+    cara = cara_en_pantalla(ctx.spec, encuadre)
+    if cara and alejar < 1:  # F1-4: con el plano alejado, la cara del cierre también encoge
+        cara = cara_en_pantalla({"cta": {"cara": [v * alejar for v in C["cara"]]}}, encuadre)
     dy = desplazar((540, 972) if texto else (150, 520), cara) if cara else 0
     if texto:  # PARCHE Maestria Clips: cierre en texto, con el aspecto del estilo copiado
         body, js, css = estilo.cta_texto(E, ctx, C, box, typ, dm, top=700 + dy, sting=sting, placa=dy != 0)
@@ -450,8 +454,13 @@ def build(spec_path):
     # PARCHE Maestria Clips: el vídeo siempre cubre la pantalla; con la cara lejos del centro el encuadre se quedaba
     # corto y se veía el fondo (visto el 14-dic con un estilo copiado, cara en x 840).
     _dentro = lambda v, z, lado: min(0.0, max(lado - z * lado, v))
-    tf_full = lambda z: "{x:%.1f,y:%.1f,scale:%.4f" % (_dentro(540 - z * FACE[0], z, W), estilo.encuadre_y(E, ctx, z), z)
     banda = estilo.banda(E, ctx)  # PARCHE Maestria Clips (P3, 22-dic): vídeo en una banda centrada entre franjas
+    alejar = estilo.zoom_marco(S.get("cara"), banda)  # F1-4: multiplica todos los zooms del reel
+
+    def tf_full(z):
+        z *= alejar
+        x = (W - z * W) / 2 if alejar < 1 and z < 1 else _dentro(540 - z * FACE[0], z, W)
+        return "{x:%.1f,y:%.1f,scale:%.4f" % (x, estilo.encuadre_y(E, ctx, z), z)
     if ctx.solo:
         tf_split = tf_full
     cuts = P.get("cuts")
@@ -540,7 +549,7 @@ def build(spec_path):
                 if clean(w[0]) in HL or clean(w[0]).lower() in HL:
                     ctx.sfx("hlpop", w[1])
     # PARCHE Maestria Clips (23-dic): la cara con cada encuadre del reel; subtítulos, gancho, rótulo y gráficos la esquivan.
-    E["cara"] = estilo.cara_del_reel(ctx, {1.0} | {z for _, z in cuts + zooms},  # sin los punches: duran 0,5 s
+    E["cara"] = estilo.cara_del_reel(ctx, {z * alejar for z in [1.0] + [z for _, z in cuts + zooms]},  # sin los punches: duran 0,5 s
                                      lambda z: estilo.encuadre_y(E, ctx, z), banda)
     estilo.apartar_subtitulos(E, ctx, E["cara"])
     ctx.subtitulo, ctx.cara = E["caption"], E["cara"]
@@ -664,7 +673,7 @@ def build(spec_path):
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{DUR}" data-width="{W}" data-height="{H}">
       <div id="bg" data-layout-ignore aria-hidden="true"><div id="bg-light"></div><div id="bg-move">{paper}{arc_a}{arc_b}</div><div id="bg-vig"></div></div>
-      <div id="pres-clip">
+      {estilo.fondo_marco(E) if alejar < 1 else ""}<div id="pres-clip">
         <div id="pres-move">
           <video id="talk" class="clip" data-start="0" data-duration="{DUR}" data-track-index="0" {estilo.voz_del_video(E, hay_musica(S))}
                  playsinline src="{S.get("footage", "assets/talk_tight.mp4")}"></video>

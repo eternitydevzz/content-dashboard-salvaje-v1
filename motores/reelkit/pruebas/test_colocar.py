@@ -126,7 +126,8 @@ def test_con_franjas_la_cara_medida_queda_en_el_centro_del_marco(tmp_path, cara,
     index, _ = construir(tmp_path, {"cara": cara, "marco": {"tipo": "franjas", "alto": alto, "color": "#000000"},
                                     "presenter": {"auto": {"every": 2, "zoom": 1.2}}}, palabras=PALABRAS)
     encuadres = re.findall(r'"#pres-move",\{x:[-\d.]+,y:([-\d.]+),scale:([\d.]+)', index)
-    assert {float(z) for _, z in encuadres} >= {1.0, 1.2}
+    zm = min(1.0, round(alto * 1920) / (cara[1] - cara[0]))  # F1-4: si la cara no cabe, todo se aleja
+    assert {float(z) for _, z in encuadres} >= {round(zm, 4), round(1.2 * zm, 4)}
     for y, z in ((float(y), float(z)) for y, z in encuadres):
         # 960 = centro del marco; solo se aparta si el vídeo dejaría de tapar la banda.
         borde = (1920 - round(alto * 1920)) // 2
