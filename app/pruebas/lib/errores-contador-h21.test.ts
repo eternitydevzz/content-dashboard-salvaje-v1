@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// H21 (auditoría, FR-038): al marcar un error como arreglado en Logs → Errores, el contador de «Errores» de la barra lateral
+// H21 (auditoría, FR-038): al marcar un error como arreglado en Logs → Errores, el número de la campana (D.7; antes, el de «Errores» en el menú)
 // baja sin cambiar de pantalla (Logs avisa con EVENTO_ERRORES y la cabecera se vuelve a leer).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
@@ -78,7 +78,7 @@ describe("contador de Errores (H21)", () => {
     document.body.appendChild(caja);
     raiz = createRoot(caja);
     await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(Cabecera, null, createElement(Logs)))));
-    const contador = () => caja.querySelector("a[href^='/logs'] .num")?.textContent ?? null;
+    const contador = () => caja.querySelector("[aria-controls='campana-panel'] .num")?.textContent ?? null;
     await esperar(() => contador() === "2", "el contador a 2");
     const marcar = traducir("es", "logs.marcar");
     await esperar(() => [...caja.querySelectorAll("button")].some((b) => b.textContent?.trim() === marcar), "el botón Marcar arreglado");

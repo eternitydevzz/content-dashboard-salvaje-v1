@@ -1,5 +1,5 @@
-// 5B.4 · Menú flotante: 72 px y, con el ratón encima o el foco del teclado dentro, 240 px por encima del contenido. Por debajo de
-// 1024 px es el cajón. Se quitó el botón de plegar y su memoria (decisión de Cristian, 28-dic). El movimiento se mira a ojo (5B.10).
+// D.7 · Menú fijo: 236 px con los nombres siempre a la vista desde 1024 px (sustituye al flotante de 72 px de la 5B.4: lo aprobó
+// Cristian con la maqueta, 28-dic). Por debajo de 1024 px es el cajón. No hay botón de plegarlo ni memoria.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, type EstadoCabecera } from "@/componentes/Cabecera";
-import { NAVEGACION, type EnlaceNav } from "@/componentes/navegacion";
+import { ENLACES_MENU, type EnlaceNav } from "@/componentes/navegacion";
 import { enlacesDe, menuDe } from "@/componentes/navegacion-v2";
 import { ROLES } from "@/lib/central/tipos";
 import { TEXTOS } from "@/i18n/textos";
@@ -24,24 +24,32 @@ const pintar = (e: EstadoCabecera = estado) => {
 };
 const menu = (html: string) => html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
 
-describe("menú flotante · enlaces", () => {
+describe("menú fijo · enlaces", () => {
   const conNombre = (html: string, enlaces: EnlaceNav[]) => {
-    const pintados = [...menu(html).matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+    const pintados = [...menu(html).matchAll(/<a [^>]*>.*?<\/a>/g)].map((m) => m[0]);
     expect(pintados.map((a) => a.match(/href="([^"]*)"/)![1].replaceAll("&amp;", "&"))).toEqual(enlaces.map((e) => e.href));
-    enlaces.forEach((e, i) => expect(pintados[i]).toContain(`aria-label="${TEXTOS.es[e.clave]}`));
+    enlaces.forEach((e, i) => expect(pintados[i]).toContain(`<span class="txt">${TEXTOS.es[e.clave]}</span>`));
   };
-  it("modo local: todos los de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), NAVEGACION));
+  it("modo local: todos los de navegacion.ts, cada uno con su nombre escrito", () => conNombre(pintar(), ENLACES_MENU));
   it.each(ROLES)("modo central, %s: todos los de su menú, con su nombre", (rol) => conNombre(pintar({ ...estado, rol, quien: "Ana" }), enlacesDe(menuDe(rol))));
 
-  it("el logo lleva el nombre de la marca y el contador de Errores va entero en el aria-label", () => {
+  it("el logo lleva el nombre de la marca y el menú, «by Maestria» en el pie", () => {
     const html = pintar();
     expect(html.slice(html.indexOf('class="marca"'), html.indexOf("<nav"))).toMatch(/<a [^>]*aria-label="Marca"/);
-    expect(menu(html)).toMatch(/<a [^>]*aria-label="Errores · 3 sin arreglar"/);
-    expect(menu(html)).toMatch(/<span class="num" aria-hidden="true">3<\/span>/);
+    expect(html.slice(html.indexOf("</nav>"), html.indexOf("</aside>"))).toMatch(/<p class="firma">by Maestria<\/p>/);
+  });
+  it("cada grupo es un botón que dice si está abierto y qué lista abre", () => {
+    const html = menu(pintar());
+    const botones = [...html.matchAll(/<button type="button" id="([^"]+)" class="grupo" aria-expanded="true" aria-controls="([^"]+)"/g)];
+    expect(botones).toHaveLength(3);
+    for (const [, id, lista] of botones) {
+      expect(html).toContain(`role="group" aria-labelledby="${id}"`);
+      expect(html).toContain(`id="${lista}"`);
+    }
   });
 });
 
-describe("menú flotante · sin botón de plegar ni memoria", () => {
+describe("menú fijo · sin botón de plegar ni memoria", () => {
   it("no queda el botón, ni lateral.ts, ni su script en el <head>", () => {
     expect(pintar()).not.toMatch(/plegar|Contraer el menú/);
     expect(fs.existsSync(path.join(raiz, "src/lib/lateral.ts"))).toBe(false);
@@ -49,29 +57,25 @@ describe("menú flotante · sin botón de plegar ni memoria", () => {
   });
 });
 
-describe("menú flotante · globals.css", () => {
+describe("menú fijo · globals.css", () => {
   const css = leer("src/app/globals.css");
-  const dock = css.slice(css.indexOf("/* 5B.4"));
-  it("desde 1024 px flota: 72 px, y 240 px con el ratón encima o con el foco del teclado dentro", () => {
-    expect(dock).toMatch(/^\/\* 5B\.4[\s\S]*?\*\/\s*@media \(min-width: 1024px\) \{/);
-    expect(dock).toMatch(/\n\.lateral \{ position: fixed;[^}]* width: 72px;/);
-    expect(dock).toMatch(/\n\.lateral:is\(:hover, :has\(:focus-visible\)\) \{ width: 240px;/);
-  });
-  it("no empuja el contenido: el hueco es fijo y el contenido mide 1200 px como máximo", () => {
-    expect(dock).toMatch(/\n\.app:not\(\.app-sin-sesion\) \{ padding-left: 100px; \}/);
+  const fijo = css.slice(css.indexOf("/* D.7 · Menú fijo"), css.indexOf("/* datos */"));
+  it("desde 1024 px mide 236 px y va en la fila del contenido (que deja su hueco), pegado al bajar", () => {
+    expect(fijo).toMatch(/^\/\* D\.7[\s\S]*?\*\/\s*@media \(min-width: 1024px\) \{/);
+    expect(fijo).toMatch(/\n\.lateral \{ position: sticky;[^}]* flex: none;[^}]* width: 236px;/);
+    expect(css).toMatch(/\n\.app \{ display: flex;/);
     expect(css).toMatch(/\n\.principal \{[^}]*max-width: 1200px;/);
   });
-  it("cerrado, los nombres se esconden sin quitarlos del foco (nada de display: none ni visibility)", () => {
-    const cerrado = dock.slice(0, dock.indexOf("\n}\n")).split("\n").filter((l) => l.startsWith(".lateral:not(:hover)"));
-    expect(cerrado.length).toBeGreaterThan(0);
-    for (const l of cerrado) expect(l).not.toMatch(/display: none|visibility/);
+  it("los nombres no se esconden nunca: ni con el ratón fuera ni con opacidad", () => {
+    expect(css).not.toMatch(/\.lateral:(not|is)\(/);
+    expect(css).not.toMatch(/\.txt[^{]*\{[^}]*opacity/);
   });
   it("por debajo de 1024 px es el cajón, también en el matchMedia de la Cabecera", () => {
     expect(css).toMatch(/@media \(max-width: 1023px\) \{\s*\.lateral \{ position: fixed;/);
     expect(leer("src/componentes/Cabecera.tsx")).toContain('matchMedia("(min-width: 1024px)")');
   });
-  it("la cabecera es una píldora pegada arriba, y lo que se enfoca no queda debajo de ella", () => {
-    expect(css).toMatch(/\n\.cabecera \{ border-radius: 99px;[^}]*position: sticky; top: 12px;/);
+  it("la cabecera va pegada arriba, y lo que se enfoca no queda debajo de ella", () => {
+    expect(css).toMatch(/\n\.cabecera \{[^}]*position: sticky; top: 0;/);
     expect(css).toMatch(/\nhtml \{ scroll-padding-top: /);
   });
 });

@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-// D1 (pasada visual): en 375 px la cabecera dejaba ~100 px al texto (☰ + buscar + tema + campana), y la fecha («MARTES,
-// 15 DE DICIEMBRE») salía en 3 líneas y el saludo («Buenas noches, Ana») en otras 3. Por debajo de 600 px los botones van
-// en una fila (☰ a la izquierda, el resto a la derecha) y el texto debajo con todo el ancho; la fecha, en una línea con «…».
-// En 1440 px no cambia nada: las clases solo actúan por debajo de 600 px (salvo la fecha, que allí ya cabe en una línea).
+// D1 (pasada visual): en 375 px la cabecera dejaba ~100 px al texto (☰ + buscar + tema + campana), y la fecha y el saludo salían
+// en 3 líneas cada uno. D.7: en la cabecera ya solo hay botones (una fila); el saludo y la fecha van debajo, fuera de ella, a todo el ancho.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -49,17 +47,16 @@ async function cabecera(): Promise<HTMLElement> {
 const clases = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(/\s+/);
 
 describe("cabecera en 375 px (D1)", () => {
-  it("por debajo de 600 px la cabecera se parte en dos filas: botones arriba, texto debajo a todo el ancho", async () => {
+  it("la cabecera solo lleva botones: ☰, buscar, tema y campana, en ese orden", async () => {
     const c = await cabecera();
-    expect(clases(c)).toContain("max-[599px]:flex-wrap");
-    const texto = c.querySelector(".fecha")?.parentElement;
-    expect(clases(texto)).toEqual(expect.arrayContaining(["max-[599px]:order-last", "max-[599px]:basis-full"]));
-    // ☰ a la izquierda y buscar, tema y campana a la derecha.
-    expect(clases(c.querySelector(".boton-menu"))).toContain("max-[599px]:mr-auto");
+    expect(c.querySelector("p, h1, .fecha, .titulo")).toBeNull();
+    const nombres = [...c.querySelectorAll("button")].map((b) => clases(b).find((x) => ["boton-menu", "buscar", "boton-ayuda"].includes(x)) ?? b.getAttribute("aria-label")!.split(":")[0]);
+    expect(nombres).toEqual(["boton-menu", "buscar", "Tema", "Avisos", "boton-ayuda"]);
   });
 
-  it("la fecha va en una línea con «…» (no se parte)", async () => {
+  it("el saludo y la fecha van debajo, fuera de la cabecera", async () => {
     const c = await cabecera();
-    expect(clases(c.querySelector(".fecha"))).toContain("truncate");
+    expect(c.nextElementSibling?.className).toBe("saludo");
+    expect(c.nextElementSibling?.querySelector(".fecha")?.textContent).not.toBe("");
   });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// D1 (pasada visual): en Inicio, la cabecera saluda con el nombre de la persona del central, como la maqueta v2
+// D1 (pasada visual): en Inicio, el marco saluda (D.7: debajo de la cabecera, en .saludo) con el nombre de la persona del central, como la maqueta v2
 // («Buenas tardes, Mateo R.»). En modo local (sin nombre) sigue igual: solo el saludo.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
@@ -44,7 +44,7 @@ async function tituloCon(estado: Estado, ruta = "/"): Promise<string> {
   document.body.appendChild(caja);
   raiz = createRoot(caja);
   await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(CabeceraVista, { ruta, estado }, null))));
-  return caja.querySelector(".cabecera .titulo")?.textContent ?? "";
+  return caja.querySelector(".saludo .titulo")?.textContent ?? "";
 }
 
 const base = { sesion: true, nombre: "John", email: "mateo@prueba.local", errores: 0 };
@@ -58,8 +58,9 @@ describe("saludo de la cabecera (D1)", () => {
     expect(await tituloCon(base)).toBe("Buenas tardes");
   });
 
-  it("fuera de Inicio, el nombre de la pantalla sin saludo", async () => {
+  it("fuera de Inicio no hay saludo", async () => {
     expect(await tituloCon({ ...base, rol: "clipper", quien: "Mateo" }, "/pagos")).not.toContain("Mateo");
+    expect(caja.querySelector(".saludo")).toBeNull();
   });
 });
 

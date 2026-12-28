@@ -1,7 +1,7 @@
 "use client";
 // E1: el «Buscar… ⌘K» de la cabecera de docs/maqueta-v2.html, hecho paleta de órdenes. Se abre con clic, ⌘K / Ctrl+K y «/»;
 // es un diálogo modal (foco atrapado, Esc cierra y devuelve el foco) con una lista que se recorre con flechas y Enter.
-// Busca en las pantallas del menú (menuDe(rol) en modo central; NAVEGACION de la v1 en local) y, en modo central, en los
+// Busca en todas las pantallas que se pueden abrir, salgan o no en el menú (pantallasDe(rol) en modo central; NAVEGACION en local) y, en modo central, en los
 // clippers, el equipo, las cuentas y los clips del cliente activo, con rutas de la API que ya existían (sin llamadas externas).
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -35,7 +35,7 @@ export function normalizarBusqueda(s: string): string {
 }
 
 /**
- * Los resultados de una consulta. Sin consulta, solo las pantallas (el menú entero). Con ella, los que tienen todas sus palabras
+ * Los resultados de una consulta. Sin consulta, solo las pantallas (todas). Con ella, los que tienen todas sus palabras
  * en el texto o el detalle; primero los que empiezan por la consulta y, a igualdad, las pantallas; como mucho MAX_RESULTADOS.
  */
 export function filtrarResultados(todos: ResultadoBusqueda[], consulta: string): ResultadoBusqueda[] {
@@ -54,7 +54,7 @@ export function filtrarResultados(todos: ResultadoBusqueda[], consulta: string):
 }
 
 /**
- * Lo del cliente activo (modo central), cada fuente solo si su pantalla está en el menú del rol (y el equipo, si puede invitar,
+ * Lo del cliente activo (modo central), cada fuente solo si el rol puede abrir su pantalla (y el equipo, si puede invitar,
  * como pide GET /api/central/equipo). Una fuente que falla no tapa las demás.
  */
 export async function cargarDatosBuscador(rol: Rol, hrefs: ReadonlySet<string>): Promise<ResultadoBusqueda[]> {

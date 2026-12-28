@@ -1,11 +1,11 @@
-// Tarea 0 (oleada 2): en modo central la barra lateral pinta menuDe(rol); en modo local, la de la v1 (NAVEGACION).
+// Tarea 0 (oleada 2): en modo central la barra lateral pinta menuDe(rol); en modo local, la de la v1 (ENLACES_MENU).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, cargarEstadoCabecera, type EstadoCabecera } from "@/componentes/Cabecera";
 import { enlacesDe, menuDe } from "@/componentes/navegacion-v2";
-import { NAVEGACION } from "@/componentes/navegacion";
+import { ENLACES_MENU } from "@/componentes/navegacion";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,7 +54,7 @@ describe("barra lateral por rol", () => {
   });
 
   it("sin rol (modo local): la barra de la v1", () => {
-    expect(delMenu(pintar(base))).toEqual(NAVEGACION.map((e) => e.href));
+    expect(delMenu(pintar(base))).toEqual(ENLACES_MENU.map((e) => e.href));
   });
 
   it("el título de la pantalla sale del menú del rol (p. ej. /trials → «Trial Reels»)", () => {
@@ -65,13 +65,27 @@ describe("barra lateral por rol", () => {
     for (const rol of ["superadmin", "admin", "director", "admin_clippers", "clipper", "usuario"] as const) {
       const html = pintar({ ...base, rol }, "/sistema");
       expect(html).toContain("<title>Claude CLI y MCP · John</title>");
-      // y la cabecera azul dice lo mismo
-      expect(html).toMatch(/<p class="titulo" aria-hidden="true">Claude CLI y MCP<\/p>/);
     }
   });
 
   it("C3: fuera del menú del rol no se marca ningún enlace como activo", () => {
     expect(pintar({ ...base, rol: "admin" }, "/sistema")).not.toContain('aria-current="page"');
+  });
+
+  it("D.7: una pantalla sin entrada propia se abre y marca la suya (Editar → Vídeos, Cuentas → Ajustes, Reels → Métricas)", () => {
+    for (const [ruta, entrada] of [["/versiones", "/videos"], ["/cuentas", "/ajustes"], ["/reels", "/metricas"], ["/marca", "/ajustes"], ["/logs", "/ajustes"]]) {
+      const html = pintar({ ...base, rol: "admin" }, ruta);
+      expect(html, ruta).toContain("<p>C</p>");
+      expect(html.match(/<a[^>]*aria-current="page"[^>]*>/g)?.join(), ruta).toContain(`href="${entrada}"`);
+    }
+  });
+
+  it("D.7: los grupos de quien dirige empiezan cerrados, menos el de la pantalla abierta; los demás, abiertos", () => {
+    const grupos = (html: string) => [...html.matchAll(/class="grupo" aria-expanded="(\w+)"/g)].map((m) => m[1]);
+    expect(grupos(pintar({ ...base, rol: "director" }))).toEqual(["false", "false", "false", "false"]);
+    expect(grupos(pintar({ ...base, rol: "director" }, "/versiones"))).toEqual(["false", "true", "false", "false"]);
+    expect(grupos(pintar({ ...base, rol: "clipper" }))).toEqual(["true", "true", "true", "true"]);
+    expect(grupos(pintar(base))).toEqual(["true", "true", "true"]);
   });
 
   it("§6.3: una pantalla fuera del menú del rol dice «Tu rol no tiene esta pantalla» con enlace a Inicio, sin montar la pantalla", () => {
