@@ -11,7 +11,7 @@ import { useIdioma } from "./Idioma";
 /** Lo que cambia con una imagen propia. Se ve también con marca propia (marca.css esconde la bandera). En oscuro va en sus colores con un
  * velo del 82 % encima: con el efecto de la bandera, una imagen clara no dejaba leer el texto. En claro basta el velo de siempre (90 %). */
 const CON_IMAGEN =
-  "[[data-fondo-propio][data-marca-propia]_&]:block [.dark[data-fondo-propio]_&]:bg-[linear-gradient(rgb(5_8_15/.82)_0_0),var(--bandera)] [.dark[data-fondo-propio]_&]:opacity-100 [.dark[data-fondo-propio]_&]:mix-blend-normal [.dark[data-fondo-propio]_&]:filter-none";
+  "[[data-fondo-propio][data-marca-propia]_&]:block [.dark[data-fondo-propio]_&]:bg-[linear-gradient(color-mix(in_srgb,var(--fondo)_82%,transparent)_0_0),var(--bandera)] [.dark[data-fondo-propio]_&]:opacity-100 [.dark[data-fondo-propio]_&]:mix-blend-normal [.dark[data-fondo-propio]_&]:filter-none";
 
 export function Fondo({ propia = false, fondo = null }: { propia?: boolean; fondo?: string | null }) {
   return (

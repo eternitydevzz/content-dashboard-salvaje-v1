@@ -44,7 +44,8 @@ describe("D.8 · fondo propio", () => {
     for (const propia of [true, false]) expect(renderToStaticMarkup(createElement(Fondo, { propia, fondo: "/api/marca/fondo?v=1" }))).toContain('data-fondo="/api/marca/fondo?v=1"');
   });
   it("todo el texto llega a 4,5:1 sobre una imagen toda blanca y una toda negra, en los dos temas", () => {
-    const oscuro = velo(renderToStaticMarkup(createElement(Fondo)), /rgb\((\d+)_(\d+)_(\d+)\/([.\d]+)\)/);
+    const pct = renderToStaticMarkup(createElement(Fondo)).match(/var\(--fondo\)_(\d+)%/)!;
+    const oscuro: [C, number] = [token("\\.dark", "--fondo"), Number(pct[1]) / 100];
     const claro = velo(leer("marca.css").split("\n").find((l) => l.startsWith("html:not(.dark) .bandera {"))!, /rgb\((\d+) (\d+) (\d+) \/ ([.\d]+)\)/);
     for (const [modo, [color, k]] of [["\\.dark", oscuro], [":root", claro]] as const)
       for (const imagen of [0, 1]) for (const l of LETRAS) expect(contraste(token(modo, l), sobre(color, k, imagen)), `${modo} ${l} imagen ${imagen}`).toBeGreaterThanOrEqual(4.5);
