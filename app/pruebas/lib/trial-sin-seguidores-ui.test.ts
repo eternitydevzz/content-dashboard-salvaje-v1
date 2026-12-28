@@ -99,7 +99,7 @@ describe("Publicar · Trial Reel sin 200 seguidores (R3-11, mejora 1)", () => {
     expect(vistas.map((v) => (v.cuerpo as { tipo: string }).tipo)).toEqual(["trial", "normal"]);
     expect(posts("/api/publicaciones")).toHaveLength(0);
     expect(boton(ES("r311.publicar_como_normal"))).toBeNull();
-    const normal = [...caja.querySelectorAll("button.pub3-opcion")].find((b) => b.querySelector("b")?.textContent === ES("c.pub_tipo_post_normal"));
+    const normal = [...caja.querySelectorAll("button[data-tipo]")].find((b) => b.querySelector("b")?.textContent === ES("d7.publicar.ve_seguidores"));
     expect(normal?.getAttribute("aria-pressed")).toBe("true"); // tarjetas Trial / Normal (front fácil)
   });
 
