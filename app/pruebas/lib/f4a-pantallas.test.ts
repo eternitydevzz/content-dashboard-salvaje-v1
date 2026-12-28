@@ -16,6 +16,7 @@ import { FormEnvio, cuerpoEnvio, clipsConVersiones } from "@/componentes/RevEnvi
 import { ListaBrutosCliente } from "@/componentes/BVideos";
 import type { EnvioVisto } from "@/lib/central/revision";
 import { es, en } from "@/i18n/v2/f4a";
+import { es as d7 } from "@/i18n/v2/d7-publicar";
 
 const ENVIO: EnvioVisto = {
   id: "E1",
@@ -46,22 +47,24 @@ describe("TarjetaEnvio (director)", () => {
     expect(html).toContain("En prueba");
     expect(html).toContain("@john.ai.clips2");
     expect(html).toContain("5 versiones");
-    expect(html).toContain("hace 8 min");
+    expect(html).toContain("Espera desde hace 8 min");
   });
 
-  it("«Ver en Drive» abre la carpeta del envío en otra pestaña", () => {
-    expect(html).toMatch(/<a[^>]*href="https:\/\/drive\.google\.com\/drive\/folders\/mateo"[^>]*target="_blank"[^>]*>.*Ver en Drive/);
+  it("«Ver el vídeo en Drive» abre la carpeta del envío en otra pestaña", () => {
+    expect(html).toMatch(/<a[^>]*href="https:\/\/drive\.google\.com\/drive\/folders\/mateo"[^>]*target="_blank"[^>]*>.*Ver el vídeo en Drive/);
     expect(html).toContain('rel="noopener noreferrer"');
   });
 
-  it("tiene comentario, «Pedir cambios», «Aprobar y publicar» y «Dar el check»", () => {
-    for (const k of ["v2.f4a.comentario", "v2.f4a.pedir_cambios", "v2.f4a.aprobar", "v2.f4a.check"] as const) expect(html).toContain(es[k]);
+  it("tiene comentario, «Pedir cambios», «Aprobar y publicar» (el único azul) y, plegado, «Dar el visto bueno»", () => {
+    for (const x of ["Comentario para Mateo R. (opcional)", es["v2.f4a.pedir_cambios"], es["v2.f4a.aprobar"]]) expect(html).toContain(x);
+    expect(html.match(/btn-primario/g)).toHaveLength(1);
+    expect(html).toMatch(/<details class="mas">.*Dar el visto bueno a Mateo R\.<\/button>.*<\/details>/);
   });
 
-  it("si el clipper ya tiene el check, no ofrece darlo otra vez", () => {
+  it("si el clipper ya tiene el visto bueno, no ofrece darlo otra vez", () => {
     const otro = renderToStaticMarkup(createElement(TarjetaEnvio, { envio: { ...ENVIO, clipper: { ...ENVIO.clipper, en_prueba: false } }, ahora: Date.now(), ocupado: false, alHacer: nada }));
-    expect(otro).not.toContain(es["v2.f4a.check"]);
-    expect(otro).toContain(es["v2.f4a.con_check"]);
+    expect(otro).not.toContain("Dar el visto bueno");
+    expect(otro).toContain(d7["d7.publicar.rev_visto_bueno"]);
   });
 
   it("un enlace que no es http no se pinta como enlace", () => {
@@ -73,7 +76,7 @@ describe("TarjetaEnvio (director)", () => {
 describe("ListaMisEnvios (clipper)", () => {
   it("con cambios pedidos enseña el estado y el comentario del director", () => {
     const html = renderToStaticMarkup(createElement(ListaMisEnvios, { envios: [{ ...ENVIO, estado: "cambios", comentario: "Más corto el gancho" }], ahora: Date.now() }));
-    expect(html).toContain("Cambios pedidos");
+    expect(html).toContain(d7["d7.publicar.rev_pide_cambios"]);
     expect(html).toContain("Comentario: Más corto el gancho");
   });
 

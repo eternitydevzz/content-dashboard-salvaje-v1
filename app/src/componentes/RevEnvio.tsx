@@ -113,7 +113,7 @@ export function FormEnvio({
         <div className="fila">
           <h2 id="rev-envio-titulo"><Send aria-hidden="true" />{t("v2.f4a.enviar_titulo")}</h2>
           <span className="sp" />
-          <button type="button" className="btn btn-borde btn-peq" aria-label={t("v2.f4a.cancelar")} onClick={alCerrar}><X className="i14" /></button>
+          <button type="button" className="redondo cerrar" aria-label={t("v2.f4a.cancelar")} onClick={alCerrar}><X aria-hidden="true" /></button>
         </div>
         <p className="sub mt-1">{t("v2.f4a.enviar_sub")}</p>
         {!clips.length ? (
@@ -191,8 +191,8 @@ export function FormEnvio({
   );
 }
 
-/** Botón de la galería: solo para quien edita pero no publica directo (clipper en prueba), en modo central. */
-export function BotonEnviarRevision({ galeria }: { galeria: BrutoGaleria[] }) {
+/** Botón de la galería (y de «Mis envíos», que pasa `alEnviado` para releer su lista): solo para quien edita pero no publica directo (clipper en prueba), en modo central. */
+export function BotonEnviarRevision({ galeria, alEnviado }: { galeria: BrutoGaleria[]; alEnviado?: () => void }) {
   const { t } = useIdioma();
   const [estado, setEstado] = useState<EstadoRevision | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -228,7 +228,7 @@ export function BotonEnviarRevision({ galeria }: { galeria: BrutoGaleria[] }) {
           cuentas={estado.cuentas}
           carpetaDrive={estado.carpeta_drive}
           alCerrar={() => setAbierto(false)}
-          alEnviado={() => { setAbierto(false); setHecho(true); }}
+          alEnviado={() => { setAbierto(false); setHecho(true); alEnviado?.(); }}
         />
       )}
     </>
