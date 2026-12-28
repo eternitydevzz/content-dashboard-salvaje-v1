@@ -3,7 +3,7 @@
 // tus reels de 90 días frente a los vídeos ya leídos de la competencia (todas las cuentas o una). Dos barras por fila,
 // escaladas al mayor; la diferencia solo en vistas medias y mejor reel. Sin dato: «—» y sin barra, nunca 0.
 import { useMemo, useState } from "react";
-import { FileText, Swords } from "lucide-react";
+import { FileText } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { useCarga } from "./useCarga";
 import { AvisoFallo } from "./Estados";
@@ -58,9 +58,9 @@ export function TuVsEllosVista({ reels, videos, cuentas, ahora, sugerencias = []
   const valor = (f: FilaComparada, v: number | null) => (v === null ? "—" : f.clave === "duracion" ? minutosSegundos(v) : num(v));
 
   return (
-    <section className="vidrio tarjeta flex flex-col gap-4" aria-labelledby="tu-vs-ellos">
+    <section className="caja flex flex-col gap-4" aria-labelledby="tu-vs-ellos">
       <div>
-        <h2 id="tu-vs-ellos" className="flex items-center gap-2 text-base font-bold"><Swords aria-hidden="true" />{t("tve.titulo")}</h2>
+        <h2 id="tu-vs-ellos">{t("tve.titulo")}</h2>
         <p className="sub">{t("tve.sub")}</p>
       </div>
       {conVideos.length === 0 ? (
@@ -121,7 +121,7 @@ export function TuVsEllos({ videos, cuentas, alHacerGuion }: { videos: VideoSuyo
   const ganchos = useCarga<DatosGanchos>("/api/ganchos");
   const [ahora] = useState(() => new Date());
   if (reels.carga.cargando) return null;
-  if (reels.carga.fallo) return <div className="vidrio tarjeta"><AvisoFallo tipo={reels.carga.fallo} reintentar={reels.recargar} /></div>;
+  if (reels.carga.fallo) return <AvisoFallo tipo={reels.carga.fallo} reintentar={reels.recargar} />;
   // Sin ganchos (cargando o fallo), solo faltan las sugerencias: la comparación de vistas sigue valiendo.
   const sugerencias = ganchos.carga.cargando || ganchos.carga.fallo ? [] : sugerenciasGancho(ganchos.carga.datos.ellos, ganchos.carga.datos.tuyos);
   return <TuVsEllosVista reels={reels.carga.datos.reels} videos={videos} cuentas={cuentas} ahora={ahora} sugerencias={sugerencias} alHacerGuion={alHacerGuion} />;

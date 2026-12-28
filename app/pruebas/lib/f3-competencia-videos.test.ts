@@ -7,9 +7,9 @@ const fuente = (n: string) => fs.readFileSync(path.resolve(__dirname, "../../src
 const MIOS = ["BCompetencia.tsx", "BVideos.tsx", "PBiblioteca.tsx", "PTeleprompter.tsx", "PRehacerGuion.tsx"];
 
 describe("F3 · reglas de las pantallas", () => {
-  it("ninguna pantalla pinta su propio <h1> (el título va en Pantalla, sr-only)", () => {
+  it("ninguna pantalla pinta su propio <h1> (el título va en Pantalla)", () => {
     for (const n of MIOS) expect(fuente(n)).not.toMatch(/<h1/);
-    expect(fuente("BCompetencia.tsx")).toMatch(/<Pantalla titulo="b.titulo_competencia">/);
+    expect(fuente("BCompetencia.tsx")).toMatch(/<Pantalla\s+titulo="d7.publicar.comp_titulo"/);
     expect(fuente("BVideos.tsx")).toMatch(/<Pantalla titulo="b.titulo_videos">/);
   });
 

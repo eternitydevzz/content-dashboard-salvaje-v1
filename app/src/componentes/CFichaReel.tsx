@@ -201,11 +201,11 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
 
   // En un portal: el vidrio (backdrop-filter) de la galería encerraría la capa «fixed» dentro de ella.
   return createPortal(
-    <div className="capa !p-0 sm:!justify-end" onClick={(e) => e.target === e.currentTarget && !pendiente && alCerrar()}>
+    <div className="capa lado" onClick={(e) => e.target === e.currentTarget && !pendiente && alCerrar()}>
       <div
         ref={modal}
         tabIndex={-1}
-        className="ventana flex !h-full !max-h-none !w-full flex-col gap-4 !rounded-none sm:!w-[440px] sm:!rounded-l-[24px]"
+        className="ventana flex flex-col gap-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="ficha-reel-titulo"
@@ -213,23 +213,23 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         <h2 id="ficha-reel-titulo">
           <span className={`red ${claseRed}`} aria-hidden="true">{letrasRed}</span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{t("b.comp2.ficha", { usuario: video.usuario })}</span>
-          <button ref={cerrarRef} type="button" className="ml-auto grid h-11 w-11 flex-none place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("b.comp2.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrarRef} type="button" className="redondo cerrar" aria-label={t("b.comp2.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
 
         {/* El reproductor de Instagram pide al menos 326 px de ancho y lleva cabecera y pie: más ancho y más alto que la imagen. */}
-        <div className={`relative mx-auto w-full flex-none overflow-hidden rounded-2xl vidrio ${incrustada ? "h-[620px] max-w-[340px]" : "aspect-[9/16] max-w-[200px]"}`}>
+        <div className={`relative mx-auto w-full flex-none overflow-hidden rounded-2xl bg-[var(--panel-2)] ${incrustada ? "h-[620px] max-w-[340px]" : "aspect-[9/16] max-w-[200px]"}`}>
           {incrustada ? (
             // El reproductor de la red: si no carga (sin red, reel borrado), la propia red lo dice dentro; el enlace sigue debajo.
             <iframe src={incrustada} title={t("b.comp2.reproductor", { usuario: video.usuario })} loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" className="h-full w-full border-0 bg-black" />
           ) : video.fotograma_url && !fotoRota ? (
             <img src={video.fotograma_url} alt={t("b.comp2.alt_gancho", { usuario: video.usuario })} className="h-full w-full object-cover" onError={() => setFotoRota(true)} />
           ) : (
-            <div data-sin-foto className="grid h-full place-content-center justify-items-center gap-2 p-4 text-center text-white" style={{ background: "linear-gradient(170deg, #006ae9, #004ba8)" }}>
+            <div data-sin-foto className="grid h-full place-content-center justify-items-center gap-2 p-4 text-center bg-[var(--primario)] text-[var(--sobre-primario,white)]">
               <span className={`red ${claseRed} !h-14 !w-14 !rounded-2xl !text-lg`} aria-hidden="true">{letrasRed}</span>
               {primeraFrase(video.texto) && <span className="font-bold [overflow-wrap:anywhere]">{primeraFrase(video.texto)}</span>}
-              <span className="text-[12px] opacity-85">@{video.usuario}</span>
+              <span className="text-[12px]">@{video.usuario}</span>
             </div>
           )}
           {etiqueta && !incrustada && <span className={`chip ${CHIP[etiqueta]} absolute left-2 top-2`}>{t(`b.comp2.${etiqueta}`)}</span>}
@@ -244,7 +244,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         </a>
 
         <div className="flex flex-col gap-2">
-          <h3 className="text-base font-bold">{t("com.que_hacer")}</h3>
+          <h3>{t("com.que_hacer")}</h3>
           {BOTONES.map(({ accion, titulo, sub, icono: Icono }) => {
             if (accion === "clonar" && (sinPermiso || clon?.ya)) return null;
             return (
@@ -291,7 +291,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         )}
 
         {gancho && (
-          <div className="vidrio tarjeta flex flex-col gap-2">
+          <div className="caja flex flex-col gap-2">
             <span className="chip morado self-start">{t(`gch.tipo.${gancho.tipo}` as ClaveTexto)}</span>
             <p className="text-xl font-bold [overflow-wrap:anywhere]">{gancho.gancho}</p>
             <div className="flex flex-wrap gap-2">
@@ -326,7 +326,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         )}
 
         {clon?.ya && (
-          <div className="vidrio tarjeta flex flex-wrap items-center gap-2">
+          <div className="caja flex flex-wrap items-center gap-2">
             <span className="flex-1 font-semibold">{t("b.comp2.ya_clonado")}</span>
             <Link className="btn btn-borde btn-peq min-h-11" href={enEstilos(clon.estilo_id)}>{t("b.comp2.ver_estilo")}</Link>
           </div>
@@ -337,13 +337,13 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         )}
         {clon && clonHecho && (
           estilo?.estado === "validado" ? (
-            <div className="vidrio tarjeta flex flex-col gap-2">
+            <div className="caja flex flex-col gap-2">
               <video src={`/api/estilos/${encodeURIComponent(clon.estilo_id)}/video`} controls playsInline aria-label={t("b.comp2.prueba")} className="mx-auto aspect-[9/16] w-full max-w-[260px] rounded-xl bg-black" />
               {estilo.origen && <EOrigenEstilo origen={estilo.origen} />}
               <Link className="btn btn-primario self-start" href={enEstilos(clon.estilo_id)}>{t("b.comp2.usar_estilo")}</Link>
             </div>
           ) : estilo && (sinMuestra(estilo) || estilo.estado === "roto") ? (
-            <div className="vidrio tarjeta flex flex-col gap-2">
+            <div className="caja flex flex-col gap-2">
               <p>{t("b.comp2.borrador")}</p>
               <Link className="btn btn-borde btn-peq min-h-11 self-start" href={enEstilos(clon.estilo_id)}>{t("b.comp2.ver_estilo")}</Link>
             </div>

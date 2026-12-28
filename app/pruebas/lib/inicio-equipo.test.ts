@@ -313,7 +313,7 @@ describe("Contenido publicado", () => {
   it("D1: en 375 px la tabla de 7 columnas se desliza dentro de su caja, no la página entera", () => {
     const html = pintar(createElement(PublicadoVista, { datos: DATOS }));
     const todo = html.slice(html.indexOf('id="publicado-todo"'), html.indexOf('id="publicado-pegando"'));
-    expect(todo).toMatch(/<div class="overflow-x-auto"><table>/);
+    expect(todo).toMatch(/<div class="desliza mt"><table class="tabla">/);
   });
 
   it("sin nada publicado, lo dice", () => {

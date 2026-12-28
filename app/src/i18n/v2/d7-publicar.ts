@@ -148,6 +148,16 @@ export const es = {
   "d7.publicar.pag_persona": "Persona",
   "d7.publicar.pag_videos": "Vídeos",
   "d7.publicar.pag_accion": "Acción",
+  // Competencia
+  "d7.publicar.comp_titulo": "Mira qué les funciona a otros",
+  "d7.publicar.comp_sub": "Elige un vídeo y conviértelo en el tuyo.",
+  "d7.publicar.comp_anadir": "Añadir cuenta",
+  "d7.publicar.comp_pestanas": "Qué ver de tu competencia",
+  "d7.publicar.comp_videos": "Vídeos",
+  "d7.publicar.comp_cuentas": "Cuentas que sigues",
+  "d7.publicar.comp_tu": "Tú y ellos",
+  "d7.publicar.comp_veces": "«×8» quiere decir 8 veces sus vistas de siempre. Toca un vídeo para usarlo.",
+  "d7.publicar.comp_creditos": "Cada búsqueda gasta créditos de ScrapeCreators. Siempre te decimos cuántos antes.",
 };
 
 export const en: typeof es = {
@@ -299,4 +309,14 @@ export const en: typeof es = {
   "d7.publicar.pag_persona": "Person",
   "d7.publicar.pag_videos": "Videos",
   "d7.publicar.pag_accion": "Action",
+  // Competencia
+  "d7.publicar.comp_titulo": "See what works for others",
+  "d7.publicar.comp_sub": "Choose a video and make it your own.",
+  "d7.publicar.comp_anadir": "Add account",
+  "d7.publicar.comp_pestanas": "What to see from your competitors",
+  "d7.publicar.comp_videos": "Videos",
+  "d7.publicar.comp_cuentas": "Accounts you follow",
+  "d7.publicar.comp_tu": "You and them",
+  "d7.publicar.comp_veces": "“×8” means 8 times their usual views. Tap a video to use it.",
+  "d7.publicar.comp_creditos": "Each search spends ScrapeCreators credits. We always tell you how many first.",
 };

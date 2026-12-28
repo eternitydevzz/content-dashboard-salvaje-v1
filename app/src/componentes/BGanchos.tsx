@@ -55,15 +55,15 @@ export function GanchosVista({ datos, confirmando, enviando, alPedir, alConfirma
   );
 
   return (
-    <section className="vidrio tarjeta flex flex-col gap-4" aria-labelledby="ganchos-tve">
+    <section className="caja flex flex-col gap-4" aria-labelledby="ganchos-tve">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 id="ganchos-tve" className="flex items-center gap-2 text-base font-bold"><Tags aria-hidden="true" />{t("gch.titulo")}</h2>
+          <h2 id="ganchos-tve">{t("gch.titulo")}</h2>
           <p className="sub">{t("gch.sub")}</p>
         </div>
         {!trabajo && pendientes > 0 && !confirmando && (
           <div className="flex flex-col items-end gap-1">
-            <button type="button" className="btn btn-primario btn-peq" onClick={alPedir}><Tags className="i14" />{t("gch.etiquetar")}</button>
+            <button type="button" className="btn btn-borde btn-peq" onClick={alPedir}><Tags className="i14" />{t("gch.etiquetar")}</button>
             <span className="sub text-right">{t("gch.pendientes", { n: pendientes, l: llamadas })}</span>
           </div>
         )}

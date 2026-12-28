@@ -22,7 +22,8 @@ function irABuscar() {
   b?.focus();
 }
 
-export function CGaleria({ videos, alAbrir }: { videos: VideoGaleria[] | null; alAbrir: (id: string) => void }) {
+/** `alIrABuscar`: enseña la pestaña de las cuentas antes de enfocar su botón de buscar. */
+export function CGaleria({ videos, alAbrir, alIrABuscar }: { videos: VideoGaleria[] | null; alAbrir: (id: string) => void; alIrABuscar?: () => void }) {
   const { t } = useIdioma();
   const [cuenta, setCuenta] = useState<string | null>(null);
   const [todos, setTodos] = useState(false);
@@ -37,11 +38,9 @@ export function CGaleria({ videos, alAbrir }: { videos: VideoGaleria[] | null; a
     puntuacionOutlier({ ...v, publicado_en: v.publicado_en ?? null }, (videos ?? []).filter((o) => o.cuenta_competencia_id === v.cuenta_competencia_id).map((o) => ({ ...o, publicado_en: o.publicado_en ?? null })), ahora);
 
   return (
-    <div className="vidrio tarjeta">
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <h2 className="titulo-seccion">{t("b.comp2.galeria")}</h2>
-        <span className="sub">· {t("com.toca")}</span>
-      </div>
+    <div>
+      <h2 className="sr-only">{t("b.comp2.galeria")}</h2>
+      <p className="s">{t("d7.publicar.comp_veces")}</p>
       {videos === null ? (
         <div role="status" className={`@container mt-3`}>
           <span className="sr-only">{t("app.cargando")}</span>
@@ -50,14 +49,14 @@ export function CGaleria({ videos, alAbrir }: { videos: VideoGaleria[] | null; a
           </div>
         </div>
       ) : videos.length === 0 ? (
-        <Vacio icono={<Flame aria-hidden="true" />} texto={t("b.comp2.galeria_vacia")} boton={t("com.ir_buscar")} onClick={irABuscar} />
+        <Vacio icono={<Flame aria-hidden="true" />} texto={t("b.comp2.galeria_vacia")} boton={t("com.ir_buscar")} onClick={() => { alIrABuscar?.(); irABuscar(); }} />
       ) : (
         <>
           {cuentas.length > 1 && (
-            <div className="periodos mt-3 !flex-nowrap overflow-x-auto" role="group" aria-label={t("b.comp2.filtro_cuenta")}>
-              <button type="button" className="min-h-11" aria-pressed={elegida === null} onClick={() => setCuenta(null)}>{t("b.comp2.todas")}</button>
+            <div className="tabs mt-3" role="group" aria-label={t("b.comp2.filtro_cuenta")}>
+              <button type="button" className="!min-h-11" aria-pressed={elegida === null} onClick={() => setCuenta(null)}>{t("b.comp2.todas")}</button>
               {cuentas.map((c) => (
-                <button key={c.cuenta_competencia_id} type="button" className="min-h-11 whitespace-nowrap" aria-pressed={elegida === c.cuenta_competencia_id} onClick={() => setCuenta(c.cuenta_competencia_id)}>
+                <button key={c.cuenta_competencia_id} type="button" className="!min-h-11" aria-pressed={elegida === c.cuenta_competencia_id} onClick={() => setCuenta(c.cuenta_competencia_id)}>
                   <MarcaRed red={c.red} />@{c.usuario}
                 </button>
               ))}
