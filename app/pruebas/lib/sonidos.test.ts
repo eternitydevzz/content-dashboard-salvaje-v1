@@ -170,6 +170,50 @@ describe("Ajustes · interruptor «Sonidos»", () => {
   });
 });
 
+describe("el final del onboarding", () => {
+  /** Tonos de `Sfx.advance`, el clic de cambiar de paso: también suena al pulsar el último botón. */
+  const AVANCE = 3;
+  afterEach(() => vi.doUnmock("@/componentes/Onboarding"));
+
+  /** Recorre los pasos hasta el resumen y devuelve los tonos de la última pulsación. */
+  async function terminar() {
+    vi.stubGlobal("matchMedia", () => ({ matches: true })); // sin confeti
+    // Conexiones y ubicación traen su propio botón; aquí solo importa que avisan al acabar.
+    vi.doMock("@/componentes/Onboarding", () => {
+      const paso = (texto: string) => ({ alTerminar }: { alTerminar: () => void }) => createElement("button", { type: "button", onClick: alTerminar }, texto);
+      return { Onboarding: () => null, FormCuenta: () => null, ClaveRecuperacion: () => null, PasoConexiones: paso("fin conexiones"), PasoUbicacion: paso("fin ubicación") };
+    });
+    const marca = () => ({ nombre: "Ana", cliente_ideal: "", logo_ruta: null });
+    await pintar(async () => {
+      const { OnboardingApp } = await import("@/componentes/OnboardingApp");
+      return () => createElement(OnboardingApp, { haySesion: true, alClasica: () => undefined });
+    }, {
+      "GET /api/marca": marca, "PUT /api/marca": marca,
+      "GET /api/marca/branding": () => ({ branding: null }), "PUT /api/marca/branding": () => ({ branding: null }),
+      "GET /api/cuentas": () => ({ cuentas: [] }),
+    });
+    await pulsar(ES("onbc.empezar"));
+    for (const c of ["nombre", "color", "cliente", "logo"] as const) {
+      await esperar(() => caja.querySelector("h1")?.textContent === ES(`onbc.${c}_titulo`), c);
+      await pulsar(ES("onbc.siguiente"));
+    }
+    await pulsar("fin conexiones");
+    await pulsar(ES("onbc.siguiente"));
+    await esperar(() => boton("fin ubicación"), "la ubicación");
+    const antes = tonos;
+    await pulsar("fin ubicación");
+    await esperar(() => caja.querySelector("h1")?.textContent === ES("onbc.fin_titulo"), "el final");
+    return tonos - antes;
+  }
+
+  it("suena una vez al llegar", async () => expect(await terminar()).toBe(AVANCE + EXITO));
+
+  it("en silencio, nada", async () => {
+    localStorage.setItem(CLAVE, "off");
+    expect(await terminar()).toBe(0);
+  });
+});
+
 describe("una edición", () => {
   const trabajo = (id: string, estado: string, resultado: unknown) => ({ id, tipo: "reelkit", estado, progreso: 1, paso: null, resultado });
   const versiones = async () => (await import("@/componentes/BVersiones")).BVersiones;

@@ -11,7 +11,7 @@ import { confeti } from "@/lib/confeti";
 import { marcaApp } from "@/lib/marca-app";
 import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
-import { iniciarSonidos, Sfx } from "@/lib/sfx";
+import { iniciarSonidos, Sfx, sonar } from "@/lib/sfx";
 import { EVENTO_LOGO, LogoMaestria } from "./Cabecera";
 import { useIdioma } from "./Idioma";
 import { ClaveRecuperacion, FormCuenta, Onboarding, PasoConexiones, PasoUbicacion } from "./Onboarding";
@@ -99,7 +99,10 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
   }, []);
   useEffect(() => {
     titulo.current?.focus();
-    if (paso === FIN) confeti();
+    if (paso === FIN) {
+      confeti();
+      sonar("onboarding", "fin");
+    }
   }, [paso]);
 
   // 5B.8: cada paso de la marca enseña al momento cómo queda la app (nombre y logo arriba, color en los botones), sin guardarlo aún.
