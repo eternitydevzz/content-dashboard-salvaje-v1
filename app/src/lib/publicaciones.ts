@@ -894,7 +894,7 @@ async function publicarEnZernio(
       try {
         // Lo que se mandó la otra vez (publicacion.texto); en las de antes de la 0011, el texto de ahora.
         const enviado = (db.prepare("SELECT texto FROM publicacion WHERE id = ?").get(id) as { texto: string | null }).texto;
-        hallada = await zernio.buscarDuplicado({ cuentaId: p.zernio_cuenta_id, texto: enviado ?? p.pedido.texto, desde: creadoEn(db, id), descartar: deOtraPublicacion(db, id) });
+        hallada = await zernio.buscarDuplicado({ externalId: id, cuentaId: p.zernio_cuenta_id, texto: enviado ?? p.pedido.texto, desde: creadoEn(db, id), descartar: deOtraPublicacion(db, id) });
       } catch (e) {
         if (e instanceof ErrorIntegracion && e.codigo === "sin_conexion") {
           // Regla 22: sin red → 503 sin_conexion, a Logs, y la publicación queda como estaba (no se ha enviado nada).
@@ -948,7 +948,7 @@ async function publicarEnZernio(
       let hallada: Awaited<ReturnType<typeof zernio.buscarDuplicado>> = null;
       let fallo = "";
       try {
-        hallada = await zernio.buscarDuplicado({ cuentaId: p.zernio_cuenta_id, texto: p.pedido.texto, desde: creadoEn(db, id), descartar: deOtraPublicacion(db, id) });
+        hallada = await zernio.buscarDuplicado({ externalId: id, cuentaId: p.zernio_cuenta_id, texto: p.pedido.texto, desde: creadoEn(db, id), descartar: deOtraPublicacion(db, id) });
       } catch (e) {
         fallo = e instanceof Error ? e.message : String(e);
       }
@@ -970,7 +970,7 @@ async function publicarEnZernio(
     let fase: "subida" | "envio" = "subida";
     const sinValidar = { avisos: [] as string[], avisos_en: [] as string[] }; // A2: si la validación previa no se pudo hacer
     try {
-      // C7: un carrusel sube cada JPG en orden (presign + PUT, image/jpeg) y manda las imágenes en ese orden.
+      // C7: un carrusel sube cada JPG en orden (image/jpeg) y manda las imágenes en ese orden.
       const medios: { videoUrl?: string; imagenes?: string[] } = {};
       if (p.pedido.carrusel_id) {
         medios.imagenes = [];
@@ -1103,7 +1103,7 @@ export async function resolverDudosas(
     let hallada: Awaited<ReturnType<typeof zernio.buscarDuplicado>>;
     try {
       // El mismo texto que busca el reintento: el enviado; en las de antes de la 0011, la descripción.
-      hallada = await zernio.buscarDuplicado({ cuentaId: d.zernio_cuenta_id!, texto: d.texto ?? d.descripcion ?? "", desde: d.creado_en, descartar: deOtraPublicacion(db, d.id) });
+      hallada = await zernio.buscarDuplicado({ externalId: d.id, cuentaId: d.zernio_cuenta_id!, texto: d.texto ?? d.descripcion ?? "", desde: d.creado_en, descartar: deOtraPublicacion(db, d.id) });
     } catch (e) {
       fallo ??= e instanceof Error ? e.message : String(e);
       continue;

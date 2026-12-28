@@ -19,15 +19,17 @@ export const ESPERAS_SEGUIMIENTO_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 /**
  * Aplica a una publicación `pendiente` lo que dice Zernio. Devuelve el estado nuevo, o null si no cambia
  * (programada, en cola, publicándose). `sitio`: dónde queda el error en Logs si falló.
+ * Solo si la publicación sigue pendiente de ESE post: una respuesta que llega tarde, de un envío anterior, no toca el nuevo.
  */
 export function aplicarEstadoPost(db: Database.Database, ids: Ids, publicacionId: string, post: PostZernio, sitio: string): "publicada" | "fallida" | null {
+  const antes = db.prepare("SELECT estado, publicada_en, zernio_post_id FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; publicada_en: string | null; zernio_post_id: string | null } | undefined;
+  if (antes?.estado !== "pendiente" || antes.zernio_post_id !== post.id) return null;
   const t = ahoraIso();
   const fallos = (post.platforms ?? []).filter((x) => x.status === "failed");
   // «cancelled»: la cuenta se desconectó antes de salir. Sin esto quedaría pendiente para siempre.
   if (post.status === "failed" || post.status === "partial" || post.status === "cancelled" || fallos.length) {
     const motivo = fallos.map((x) => `${x.platform ?? "?"}: ${x.error?.message ?? "sin motivo"}`).join("; ") || `estado ${post.status}`;
     const e = registrarError(db, { ...ids, sitio, texto: `Zernio no pudo publicar ${post.id}: ${motivo}` });
-    const antes = db.prepare("SELECT estado, publicada_en, zernio_post_id FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; publicada_en: string | null; zernio_post_id: string | null } | undefined;
     db.prepare("UPDATE publicacion SET estado = 'fallida', error_id = ?, actualizado_en = ? WHERE id = ?").run(e.id, t, publicacionId);
     alQuedarFallida(db, publicacionId, antes); // T4: si estaba en el central como programada, sube como fallida
     return "fallida";

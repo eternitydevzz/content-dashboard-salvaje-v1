@@ -373,4 +373,18 @@ describe("6.2: reintentos con la API v2", () => {
     expect((await (await sinSimular(f, () => confirmar(token))).json()).publicacion).toMatchObject({ id, estado: "publicada", zernio_post_id: "PZ" });
     expect(envios(f)).toHaveLength(0);
   });
+
+  it("externalId: un envío dudoso se encuentra por nuestro id aunque Zernio guarde otro texto → 0 reenvíos", async () => {
+    const token = await tokenDe(await vistaPrevia({ version_id: version, cuenta_social_id: cuenta, tipo: "trial" }));
+    const primero = zernio(grabada(500, {}));
+    await sinSimular(primero, () => confirmar(token));
+    const { id } = (await lista())[0];
+    expect((envios(primero)[0].cuerpo as { externalId?: string }).externalId).toBe(id);
+    const otra = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const llego = { id: "PEXT", externalId: id, content: "otro texto", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
+    const f = zernio(PUBLICADO, grabada(200, { ...(vacia.cuerpo as object), data: [llego] }));
+    expect((await (await sinSimular(f, () => confirmar(otra))).json()).publicacion).toMatchObject({ id, estado: "publicada", zernio_post_id: "PEXT" });
+    expect(envios(f)).toHaveLength(0);
+    expect(f.llamadas[0].url.searchParams.get("externalId")).toBe(id);
+  });
 });

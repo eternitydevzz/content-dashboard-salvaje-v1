@@ -50,8 +50,9 @@ function horaDeProgramadaSimulada(id: string): number | null {
  * simulada del central (functions/metricas-hora/manejador.ts) sigue la misma regla.
  */
 export const SEPARADOR_ID_SIMULADO = '~';
-function idSimulado(base: string): string {
-  return `${base}${SEPARADOR_ID_SIMULADO}${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+/** En otra red que no sea Instagram, el sufijo empieza por ella («~tiktok-…»): así postSimulado da su enlace. */
+function idSimulado(base: string, plataforma: PlataformaZernio): string {
+  return `${base}${SEPARADOR_ID_SIMULADO}${plataforma === 'instagram' ? '' : `${plataforma}-`}${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 /** El id de la grabada de un id simulado (el mismo id si no lo es). */
 export function baseDeIdSimulado(id: string): string {
@@ -99,9 +100,9 @@ export interface PedidoPublicacion {
   /** accountId de Zernio (cuenta_social.zernio_cuenta_id). */
   cuentaId: string;
   texto: string;
-  /** Un Reel: la publicUrl del vídeo. Va esto o `imagenes`, nunca los dos. */
+  /** Un Reel: la url del vídeo ya subido. Va esto o `imagenes`, nunca los dos. */
   videoUrl?: string;
-  /** Un carrusel (C7): las publicUrl de las imágenes (JPG o PNG), en el orden en que se verán; de 1 a 20. Sin Trial. */
+  /** Un carrusel (C7): las url de las imágenes (JPG o PNG), en el orden en que se verán; de 1 a 20. Sin Trial. */
   imagenes?: string[];
   /** null = Reel normal; MANUAL o SS_PERFORMANCE = Trial Reel (solo lo ven no seguidores). Con imágenes, siempre null. */
   trial: EstrategiaTrial | null;
@@ -109,7 +110,10 @@ export interface PedidoPublicacion {
   plataforma?: PlataformaZernio;
   /** YouTube: el título del Short (platformOptions.title). NO VERIFICADO con una cuenta real. */
   titulo?: string;
-  /** UUID por publicación lógica; se guarda con la publicación y se repite si se reenvía. */
+  /**
+   * El id de la publicación (o del fijado) en la app: no cambia si se reenvía. Va también como `externalId`, para poder
+   * preguntar luego a Zernio por ella (buscarDuplicado).
+   */
   claveIdempotencia: string;
   /** Sin esto se publica ya (publishNow). */
   programadaPara?: string;
@@ -130,6 +134,8 @@ export interface ResultadoPublicacion {
 
 export interface PostZernio {
   id: string;
+  /** El id que le dimos nosotros al crearla; null si no se le dio (las de antes de esto, o hechas en Zernio). */
+  externalId?: string | null;
   content?: string | null;
   /** draft, pending_approval, scheduled, publishing, published, partial, failed o cancelled (guía post-lifecycle). */
   status?: string;
@@ -138,7 +144,6 @@ export interface PostZernio {
   created_at?: string | number;
   /** v2 solo la da por plataforma; aquí, la de una programada simulada. */
   publishedAt?: string;
-  mediaItems?: { type?: string; url?: string }[];
   /** Por plataforma: publishedAt = hora real; removedFromPlatformAt = ya no está en la red. */
   platforms?: { platform?: string; accountId?: string; status?: string; platformPostUrl?: string | null; error?: { message?: string } | null; publishedAt?: string | null; removedFromPlatformAt?: string | null }[];
 }
@@ -187,6 +192,15 @@ export function retiradaEn(p: PostZernio): string | null {
 /** Zernio no lo publicó ni lo publicará: falló, o se canceló (cuenta desconectada o copias quitadas). */
 const sinSalir = (status: string | undefined) => status === 'failed' || status === 'cancelled';
 
+/** Enlaces de mentira de un post simulado ya publicado, uno por red. */
+const ENLACES_SIMULADOS: Record<string, string> = {
+  instagram: 'https://www.instagram.com/reel/ABC123xyz/',
+  carrusel: 'https://www.instagram.com/p/CAR123xyz/',
+  tiktok: 'https://www.tiktok.com/@john.clips/video/7451234567890123456',
+  youtube: 'https://www.youtube.com/shorts/AbCdEfGhIjK',
+  facebook: 'https://www.facebook.com/reel/1234567890123456',
+};
+
 /**
  * Solo en simulación (H43, P3-4): cómo está un post creado por el cliente simulado, según su id. Una programada sigue
  * «scheduled» hasta su hora y sale publicada a esa hora; las demás ya están publicadas. null si el id no es simulado.
@@ -197,7 +211,9 @@ function postSimulado(id: string): PostZernio | null {
   if (hora !== null && hora > Date.now()) return { id, status: 'scheduled', platforms: [{ platform: 'instagram', status: 'pending' }] };
   const publishedAt = new Date(hora ?? Date.now()).toISOString();
   const post = structuredClone(obtenerPost.cuerpo) as PostZernio;
-  return { ...post, id, publishedAt, platforms: post.platforms!.map((x) => ({ ...x, publishedAt })) };
+  const red = /~(tiktok|youtube|facebook)-/.exec(id)?.[1] ?? 'instagram';
+  const platformPostUrl = ENLACES_SIMULADOS[baseDeIdSimulado(id) === crearPostCarrusel.cuerpo.id ? 'carrusel' : red];
+  return { ...post, id, publishedAt, platforms: post.platforms!.map((x) => ({ ...x, platform: red, publishedAt, platformPostUrl })) };
 }
 
 function traducirError(status: number, cuerpo: unknown) {
@@ -312,6 +328,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       content: p.texto,
       mediaItems,
       platforms: [destino],
+      externalId: p.claveIdempotencia,
     };
     if (p.programadaPara) {
       cuerpo.scheduledFor = p.programadaPara;
@@ -376,7 +393,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       ? `${ID_POST_PROGRAMADO_SIMULADO}${SEPARADOR_PROGRAMADA}${new Date(p.programadaPara).toISOString()}`
       : txt(post.id);
     // Solo en simulación: la grabada trae siempre el mismo id; cada post creado recibe el suyo.
-    const postId = simular && grabado ? idSimulado(grabado) : grabado;
+    const postId = simular && grabado ? idSimulado(grabado, plataforma) : grabado;
     return {
       postId,
       estado,
@@ -389,28 +406,39 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
   }
 
   /** Una página de GET /posts, lo último creado primero; `cursor`, el de la página anterior (null = no hay más). */
-  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string }): Promise<{ posts: PostZernio[]; cursor: string | null }> {
-    const { data, cursor } = await leerPagina<PostZernio>('/posts', { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, cursor: a.cursor });
+  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string; externalId?: string }): Promise<{ posts: PostZernio[]; cursor: string | null }> {
+    const { data, cursor } = await leerPagina<PostZernio>('/posts', { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, externalId: a.externalId, cursor: a.cursor });
     return { posts: data, cursor };
   }
 
   /**
    * Antes de reenviar una publicación fallida (botón manual, nunca automático): ¿ya está en Zernio?
-   * Coincide por cuenta + texto (+ vídeo, o todas las imágenes de un carrusel, si se dan); ignora las que Zernio marca como fallidas o canceladas.
+   * Primero por `externalId` (nuestro id; list-posts: «Your own id for the post, matched exactly»). Si no aparece, porque
+   * se envió antes de mandarlo, coincide por cuenta + texto; ignora las que Zernio marca como fallidas o canceladas.
    * FR-028b (H2): el post tiene que haberse creado después de `desde` (cuándo se creó la publicación en la app), con un
    * margen de 2 min por si los relojes no cuadran. Uno con fecha anterior (la misma descripción de hace días, o texto
    * vacío) es de otra publicación: no se toma. La fecha se lee de
    * `createdAt` o `created_at`, en ISO o epoch (s o ms). Si hay un candidato (cuenta, texto, no fallido) cuya fecha no se
    * puede leer y ninguno seguro, FALLA CERRADO: lanza `fecha_ilegible` (no devuelve null), para que nadie la reenvíe.
-   * Las respuestas grabadas no traen la clave de idempotencia ni otro dato que ate el post a esta publicación.
    * Mira toda la lista de la cuenta. Si llega al tope de páginas sin acabarla, FALLA CERRADO: `busqueda_incompleta`.
    * `descartar`: ids que no valen (ya son de otra publicación de la app); se sigue buscando como si no estuvieran.
    */
-  async function buscarDuplicado(a: { cuentaId: string; texto: string; desde: string; videoUrl?: string; imagenes?: string[]; maxPaginas?: number; descartar?: (id: string) => boolean }) {
-    const max = a.maxPaginas ?? MAX_PAGINAS_DUPLICADO;
+  async function buscarDuplicado(a: { externalId?: string; cuentaId: string; texto: string; desde: string; descartar?: (id: string) => boolean }) {
+    const max = MAX_PAGINAS_DUPLICADO;
     const limite = Date.parse(a.desde) - MARGEN_DUPLICADO_MS;
+    const incompleta = () => new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
     let dudoso = false;
     let cursor: string | null | undefined;
+    if (a.externalId) {
+      for (let pagina = 1; cursor !== null && pagina <= max; pagina++) {
+        const lote = await listarPublicaciones({ cursor, limite: 100, externalId: a.externalId });
+        const suya = lote.posts.find((p) => p.externalId === a.externalId && !sinSalir(p.status));
+        if (suya) return suya;
+        cursor = lote.cursor;
+      }
+      if (cursor !== null) throw incompleta();
+      cursor = undefined;
+    }
     for (let pagina = 1; cursor !== null && pagina <= max; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100, cuentaId: a.cuentaId });
       cursor = lote.cursor;
@@ -420,9 +448,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
           !sinSalir(p.status) &&
           !a.descartar?.(p.id) &&
           (p.content ?? '').trim() === a.texto.trim() &&
-          (p.platforms ?? []).some((x) => x.accountId === a.cuentaId && !sinSalir(x.status)) &&
-          (!a.videoUrl || (p.mediaItems ?? []).some((m) => m.url === a.videoUrl)) &&
-          (!a.imagenes?.length || a.imagenes.every((u) => (p.mediaItems ?? []).some((m) => m.url === u))),
+          (p.platforms ?? []).some((x) => x.accountId === a.cuentaId && !sinSalir(x.status)),
       );
       for (const p of candidatos) {
         const t = fechaDePost(p);
@@ -433,7 +459,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     if (dudoso) {
       throw new ErrorIntegracion('zernio', 'fecha_ilegible', 'Zernio tiene una publicación igual en esa cuenta, pero no puedo leer su fecha para saber si es esta.');
     }
-    if (cursor !== null) throw new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
+    if (cursor !== null) throw incompleta();
     return null;
   }
 
@@ -441,7 +467,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
    * Regla 37: las publicaciones de Zernio con esos ids (para saber si una `pendiente` ya salió o falló).
    * Pagina GET /posts con un tope; lo que no aparezca en esas páginas no se devuelve.
    */
-  async function buscarPublicaciones(a: { ids: string[]; maxPaginas?: number }): Promise<PostZernio[]> {
+  async function buscarPublicaciones(a: { ids: string[] }): Promise<PostZernio[]> {
     const faltan = new Set(a.ids);
     const halladas: PostZernio[] = [];
     if (simular) {
@@ -450,9 +476,8 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
         if (post && faltan.delete(id)) halladas.push(post);
       }
     }
-    const max = a.maxPaginas ?? 5;
     let cursor: string | null | undefined;
-    for (let pagina = 1; cursor !== null && pagina <= max && faltan.size; pagina++) {
+    for (let pagina = 1; cursor !== null && pagina <= 5 && faltan.size; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100 });
       cursor = lote.cursor;
       for (const p of lote.posts) if (faltan.delete(p.id)) halladas.push(p);
@@ -499,8 +524,8 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
    * `ids` solo cuenta en modo simulado: la grabada trae un solo post, y cada id pedido que sea de un post simulado de esa
    * grabada («<externalPostId o postId>~…») recibe sus mismas cifras con su propio id (en la primera página).
    */
-  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; perfilId?: string; cursor?: string; ids?: string[] }): Promise<{ posts: AnaliticaPost[]; cursor: string | null }> {
-    const lote = await leerPagina<Record<string, unknown>>('/metrics/posts', { syncStatus: 'synced', platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, profileId: a.perfilId, limit: 50, cursor: a.cursor });
+  async function leerAnaliticas(a: { plataforma: string; desde: string; hasta: string; cursor?: string; ids?: string[] }): Promise<{ posts: AnaliticaPost[]; cursor: string | null }> {
+    const lote = await leerPagina<Record<string, unknown>>('/metrics/posts', { syncStatus: 'synced', platform: a.plataforma, fromDate: a.desde, toDate: a.hasta, limit: 50, cursor: a.cursor });
     let filas = lote.data;
     if (simular && a.ids?.length && !a.cursor) {
       const copias = a.ids.flatMap((id) => {
@@ -571,8 +596,11 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       });
     const [dias, total, anterior] = await Promise.all([leer(a, 'day', 'dias'), leer(a, 'total', 'total'), leer(antes, 'total', 'anterior')]);
     const seg = (f: (typeof total)[number] | undefined) => (f ? { actual: f.actual, ganados: f.ganados } : null);
+    // Un día sin recuento puede llegar vacío o faltar: va a 0, como en v1, para que el gráfico tenga todos los días.
+    const porDia = new Map(dias.map((d) => [d.dia, d.ganados ?? 0]));
+    const ventana = Array.from({ length: Math.round((Date.parse(a.hasta) - inicio) / DIA_MS) + 1 }, (_, i) => dia(inicio + i * DIA_MS));
     return {
-      dias: dias.flatMap((d) => (d.dia ? [{ dia: d.dia, ganados: d.ganados }] : [])),
+      dias: dias.length ? ventana.map((d) => ({ dia: d, ganados: porDia.get(d) ?? 0 })) : [],
       seguidores: seg(total[0]),
       antes: seg(anterior[0]),
     };

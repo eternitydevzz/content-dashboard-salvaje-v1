@@ -493,6 +493,16 @@ describe("fijados en Zernio (P4-3)", () => {
     expect(envios()).toHaveLength(1);
   });
 
+  it("externalId: un fijado dudoso se encuentra por nuestro id aunque el texto no coincida → 0 reenvíos", async () => {
+    crear = () => g(500, {});
+    const id = await unFijado("Frase dudosa");
+    await publicarIds([id]);
+    expect((envios()[0].cuerpo as { externalId?: string }).externalId).toBe(id);
+    posts = [{ ...enZernio("PEXT", "otro texto"), externalId: id }];
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PEXT" });
+    expect(envios()).toHaveLength(1);
+  });
+
   it("dudoso y Zernio no deja comprobarlo: sigue dudoso y no se reenvía", async () => {
     crear = () => g(500, {});
     const id = await unFijado();
@@ -526,6 +536,40 @@ describe("fijados en Zernio (P4-3)", () => {
     porId.PCAN = { id: "PCAN", status: "cancelled", platforms: [{ platform: "instagram", status: "cancelled" }] };
     await fijados.GET(peticion("GET", "/api/fijados", { cookie }));
     expect(fila(id)).toMatchObject({ estado: "fallida", zernio_post_id: null });
+  });
+
+  it("si mientras se mira en Zernio el fijado se reenvía, la respuesta del envío viejo no toca el nuevo", async () => {
+    crear = () => g(202, { id: "VIEJO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
+    const id = await unFijado();
+    await publicarIds([id]);
+    porId.VIEJO = { get id() { db.prepare("UPDATE fijado SET zernio_post_id = 'NUEVO' WHERE id = ?").run(id); return "VIEJO"; }, status: "failed", platforms: [] };
+    await fijados.GET(peticion("GET", "/api/fijados", { cookie }));
+    expect(fila(id)).toMatchObject({ estado: "en_zernio", zernio_post_id: "NUEVO" });
+  });
+
+  it("un dudoso de una cuenta que se publica en otra: se busca en la SUYA; si está, queda como suyo y no se envía a la otra", async () => {
+    crear = () => g(500, {});
+    const id = await unFijado("Frase dudosa");
+    await publicarIds([id]);
+    const otra = crearCuenta(db, { marca_id, persona_id }, "otra_ig");
+    db.prepare("UPDATE cuenta_social SET zernio_cuenta_id = 'ZC_OTRA' WHERE id = ?").run(otra);
+    const enOtra = async () => (await publicarConToken(cookie, { ids: [id], cuenta_social_id: otra })).json();
+    const bien = lista;
+    lista = () => g(500, {}); // sin poder mirar: sigue dudoso y sigue siendo de su cuenta
+    expect((await enOtra()).fijados[0]).toMatchObject({ estado: "dudoso", cuenta_social_id: cuenta });
+    lista = bien;
+    posts = [enZernio("PSUYO", "Frase dudosa")];
+    expect((await enOtra()).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PSUYO", cuenta_social_id: cuenta });
+    expect(envios()).toHaveLength(1);
+  });
+
+  it("Zernio lo acepta pero no da su id: queda dudoso (no «en Zernio» para siempre) y se busca antes de reenviarlo", async () => {
+    crear = () => g(202, {});
+    const id = await unFijado("Sin id");
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "dudoso", zernio_post_id: null, error: expect.any(String) });
+    posts = [enZernio("PID", "Sin id")];
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PID" });
+    expect(envios()).toHaveLength(1);
   });
 
   it("un 409 (ya estaba publicada) cuenta como hecho: con su post queda publicado, no «Falló»", async () => {
@@ -622,7 +666,7 @@ describe("fijados en Zernio (P4-3)", () => {
       expect(v.avisos_en.join()).toMatch(/in doubt/);
       const antes = f.llamadas.length;
       const r = await publicarIds([id]);
-      expect(f.llamadas.slice(antes).map((l) => l.metodo)).toEqual(["GET"]);
+      expect(f.llamadas.slice(antes).map((l) => l.metodo)).toEqual(["GET", "GET"]); // por nuestro id y por texto
       expect(envios()).toHaveLength(1); // solo el primero, el de v1
       expect(r.fijados[0]).toMatchObject({ estado: "dudoso", error: expect.stringMatching(/crea una publicación nueva[\s\S]*create a new post/) });
       expect(r.fijados[0]).not.toHaveProperty("zernio_api");

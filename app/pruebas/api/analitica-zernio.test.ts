@@ -43,8 +43,12 @@ describe("leerAnaliticaZernio", () => {
     const a = await leerAnaliticaZernio(db, ids, { fetch: f.fetch, simular: false, ahora: hoy });
     expect(a).toEqual({
       horas: [{ dia: 2, hora: 18, interaccion: 510.3, publicaciones: 15 }],
-      seguidores: { dias: [{ dia: "2026-12-20", ganados: 3 }], seguidores: { actual: 1250, ganados: 18 }, antes: { actual: 1232, ganados: 12 } },
+      seguidores: { dias: expect.any(Array), seguidores: { actual: 1250, ganados: 18 }, antes: { actual: 1232, ganados: 12 } },
     });
+    // Los 30 días de la ventana, en orden; los que Zernio no da, a 0.
+    expect(a.seguidores!.dias).toHaveLength(30);
+    expect(a.seguidores!.dias.slice(-2)).toEqual([{ dia: "2026-12-20", ganados: 3 }, { dia: "2026-12-21", ganados: 0 }]);
+    expect(a.seguidores!.dias[0]).toEqual({ dia: "2026-11-22", ganados: 0 });
     const ventanas = f.llamadas.filter((l) => l.url.pathname === "/v2/metrics/accounts").map(({ url: { searchParams: q } }) => [q.get("granularity"), q.get("fromDate"), q.get("toDate")].join(" "));
     expect(ventanas.sort()).toEqual(["day 2026-11-22 2026-12-21", "total 2026-10-23 2026-11-21", "total 2026-11-22 2026-12-21"]);
   });

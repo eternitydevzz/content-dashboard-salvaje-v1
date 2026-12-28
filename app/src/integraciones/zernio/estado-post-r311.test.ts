@@ -1,5 +1,5 @@
-// R3-11 (12-dic): lo que Zernio dice de una publicación ya enviada. Forma sacada de https://zernio.com/openapi.json
-// y, desde la 6.2, de docs.zernio.com/v2/posts/get-post (la publicación en la raíz, con `id`).
+// R3-11 (12-dic): lo que Zernio dice de una publicación ya enviada. Forma sacada de
+// docs.zernio.com/v2/posts/get-post (la publicación en la raíz, con `id`).
 import { describe, expect, it } from 'vitest';
 import { crearClienteZernio, horaPublicacion, retiradaEn, type PostZernio } from './cliente';
 import { fetchFalso } from '../comun/fetch-falso';

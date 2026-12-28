@@ -24,7 +24,7 @@ export function traducirErrorZernio(texto: string | null | undefined): { es: str
 
 // ── A2 · Errores de Zernio por código → mensaje y acción ──
 // Idea de la clasificación de cogsend/cogsend@743dd91 (src/lib/server/zernio.ts, `zernioHttpError`, MIT, Copyright (c) 2026
-// DeepakNess): versión propia, sin copiar código. Códigos de https://zernio.com/openapi.json (consultado el 21-dic-2026).
+// DeepakNess): versión propia, sin copiar código. Códigos de docs.zernio.com/v2/errors y guides/error-handling.
 // Ninguna acción reintenta sola (FR-028b): solo le dicen a la persona qué hacer.
 
 export type AccionZernio = "reconectar_cuenta" | "revisar_clave" | "esperar" | "cambiar_contenido" | "revisar_facturacion";

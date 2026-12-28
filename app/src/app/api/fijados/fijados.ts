@@ -330,36 +330,38 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
     for (const f of frescas) {
       // Ya publicado, o ya en Zernio (con id): no se reenvía nunca.
       if (f.estado === "publicada" || f.estado === "en_zernio") continue;
+      // La cuenta a la que se envió la otra vez: la duda es de esa, aunque ahora se pida publicarlo en otra.
+      const suya = (f.cuenta_social_id && (db.prepare("SELECT id, zernio_cuenta_id FROM cuenta_social WHERE id = ? AND zernio_cuenta_id IS NOT NULL").get(f.cuenta_social_id) as { id: string; zernio_cuenta_id: string } | undefined)) || cuenta;
       const fallar = (motivo: string, enDudaYa = esDudoso(f)) => {
         const texto = (enDudaYa ? MARCA_EN_DUDA : "") + motivo;
         actualizar.run("fallida", cuenta.id, null, null, texto.slice(0, 500), ahoraIso(), f.id);
         registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
       };
       const enDuda = (texto: string) => {
-        actualizar.run("dudoso", cuenta.id, null, f.publicada_en, texto.slice(0, 500), ahoraIso(), f.id);
+        actualizar.run("dudoso", suya.id, null, f.publicada_en, texto.slice(0, 500), ahoraIso(), f.id);
         registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
       };
-      const guardar = (estado: "en_zernio" | "publicada", postId: string | null, cuando: string | null, nota: string | null = null) => {
-        actualizar.run(estado, cuenta.id, postId, cuando, nota, ahoraIso(), f.id);
-        subirAlCentral(db, { id: f.id, marca_id, persona_id, cuenta_social_id: cuenta.id }, estado, postId, cuando);
+      const guardar = (estado: "en_zernio" | "publicada", postId: string | null, cuando: string | null, nota: string | null = null, cuentaId = cuenta.id) => {
+        actualizar.run(estado, cuentaId, postId, cuando, nota, ahoraIso(), f.id);
+        subirAlCentral(db, { id: f.id, marca_id, persona_id, cuenta_social_id: cuentaId }, estado, postId, cuando);
       };
       /** El post de Zernio que ya es este fijado: publicado → publicada; si no, en_zernio (con su hora si estaba programado). */
-      const guardarHallado = (post: PostZernio, programada: string | null) =>
-        post.status === "published" ? guardar("publicada", post.id, horaPublicacion(post) ?? ahoraIso()) : guardar("en_zernio", post.id, programada);
-      const buscar = () => zernio.buscarDuplicado({ cuentaId: cuenta.zernio_cuenta_id!, texto: f.frase, desde: f.creado_en, descartar: deOtroFijado(db, f.id) });
+      const guardarHallado = (post: PostZernio, programada: string | null, cuentaId = cuenta.id) =>
+        post.status === "published" ? guardar("publicada", post.id, horaPublicacion(post) ?? ahoraIso(), null, cuentaId) : guardar("en_zernio", post.id, programada, null, cuentaId);
+      const buscar = (cuentaId: string) => zernio.buscarDuplicado({ externalId: f.id, cuentaId, texto: f.frase, desde: f.creado_en, descartar: deOtroFijado(db, f.id) });
       try {
         // Ya enviado otra vez (dudoso, o fallido): antes de reenviarlo, ¿lo tiene Zernio? Si no se puede saber, no se reenvía.
         if (f.cuenta_social_id && (f.estado === "dudoso" || f.estado === "fallida")) {
           let hallado: PostZernio | null;
           try {
-            hallado = await buscar();
+            hallado = await buscar(suya.zernio_cuenta_id);
           } catch (e) {
             // Un fallo claro sigue siendo un fallo claro: si pasara a dudoso, en otra versión ya no se podría reintentar.
             (esDudoso(f) ? enDuda : fallar)(`No pude comprobar en Zernio si este fijado ya estaba (${(e as Error)?.message || String(e)}). No lo reenvío para no duplicarlo: inténtalo en unos minutos.`);
             continue;
           }
           if (hallado) {
-            guardarHallado(hallado, f.publicada_en);
+            guardarHallado(hallado, f.publicada_en, suya.id);
             continue;
           }
         }
@@ -408,12 +410,19 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
           }
           let hallado: PostZernio | null = null;
           try {
-            hallado = await buscar();
+            hallado = await buscar(cuenta.zernio_cuenta_id);
           } catch {
             /* sin id: queda publicado igualmente */
           }
           if (hallado) guardarHallado(hallado, programada);
           else guardar("publicada", null, ahoraIso(), "Zernio dice que esta imagen ya estaba en la cuenta (409), pero no encontré su publicación.");
+          continue;
+        }
+        if (!r.postId) {
+          // Aceptado sin decir su id: no se podría seguir. Dudoso: el siguiente «Publicar» lo busca antes de reenviarlo.
+          const texto = "Zernio recibió esta imagen pero no dijo cuál es su publicación: no sé si ha salido.";
+          actualizar.run("dudoso", cuenta.id, null, programada, texto, ahoraIso(), f.id);
+          registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
           continue;
         }
         if (r.estado === "publicada") guardar("publicada", r.postId, r.publicadaEn ?? ahoraIso());
@@ -491,16 +500,16 @@ export async function actualizarFijadosEnZernio(db: Database.Database, marca_id:
       registrarError(db, { marca_id, persona_id, sitio: "fijados.actualizar", texto: `No pude mirar en Zernio los fijados pendientes: ${(e as Error)?.message || String(e)}` });
       return;
     }
-    const sigue = "id = ? AND estado = 'en_zernio'";
+    const sigue = "id = ? AND estado = 'en_zernio' AND zernio_post_id = ?"; // y no se ha reenviado mientras se miraba
     const ids = { id: f.id, marca_id, persona_id, cuenta_social_id: f.cuenta_social_id };
     if (post?.status === "published") {
       const cuando = horaPublicacion(post) ?? ahoraIso();
-      if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id).changes) {
+      if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id, f.zernio_post_id).changes) {
         subirAlCentral(db, ids, "publicada", f.zernio_post_id, cuando);
       }
     } else if (post?.status === "failed" || post?.status === "partial" || post?.status === "cancelled") {
       const motivo = (post.platforms ?? []).map((x) => x.error?.message).filter(Boolean).join("; ") || "Zernio no pudo publicarlo.";
-      if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id).changes) {
+      if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id, f.zernio_post_id).changes) {
         subirAlCentral(db, ids, "fallida", f.zernio_post_id, null); // estaba en el central como pendiente
       }
     }

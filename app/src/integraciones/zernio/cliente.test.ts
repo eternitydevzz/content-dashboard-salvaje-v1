@@ -94,6 +94,7 @@ describe('Zernio · crear publicación (Trial Reel)', () => {
         },
       ],
       publishNow: true,
+      externalId: pedido.claveIdempotencia,
     });
     // 202: Zernio la acepta y aún no ha salido. La cierra la consulta de estado.
     expect(r).toMatchObject({ postId: '65f1c0a9e2b5af0012ab34cd', estado: 'pendiente', duplicado: false, url: null, status: 202 });
@@ -259,13 +260,12 @@ describe('Zernio · listar publicaciones y evitar duplicados', () => {
     expect(r.cursor).toBeNull();
   });
 
-  it('encuentra un duplicado por cuenta + texto + vídeo y no cuenta los fallidos', async () => {
+  it('encuentra un duplicado por cuenta + texto y no cuenta los fallidos', async () => {
     const { c } = cliente(() => listarPosts);
     const desde = '2026-12-08T17:59:00Z';
     const ya = await c.buscarDuplicado({
       cuentaId: '66b2e19d8c3f5a7e9d0b1c2d',
       texto: 'Texto del Trial Reel de prueba',
-      videoUrl: presign.cuerpo.url,
       desde,
     });
     expect(ya?.id).toBe('65f1c0a9e2b5af0012ab34cd');
@@ -335,6 +335,27 @@ describe('Zernio · buscarDuplicado mira toda la lista (6.2)', () => {
   it.each([{}, { data: [] }, { posts: [], pagination: { page: 1, pages: 1 } }, { data: [], pagination: { nextCursor: null, hasMore: true } }])('una respuesta sin lista o sin paginación legible (%j) lanza: no se lee como «no está»', async (cuerpo) => {
     const { c } = cliente(() => ({ _origen: 'prueba', status: 200, cuerpo }));
     await expect(c.buscarDuplicado(a)).rejects.toMatchObject({ codigo: 'respuesta_rara' });
+  });
+
+  describe('externalId: nuestro id, primero', () => {
+    const suyo = { ...mio, id: 'POR-ID', externalId: 'PUB1', content: 'Zernio cambió el texto', createdAt: undefined };
+
+    it('la encuentra aunque no coincidan el texto ni la fecha, y no mira la lista entera', async () => {
+      const { c, llamadas } = cliente((_m, u) => lista(u.searchParams.get('externalId') === 'PUB1' ? [suyo] : [], null));
+      expect((await c.buscarDuplicado({ ...a, externalId: 'PUB1' }))?.id).toBe('POR-ID');
+      expect(llamadas).toHaveLength(1);
+    });
+
+    it('si no está (o la que está falló, o es de otro id), sigue con la búsqueda por texto y fecha', async () => {
+      const { c, llamadas } = cliente((_m, u) => lista(u.searchParams.has('externalId') ? [{ ...suyo, status: 'failed' }, { ...suyo, id: 'AJENA', externalId: 'OTRO' }] : [mio], null));
+      expect((await c.buscarDuplicado({ ...a, externalId: 'PUB1' }))?.id).toBe('MIO');
+      expect(llamadas).toHaveLength(2);
+    });
+
+    it('si esa búsqueda falla, lanza: no se lee como «no está»', async () => {
+      const { c } = cliente((_m, u) => (u.searchParams.has('externalId') ? error500 : lista([], null)));
+      await expect(c.buscarDuplicado({ ...a, externalId: 'PUB1' })).rejects.toMatchObject({ status: 500 });
+    });
   });
 
   it('las canceladas no cuentan', async () => {
@@ -454,6 +475,7 @@ describe('Zernio · carrusel de imágenes (C7)', () => {
       mediaItems: [{ type: 'image', url: IMAGENES[0] }, { type: 'image', url: IMAGENES[1] }],
       platforms: [{ platform: 'instagram', accountId: pedido.cuentaId }],
       publishNow: true,
+      externalId: pedido.claveIdempotencia,
     });
     expect(r).toMatchObject({ postId: '65f1c0a9e2b5af0012ab77ef', estado: 'pendiente' });
   });
@@ -479,12 +501,11 @@ describe('Zernio · carrusel de imágenes (C7)', () => {
     expect(r.postId!.startsWith(crearPostCarrusel.cuerpo.id)).toBe(true);
   });
 
-  it('buscarDuplicado también reconoce un carrusel por sus imágenes (todas)', async () => {
+  it('buscarDuplicado también reconoce un carrusel', async () => {
     const post = { ...crearPostCarrusel.cuerpo, createdAt: '2026-12-14T10:00:00Z' };
     const { c } = cliente(() => ({ _origen: 'prueba', status: 200, cuerpo: { data: [post], pagination: { nextCursor: null, hasMore: false } } }));
     const base = { cuentaId: '66b2e19d8c3f5a7e9d0b1c2d', texto: post.content, desde: '2026-12-14T09:59:00Z' };
-    expect((await c.buscarDuplicado({ ...base, imagenes: IMAGENES }))?.id).toBe(post.id);
-    expect(await c.buscarDuplicado({ ...base, imagenes: [IMAGENES[0], 'https://media.zernio.com/otra.jpg'] })).toBeNull();
+    expect((await c.buscarDuplicado(base))?.id).toBe(post.id);
   });
 });
 
@@ -505,5 +526,27 @@ describe('Zernio · solo v2 (6.5)', () => {
     const deZernio = llamadas.filter((l) => l.metodo !== 'PUT');
     expect(deZernio).toHaveLength(13); // 2 de la subida, 8 sueltas y 3 del panel
     expect(deZernio.filter((l) => !l.url.href.startsWith('https://api.zernio.com/v2/'))).toEqual([]);
+  });
+});
+
+describe('Zernio · modo simulado: el enlace es el de su red', () => {
+  const base = { cuentaId: 'Z1', texto: 't', videoUrl: 'u', trial: null, claveIdempotencia: 'k' };
+  it.each([
+    ['instagram', /instagram\.com\/reel/],
+    ['tiktok', /tiktok\.com/],
+    ['youtube', /youtube\.com/],
+    ['facebook', /facebook\.com/],
+  ] as const)('%s, publicada ya o programada', async (plataforma, enlace) => {
+    const c = crearClienteZernio({ simular: true });
+    for (const programadaPara of [undefined, '2026-12-01T10:00:00.000Z']) {
+      const { postId } = await c.crearPublicacion({ ...base, plataforma, programadaPara });
+      expect((await c.obtenerPublicacion(postId!))?.platforms).toMatchObject([{ platform: plataforma, platformPostUrl: expect.stringMatching(enlace) }]);
+    }
+  });
+
+  it('un carrusel, el de una publicación (/p/)', async () => {
+    const c = crearClienteZernio({ simular: true });
+    const { postId } = await c.crearPublicacion({ ...base, videoUrl: undefined, imagenes: ['https://x/1.jpg'] });
+    expect((await c.obtenerPublicacion(postId!))?.platforms?.[0].platformPostUrl).toMatch(/instagram\.com\/p\//);
   });
 });

@@ -55,13 +55,14 @@ describe('Zernio · panel con el periodo anterior (GET /v2/metrics/accounts)', (
   const fila = (date: string, followers: number | null, followersGrowth: number | null) => ({ date, metrics: { followers, followersGrowth } });
   const responder = (q: URLSearchParams) =>
     q.get('granularity') === 'day'
-      ? lista([fila('2026-12-06', 1237, 5), fila('2026-12-07', 1235, -2), fila('2026-12-08', null, null)])
+      ? lista([fila('2026-12-07', 1235, -2), fila('2026-12-08', null, null)])
       : q.get('fromDate') === '2026-12-06' ? lista([fila('2026-12-06', 1250, 18)]) : lista([fila('2026-12-03', 1232, 12)]);
 
   it('una llamada por ventana y otra por días: seguidores por día, los de la ventana y los de la anterior (misma duración, acaba el día antes)', async () => {
     const { c, llamadas } = cliente((_m, u) => responder(u.searchParams));
     expect(await c.panelAnaliticas({ desde: '2026-12-06', hasta: '2026-12-08' })).toEqual({
-      dias: [{ dia: '2026-12-06', ganados: 5 }, { dia: '2026-12-07', ganados: -2 }, { dia: '2026-12-08', ganados: null }],
+      // El 6 falta y el 8 llega vacío: a 0, como en v1, para que el gráfico tenga todos los días.
+      dias: [{ dia: '2026-12-06', ganados: 0 }, { dia: '2026-12-07', ganados: -2 }, { dia: '2026-12-08', ganados: 0 }],
       seguidores: { actual: 1250, ganados: 18 },
       antes: { actual: 1232, ganados: 12 },
     });
