@@ -71,12 +71,12 @@ export async function leerMetricasAhora(
   const zernio = crearClienteZernio({ clave: () => leerSecreto(db, ids.marca_id, "zernio"), simular, fetch: opciones.fetch });
   const posts = await conIntegracion(db, ids, "metricas.leer", async () => {
     const todas: AnaliticaPost[] = [];
-    let cursor: string | null | undefined;
+    let cursor: string | undefined;
     for (let pagina = 1; pagina <= MAX_PAGINAS_ANALITICAS; pagina++) {
       const lote: { posts: AnaliticaPost[]; cursor: string | null } = await zernio.leerAnaliticas({ plataforma: "instagram", desde: desde.slice(0, 10), hasta: ahora.toISOString().slice(0, 10), cursor, ids: pubs.map((p) => p.zernio_post_id) });
       todas.push(...lote.posts);
+      if (lote.cursor === null) return todas;
       cursor = lote.cursor;
-      if (cursor === null) return todas;
     }
     // H28: aún hay más páginas; puede que queden publicaciones sin leer. Que quede en Logs, no en silencio.
     registrarError(db, {
