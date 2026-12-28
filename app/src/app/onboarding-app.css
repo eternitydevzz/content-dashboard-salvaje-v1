@@ -24,7 +24,7 @@
   .cm-opt kbd { margin-left: auto; color: var(--texto-2); font-size: 0.75rem; }
   .cm-muestra { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--borde-fuerte); }
   .cm-nav { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-  .cm-ok { display: grid; place-items: center; width: 80px; height: 80px; margin: 0 auto 18px; border-radius: 50%; background: var(--primario); color: #fff; box-shadow: 0 0 0 8px var(--primario-suave); }
+  .cm-ok { display: grid; place-items: center; width: 80px; height: 80px; margin: 0 auto 18px; border-radius: 50%; background: var(--primario); color: var(--sobre-primario, #fff); box-shadow: 0 0 0 8px var(--primario-suave); }
   .cm-sum { display: grid; gap: 8px; margin: 20px 0; }
   .cm-sum div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 12px; background: var(--panel); font-size: 0.92rem; }
   .cm-sum dt { color: var(--texto-2); }

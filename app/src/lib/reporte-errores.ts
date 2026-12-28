@@ -1,5 +1,6 @@
 // Mejoras 19-dic (Logs → Errores): CSV para descargar y texto del reporte para el administrador. No se envía nada a
 // ningún sitio: la persona descarga o copia. Todo pasa por sanearReporte (sin claves, tokens, rutas de usuario ni correos).
+import { marcaApp } from "./marca-app";
 import type { Actividad, ErrorRegistrado } from "@/contratos/tipos";
 import { limpiarSecretos } from "./registro";
 
@@ -33,7 +34,7 @@ export function textoReporte(d: { version: string; sistema: string; fecha: strin
   const pendientes = d.errores.filter((e) => !e.arreglado_en).slice(0, MAX_PENDIENTES);
   const logs = d.actividad.slice(0, MAX_LOGS);
   const lineas = [
-    "Reporte de Maestria Clips",
+    `Reporte de ${marcaApp(null).nombre}`,
     `Versión: ${d.version}`,
     `Sistema: ${d.sistema}`,
     `Fecha: ${d.fecha}`,

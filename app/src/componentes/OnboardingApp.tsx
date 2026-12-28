@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, AtSign, Check, Palette, Plug, Volume2, VolumeX }
 import type { ClaveTexto } from "@/i18n/textos";
 import { avisarAntesDeSalir } from "@/lib/conexiones-ui";
 import { confeti } from "@/lib/confeti";
+import { marcaApp } from "@/lib/marca-app";
 import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx } from "@/lib/sfx";
@@ -70,7 +71,7 @@ export function usuarioInstagram(texto: string): string | null {
 }
 
 export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; alClasica: () => void }) {
-  const { t } = useIdioma();
+  const { t, ponerMarca } = useIdioma();
   const [paso, setPaso] = useState(-1); // -1 portada · 0..FIN-1 preguntas · FIN listo
   const [clave, setClave] = useState<string | null>(null);
   const [guardada, setGuardada] = useState(false);
@@ -100,6 +101,17 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
     titulo.current?.focus();
     if (paso === FIN) confeti();
   }, [paso]);
+
+  // 5B.8: cada paso de la marca enseña al momento cómo queda la app (nombre y logo arriba, color en los botones), sin guardarlo aún.
+  useEffect(() => {
+    if (id !== "nombre" && id !== "color" && id !== "logo") return;
+    const elegido = id === "logo" && logo ? URL.createObjectURL(logo) : null;
+    const m = marcaApp({ nombre, tiene_logo: logoSubido, color: id === "nombre" ? (branding?.accent ?? null) : colorFinal });
+    ponerMarca(elegido ? { ...m, logo: elegido, propia: true } : m, false);
+    return () => {
+      if (elegido) URL.revokeObjectURL(elegido);
+    };
+  }, [id, nombre, colorFinal, branding, logo, logoSubido, ponerMarca]);
 
   // Con la sesión abierta se rellena lo que ya hubiera (si se repite o se dejó a medias).
   const cargarDatos = useCallback(async () => {
@@ -148,12 +160,17 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
     const mensaje = (r: Awaited<ReturnType<typeof llamar>>) => (!r.error ? null : r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
     if (id === "nombre") {
       if (!nombre.trim()) return t("onbc.nombre_falta");
-      return mensaje(await llamar("/api/marca", { metodo: "PUT", cuerpo: { nombre: nombre.trim() } }));
+      const e = mensaje(await llamar("/api/marca", { metodo: "PUT", cuerpo: { nombre: nombre.trim() } }));
+      if (!e) window.dispatchEvent(new Event(EVENTO_LOGO));
+      return e;
     }
     if (id === "color") {
       const nuevo = { ...BRANDING_BASE, ...branding, accent: colorFinal };
       const e = mensaje(await llamar("/api/marca/branding", { metodo: "PUT", cuerpo: { branding: nuevo } }));
-      if (!e) setBranding(nuevo);
+      if (!e) {
+        setBranding(nuevo);
+        window.dispatchEvent(new Event(EVENTO_LOGO));
+      }
       return e;
     }
     if (id === "cliente") return mensaje(await llamar("/api/marca", { metodo: "PUT", cuerpo: { cliente_ideal: cliente.trim() } }));

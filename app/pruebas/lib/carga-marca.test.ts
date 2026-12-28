@@ -8,7 +8,7 @@ import { traducir, type ClaveTexto } from "@/i18n/textos";
 
 const actual = vi.hoisted(() => ({ idioma: "es" as "es" | "en" }));
 vi.mock("@/componentes/Idioma", () => ({
-  useIdioma: () => ({ idioma: actual.idioma, cambiar: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir(actual.idioma, k, v) }),
+  useIdioma: () => ({ idioma: actual.idioma, cambiar: () => undefined, marca: { nombre: "Estudio Ana" }, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir(actual.idioma, k, v) }),
 }));
 
 import { Cargando } from "@/componentes/Estados";
@@ -29,7 +29,7 @@ describe("5B.5 · pantalla de carga de la marca", () => {
     it(`app/loading.tsx pinta la carga a pantalla entera (${idioma})`, async () => {
       actual.idioma = idioma;
       const { default: Loading } = await import("@/app/loading");
-      expect(renderToStaticMarkup(createElement(Loading))).toBe(`<p class="carga entera" role="status">${texto}</p>`);
+      expect(renderToStaticMarkup(createElement(Loading))).toBe(`<p class="carga entera" role="status"><span class="carga-nombre" data-de-marca="true">Estudio Ana</span>${texto}</p>`);
     });
   }
 

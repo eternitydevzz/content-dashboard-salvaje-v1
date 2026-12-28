@@ -9,9 +9,10 @@ import { traducir, type ClaveTexto } from "@/i18n/textos";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/", useRouter: () => ({ push: () => undefined, replace: () => undefined }) }));
 vi.mock("@/componentes/Idioma", async (original) => {
   const real = await original<typeof import("@/componentes/Idioma")>();
-  return { ...real, useIdioma: () => ({ idioma: "es", cambiar: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir("es", k, v) }) };
+  return { ...real, useIdioma: () => ({ idioma: "es", cambiar: () => undefined, marca: MARCA_MAESTRIA, ponerMarca: () => undefined, t: (k: ClaveTexto, v?: Record<string, string | number>) => traducir("es", k, v) }) };
 });
 
+import { MARCA_MAESTRIA } from "@/lib/marca-app";
 import { ACuentas } from "@/componentes/ACuentas";
 import { CPublicar } from "@/componentes/CPublicar";
 import { CMetricas } from "@/componentes/CMetricas";

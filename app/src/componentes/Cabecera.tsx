@@ -16,6 +16,7 @@ import { enlacesDe, menuDe, sinMontar, type ItemMenu } from "./navegacion-v2";
 import { OnboardingV2 } from "./OnboardingV2";
 import { Buscador } from "./Buscador";
 import { SelectorCliente } from "./EqClientes";
+import { MARCA_MAESTRIA, marcaApp, type MarcaApp } from "@/lib/marca-app";
 import { ROLES, type Rol } from "@/lib/central/tipos";
 import { puede } from "@/lib/permisos";
 
@@ -75,20 +76,23 @@ function AvisoEntradaSinRed() {
 }
 
 /**
- * URL del logo propio, o null si la marca no tiene (o no se sabe): se pregunta antes a GET /api/marca/publica (regla 39, sin sesión)
- * para no pedir /api/marca/logo a ciegas, que sin logo da 404 y deja dos errores en la consola en cada pantalla (A3).
+ * La marca del cliente (GET /api/marca/publica, regla 39, sin sesión), o null si no se sabe: se queda la que había. El logo lleva
+ * `?v=` para que el navegador no reutilice el anterior, y solo se pide si lo tiene (sin logo da 404 y ensucia la consola, A3).
  */
-export async function urlLogoCabecera(): Promise<string | null> {
-  const r = await llamar<{ tiene_logo?: unknown }>("/api/marca/publica");
-  return !r.error && r.datos.tiene_logo === true ? `/api/marca/logo?v=${Date.now()}` : null;
+export async function pedirMarcaApp(): Promise<MarcaApp | null> {
+  const r = await llamar<{ nombre?: unknown; tiene_logo?: unknown; color?: unknown }>("/api/marca/publica");
+  if (r.error) return null;
+  const { nombre, tiene_logo, color } = r.datos;
+  const m = marcaApp({ nombre: typeof nombre === "string" ? nombre : null, tiene_logo: tiene_logo === true, color: typeof color === "string" ? color : null });
+  return tiene_logo === true ? { ...m, logo: `${m.logo}?v=${Date.now()}` } : m;
 }
 
 /**
- * Logo de la marca (reglas 23 y 39): pide /api/marca/logo (también sin sesión) y, si responde con error (sin logo), deja el de Maestria.
- * Se precarga aparte para no pintar nunca una imagen rota; se vuelve a pedir al cambiar de pantalla o al avisar Mi marca.
+ * Logo de la marca (reglas 23 y 39) y quien pone la marca en toda la app (5B.8): la pide al cambiar de pantalla o al avisar Mi marca.
+ * El logo se precarga aparte para no pintar nunca una imagen rota; si no carga, se queda el de Maestria.
  */
 function LogoMarca({ ruta }: { ruta: string }) {
-  const [src, setSrc] = useState(LOGO_MAESTRIA);
+  const { marca, ponerMarca } = useIdioma();
   const [aviso, setAviso] = useState(0);
   useEffect(() => {
     const f = () => setAviso((n) => n + 1);
@@ -97,21 +101,21 @@ function LogoMarca({ ruta }: { ruta: string }) {
   }, []);
   useEffect(() => {
     let vivo = true;
-    void urlLogoCabecera().then((url) => {
-      if (!vivo) return;
-      if (!url) return setSrc(LOGO_MAESTRIA);
+    void pedirMarcaApp().then((m) => {
+      if (!vivo || !m) return;
+      if (m.logo === MARCA_MAESTRIA.logo) return ponerMarca(m);
       const img = new window.Image();
-      img.onload = () => vivo && setSrc(url);
-      img.onerror = () => vivo && setSrc(LOGO_MAESTRIA);
-      img.src = url;
+      img.onload = () => vivo && ponerMarca(m);
+      img.onerror = () => vivo && ponerMarca({ ...m, logo: MARCA_MAESTRIA.logo });
+      img.src = m.logo;
     });
     return () => {
       vivo = false;
     };
-  }, [ruta, aviso]);
+  }, [ruta, aviso, ponerMarca]);
   // El de Maestria (F0): la M blanca sobre el cuadro azul de la maqueta (clase logo-maestria en globals.css).
-  if (src === LOGO_MAESTRIA) return <LogoMaestria className="h-10 w-10" />;
-  return <LogoPropio src={src} className="h-10 w-10" onError={() => setSrc(LOGO_MAESTRIA)} />;
+  if (marca.logo === MARCA_MAESTRIA.logo) return <LogoMaestria className="h-10 w-10" />;
+  return <LogoPropio src={marca.logo} className="h-10 w-10" onError={() => ponerMarca({ ...marca, logo: MARCA_MAESTRIA.logo }, false)} />;
 }
 
 /** Logo por defecto de Maestria (F0): la M blanca sobre el cuadro azul degradado de docs/maqueta-v1.html (clase logo-maestria). */
@@ -211,7 +215,7 @@ export function LogoPropio({ src, className = "", alt = "", onError }: { src: st
 /** Lo que el marco necesita saber: si hay sesión (barra lateral y «Salir»), el nombre de la marca (FR-006), el email y los errores. */
 export interface EstadoCabecera {
   sesion: boolean;
-  /** `marca.nombre` de GET /api/marca (o de GET /api/marca/publica sin sesión, regla 39); null sin cuenta o si falla: se enseña «Maestria Clips». */
+  /** `marca.nombre` de GET /api/marca (o de GET /api/marca/publica sin sesión, regla 39); null sin cuenta o si falla: se enseña el nombre de la app. */
   nombre: string | null;
   /** `persona.email` de GET /api/sesion (tarjeta de abajo de la barra lateral); null sin sesión. */
   email: string | null;
@@ -431,7 +435,7 @@ export function CabeceraVista({
   }
   // La bienvenida va a pantalla completa, también cuando la sesión se abre a mitad del onboarding.
   const conMarco = ruta !== "/bienvenida" && (estado?.sesion ?? true);
-  const nombre = estado?.nombre ?? t("app.nombre");
+  const nombre = estado?.nombre ? marcaApp({ nombre: estado.nombre, tiene_logo: false, color: null }).nombre : t("app.nombre");
   // v2: con rol (modo central) el menú es el del rol; si no, el de la v1.
   const menuRol: ItemMenu[] | null = estado?.rol ? menuDe(estado.rol) : null;
   const enlaces = menuRol ? enlacesDe(menuRol) : NAVEGACION;
@@ -477,13 +481,13 @@ export function CabeceraVista({
     <div className={conMarco ? "app" : "app app-sin-sesion"}>
       {/* Opción d: el título de la pestaña nombra la pantalla (VoiceOver lo anuncia al cambiar). React lo sube al <head>;
           por eso el layout no fija metadata.title (Next lo volvería a poner al hidratar). */}
-      <title>{tituloDocumento(ruta, pestana, t, enlaces)}</title>
+      <title>{tituloDocumento(ruta, pestana, (c) => t(c, { app: nombre }), enlaces)}</title>
       {/* Opción d: con el menú lateral, el primer Tab salta directo a la pantalla (main#contenido). */}
       {conMarco && <a href="#contenido" className="saltar">{t("d.saltar")}</a>}
       {conMarco ? (
         <aside id="lateral" ref={lateral} className={`lateral vidrio${abierto ? " abierta" : ""}`}>
           <div className="marca">
-            <Link href="/" className="flex min-w-0 flex-1 items-center gap-[11px]" aria-label={nombre}>
+            <Link href="/" className="flex min-w-0 flex-1 items-center gap-[11px]" aria-label={nombre} data-de-marca>
               <LogoMarca ruta={ruta} />
               <span className="txt min-w-0">
                 <b className="block truncate">{nombre}</b>
@@ -553,7 +557,7 @@ export function CabeceraVista({
           </header>
         ) : (
           <header className="barra-entrada">
-            <Link href={sesion ? "/" : "/bienvenida"} className="flex min-w-0 items-center gap-3">
+            <Link href={sesion ? "/" : "/bienvenida"} className="flex min-w-0 items-center gap-3" data-de-marca>
               <LogoMarca ruta={ruta} />
               <b className="min-w-0 break-words text-[15px]">{nombre}</b>
             </Link>

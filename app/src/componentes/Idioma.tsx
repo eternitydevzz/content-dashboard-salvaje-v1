@@ -1,8 +1,9 @@
 "use client";
-// Idioma de la interfaz (es/en). Se recuerda en este navegador.
+// Idioma de la interfaz (es/en) y marca de la app (5B.8, lib/marca-app.ts). Se recuerdan en este navegador.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { traducir, type ClaveTexto, type IdiomaInterfaz } from "@/i18n/textos";
 import { ATRIBUTO_IDIOMA_PENDIENTE } from "@/lib/idioma-head";
+import { ATRIBUTO_MARCA_PENDIENTE, MARCA_MAESTRIA, aplicarMarca, guardarMarcaApp, leerMarcaApp, type MarcaApp } from "@/lib/marca-app";
 
 const CLAVE = "mclips_idioma";
 
@@ -10,16 +11,24 @@ interface ValorIdioma {
   idioma: IdiomaInterfaz;
   cambiar: (i: IdiomaInterfaz) => void;
   t: (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
+  marca: MarcaApp;
+  /** Pone la marca en toda la app y la recuerda; con `recordar` a false, solo la enseña (pasos del onboarding). */
+  ponerMarca: (m: MarcaApp, recordar?: boolean) => void;
 }
 
 const Contexto = createContext<ValorIdioma | null>(null);
 
 export function ProveedorIdioma({ children }: { children: React.ReactNode }) {
   const [idioma, setIdioma] = useState<IdiomaInterfaz>("es");
+  // La guardada se lee tras hidratar (el servidor no la sabe): SCRIPT_MARCA ya ha puesto el color y tapa el nombre y el logo hasta entonces.
+  const [marca, setMarca] = useState<MarcaApp>(MARCA_MAESTRIA);
+  const [marcaLeida, setMarcaLeida] = useState(false);
 
   useEffect(() => {
     const guardado = localStorage.getItem(CLAVE);
     if (guardado === "es" || guardado === "en") setIdioma(guardado);
+    setMarca(leerMarcaApp(localStorage));
+    setMarcaLeida(true);
   }, []);
 
   useEffect(() => {
@@ -39,9 +48,19 @@ export function ProveedorIdioma({ children }: { children: React.ReactNode }) {
     localStorage.setItem(CLAVE, i);
   }, []);
 
-  const t = useCallback((clave: ClaveTexto, vars?: Record<string, string | number>) => traducir(idioma, clave, vars), [idioma]);
+  useEffect(() => {
+    if (marcaLeida) document.documentElement.removeAttribute(ATRIBUTO_MARCA_PENDIENTE);
+  }, [marcaLeida]);
 
-  return <Contexto.Provider value={{ idioma, cambiar, t }}>{children}</Contexto.Provider>;
+  const ponerMarca = useCallback((m: MarcaApp, recordar = true) => {
+    setMarca(m);
+    aplicarMarca(document.documentElement, m);
+    if (recordar) guardarMarcaApp(localStorage, m);
+  }, []);
+
+  const t = useCallback((clave: ClaveTexto, vars?: Record<string, string | number>) => traducir(idioma, clave, { app: marca.nombre, ...vars }), [idioma, marca.nombre]);
+
+  return <Contexto.Provider value={{ idioma, cambiar, t, marca, ponerMarca }}>{children}</Contexto.Provider>;
 }
 
 export function useIdioma(): ValorIdioma {

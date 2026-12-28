@@ -10,6 +10,8 @@ import { obtenerBase } from "@/lib/base";
 import { hayCuenta, leerSesion, tokenDe } from "@/lib/sesion";
 import { hayCentral, leerEnlaceUnirme, leerServidorGuardado, validarServidorUnirme, type ServidorUnirme } from "@/lib/central/config";
 import { guardarServidor } from "@/lib/central/servidor";
+import { marcaPublica } from "@/lib/marca";
+import { marcaApp } from "@/lib/marca-app";
 import { iniciarCentral } from "@/lib/central/fondo";
 
 export const runtime = "nodejs";
@@ -54,8 +56,9 @@ export async function POST(req: Request): Promise<Response> {
     if (cuerpo.enlace !== undefined) {
       s = leerEnlaceUnirme(cuerpo.enlace);
       if (!s) {
-        throw new ErrorApiLocal("enlace_invalido", "Ese enlace no es una invitación de Maestria Clips. Copia el enlace entero del email.", 400, {
-          mensaje_en: "That link is not a Maestria Clips invitation. Copy the whole link from the email.",
+        const app = marcaApp(marcaPublica(obtenerBase())).nombre;
+        throw new ErrorApiLocal("enlace_invalido", `Ese enlace no es una invitación de ${app}. Copia el enlace entero del email.`, 400, {
+          mensaje_en: `That link is not an invitation to ${app}. Copy the whole link from the email.`,
           campo: "enlace",
         });
       }

@@ -42,7 +42,7 @@ describe("A7 contra la API real", () => {
     expect(resultadoActualizar(r.status, c.error?.codigo)).toBe("instruccion");
     // spec.md:155: en la v1 se actualiza con doble clic en «Actualizar Maestria Clips.command» (y un .bundle si lo han enviado).
     expect(c.error.mensaje).toBe(
-      "Actualizar desde la app todavía no está disponible. Cierra la app y, en la carpeta mac de Maestria Clips, haz doble clic en «Actualizar Maestria Clips.command» (si te han enviado un archivo .bundle, déjalo antes en esa carpeta): conserva tus datos y tus claves.",
+      "Actualizar desde la app todavía no está disponible. Cierra la app y, en la carpeta mac de la app, haz doble clic en «Actualizar Maestria Clips.command» (si te han enviado un archivo .bundle, déjalo antes en esa carpeta): conserva tus datos y tus claves.",
     );
     expect(c.error.mensaje_en).toMatch(/Actualizar Maestria Clips\.command/);
     expect(c.error.mensaje_en).toMatch(/\.bundle/);

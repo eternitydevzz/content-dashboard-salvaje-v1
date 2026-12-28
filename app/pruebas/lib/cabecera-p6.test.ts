@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, cargarEstadoCabecera } from "@/componentes/Cabecera";
 import { tituloDocumento } from "@/componentes/navegacion";
-import { TEXTOS } from "@/i18n/textos";
+import { TEXTOS, traducir } from "@/i18n/textos";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -46,7 +46,7 @@ describe("cargarEstadoCabecera", () => {
     expect(pedidas).toEqual(expect.arrayContaining(["/api/sesion", "/api/marca", "/api/errores?estado=pendientes"]));
   });
 
-  it("si la marca o los errores fallan: sin nombre (cae a «Maestria Clips») y 0 errores", async () => {
+  it("si la marca o los errores fallan: sin nombre (cae a «Content Dashboard Maestria») y 0 errores", async () => {
     fetchFalso({ "/api/sesion": { status: 200, cuerpo: { hay_cuenta: true, sesion_abierta: true, persona: { id: "P" } } } });
     expect(await cargarEstadoCabecera()).toEqual({ sesion: true, nombre: null, email: null, errores: 0 });
   });
@@ -65,9 +65,9 @@ describe("CabeceraVista", () => {
     );
   };
 
-  it("sin sesión: «Maestria Clips», el idioma y el tema; sin barra lateral, menús ni «Salir»", () => {
+  it("sin sesión: «Content Dashboard Maestria», el idioma y el tema; sin barra lateral, menús ni «Salir»", () => {
     const html = pintar({ sesion: false, nombre: null });
-    expect(html).toContain("Maestria Clips");
+    expect(html).toContain("Content Dashboard Maestria");
     expect(html).not.toContain("<nav");
     expect(html).not.toContain("<aside");
     expect(html).not.toContain("Salir");
@@ -101,14 +101,14 @@ describe("CabeceraVista", () => {
   });
 
   it("opción d: pinta el <title> de la pantalla (con y sin sesión), y el layout no fija otro que lo pise", async () => {
-    expect(pintar({ sesion: true, nombre: null }, "/publicar")).toContain("<title>Publicar · Maestria Clips</title>");
-    expect(pintar({ sesion: false, nombre: null }, "/bienvenida")).toContain("<title>Bienvenida · Maestria Clips</title>");
+    expect(pintar({ sesion: true, nombre: null }, "/publicar")).toContain("<title>Publicar · Content Dashboard Maestria</title>");
+    expect(pintar({ sesion: false, nombre: null }, "/bienvenida")).toContain("<title>Bienvenida · Content Dashboard Maestria</title>");
     const { metadata } = await import("@/app/layout");
-    expect(metadata.title, "con metadata.title, Next vuelve a poner «Maestria Clips» tras hidratar").toBeUndefined();
+    expect(metadata.title, "con metadata.title, Next vuelve a poner «Content Dashboard Maestria» tras hidratar").toBeUndefined();
   });
 
-  it("con sesión pero sin nombre: «Maestria Clips»", () => {
-    expect(pintar({ sesion: true, nombre: null })).toContain("Maestria Clips");
+  it("con sesión pero sin nombre: «Content Dashboard Maestria»", () => {
+    expect(pintar({ sesion: true, nombre: null })).toContain("Content Dashboard Maestria");
   });
 
   it("F1: la ruta activa lleva aria-current y su nombre sale de título en la cabecera azul", () => {
@@ -123,8 +123,8 @@ describe("CabeceraVista", () => {
     expect(html).toMatch(/<a(?=[^>]*href="\/versiones")(?=[^>]*aria-current="page")[^>]*>[\s\S]*?Editar[\s\S]*?<\/a>/);
     expect(html).toMatch(/<header class="cabecera[^"]*"[\s\S]*Editar[\s\S]*<\/header>/);
     expect(html).not.toMatch(/>Versiones</);
-    expect(tituloDocumento("/versiones", null, (c) => TEXTOS.es[c])).toBe("Editar · Maestria Clips");
-    expect(tituloDocumento("/versiones", null, (c) => TEXTOS.en[c])).toBe("Edit · Maestria Clips");
+    expect(tituloDocumento("/versiones", null, (c) => traducir("es", c))).toBe("Editar · Content Dashboard Maestria");
+    expect(tituloDocumento("/versiones", null, (c) => traducir("en", c))).toBe("Edit · Content Dashboard Maestria");
   });
 
   it("Recorrido 20-dic: Publicar sin clips manda a Editar (no a «Vídeos y clips»)", () => {

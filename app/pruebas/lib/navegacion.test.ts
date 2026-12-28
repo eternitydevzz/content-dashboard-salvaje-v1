@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { NAVEGACION, SUELTOS, GRUPOS_NAVEGACION, enlaceActivo, rutaDe, tituloDocumento } from "@/componentes/navegacion";
-import { TEXTOS } from "@/i18n/textos";
+import { TEXTOS, traducir } from "@/i18n/textos";
 
 const APP = path.resolve(__dirname, "../../src/app");
 
@@ -76,7 +76,7 @@ describe("navegación principal", () => {
     expect(TEXTOS.es["nav.carruseles"]).toBe("Carruseles");
     expect(TEXTOS.en["nav.carruseles"]).toBe("Carousels");
     expect(enlaceActivo("/carruseles/01ABC", null)).toBe("/carruseles");
-    expect(tituloDocumento("/carruseles/01ABC", null, (k) => TEXTOS.es[k])).toBe("Carruseles · Maestria Clips");
+    expect(tituloDocumento("/carruseles/01ABC", null, (k) => traducir("es", k))).toBe("Carruseles · Content Dashboard Maestria");
     // Solo el detalle de una ruta del menú: una subruta de Inicio («/») no marca Inicio.
     expect(enlaceActivo("/no-existe/1", null)).toBeNull();
   });
@@ -89,25 +89,25 @@ describe("navegación principal", () => {
 });
 
 describe("título de la pestaña por pantalla (opción d, VoiceOver lo anuncia al cambiar)", () => {
-  const es = (c: keyof typeof TEXTOS.es) => TEXTOS.es[c];
-  const en = (c: keyof typeof TEXTOS.en) => TEXTOS.en[c];
-  it("cada pantalla del menú: «<pantalla> · Maestria Clips», en el idioma de la interfaz", () => {
-    expect(tituloDocumento("/", null, es)).toBe("Inicio · Maestria Clips");
-    expect(tituloDocumento("/publicar", null, es)).toBe("Publicar · Maestria Clips");
-    expect(tituloDocumento("/trials", null, es)).toBe("Trial Reels · Maestria Clips");
-    expect(tituloDocumento("/cuentas", null, en)).toBe(`${TEXTOS.en["nav.cuentas"]} · Maestria Clips`);
+  const es = (c: keyof typeof TEXTOS.es) => traducir("es", c);
+  const en = (c: keyof typeof TEXTOS.en) => traducir("en", c);
+  it("cada pantalla del menú: «<pantalla> · Content Dashboard Maestria», en el idioma de la interfaz", () => {
+    expect(tituloDocumento("/", null, es)).toBe("Inicio · Content Dashboard Maestria");
+    expect(tituloDocumento("/publicar", null, es)).toBe("Publicar · Content Dashboard Maestria");
+    expect(tituloDocumento("/trials", null, es)).toBe("Trial Reels · Content Dashboard Maestria");
+    expect(tituloDocumento("/cuentas", null, en)).toBe(`${TEXTOS.en["nav.cuentas"]} · Content Dashboard Maestria`);
     for (const n of NAVEGACION.filter((x) => !x.href.includes("#"))) {
       const [ruta, q] = n.href.split("?");
       const pestana = q ? new URLSearchParams(q).get("pestana") : null;
-      expect(tituloDocumento(ruta, pestana, es)).toBe(`${TEXTOS.es[n.clave]} · Maestria Clips`);
+      expect(tituloDocumento(ruta, pestana, es)).toBe(`${TEXTOS.es[n.clave]} · Content Dashboard Maestria`);
     }
   });
   it("Logs con la pestaña Errores, la bienvenida y una ruta desconocida", () => {
-    expect(tituloDocumento("/logs", "errores", es)).toBe(`${TEXTOS.es["f1.errores"]} · Maestria Clips`);
-    expect(tituloDocumento("/bienvenida", null, es)).toBe("Bienvenida · Maestria Clips");
-    expect(tituloDocumento("/no-existe", null, es)).toBe("Maestria Clips");
+    expect(tituloDocumento("/logs", "errores", es)).toBe(`${TEXTOS.es["f1.errores"]} · Content Dashboard Maestria`);
+    expect(tituloDocumento("/bienvenida", null, es)).toBe("Bienvenida · Content Dashboard Maestria");
+    expect(tituloDocumento("/no-existe", null, es)).toBe("Content Dashboard Maestria");
     // C3: con el menú de un rol que no tiene la pantalla, el título sale igual (de la lista completa).
-    expect(tituloDocumento("/sistema", null, es, [NAVEGACION[0]])).toBe("Claude CLI y MCP · Maestria Clips");
-    expect(tituloDocumento("/no-existe", null, es, [NAVEGACION[0]])).toBe("Maestria Clips");
+    expect(tituloDocumento("/sistema", null, es, [NAVEGACION[0]])).toBe("Claude CLI y MCP · Content Dashboard Maestria");
+    expect(tituloDocumento("/no-existe", null, es, [NAVEGACION[0]])).toBe("Content Dashboard Maestria");
   });
 });
