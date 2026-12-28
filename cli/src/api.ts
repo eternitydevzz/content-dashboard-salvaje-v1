@@ -3,11 +3,11 @@
 // - Cada petición dice quién la hace (X-Mclips-Quien) para que la API la apunte en `actividad`.
 // - La clave viaja solo en Authorization y nunca se imprime.
 
-export type QuienCli = 'claude_cli' | 'claude_mcp';
+type QuienCli = 'claude_cli' | 'claude_mcp';
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Puerto de la app aprobado por el orquestador (2026-12-08). */
-export const PUERTO_POR_DEFECTO = 4317;
+const PUERTO_POR_DEFECTO = 4317;
 
 /** MCLIPS_URL manda; si no, 127.0.0.1 con MCLIPS_PUERTO (o 4317). */
 export function urlPorDefecto(env: Record<string, string | undefined>): string {
@@ -45,7 +45,7 @@ export class ErrorMclips extends Error {
 }
 
 /** Un motivo de 422 `cambio_invalido`: `indice` es el del cambio en la lista (0, 1…); −1 = el spec entero. */
-export interface MotivoCambio {
+interface MotivoCambio {
   indice: number;
   motivo: string;
 }
@@ -83,7 +83,7 @@ function detallesDe(e: Record<string, unknown>, tapar: (t: string) => string): D
 const HOSTS_LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** Informe 17, punto 5: una lectura (GET) se corta a los 30 s si la app no contesta; las rutas que encolan no tienen límite. */
-export const TIEMPO_MAX_LECTURA_MS = 30_000;
+const TIEMPO_MAX_LECTURA_MS = 30_000;
 
 const esCorte = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
 

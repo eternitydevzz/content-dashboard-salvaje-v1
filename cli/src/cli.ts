@@ -6,7 +6,7 @@ import { ejecutarCentral, leerLogin, login, logout } from './central.ts';
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export interface EntornoCli {
+interface EntornoCli {
   env: Record<string, string | undefined>;
   fetch?: Fetch;
   salida: (t: string) => void;
@@ -241,7 +241,7 @@ const CONFIRMACION_EXTRA: Record<string, { herramientas: string[]; opcion: strin
  * P3-7: los <huecos> de los argumentos posicionales tal como los enseña la ayuda (`uso`), en orden; no cuenta los que
  * van tras una opción (`--estilo <id>`). Así la pista dice «Revisa <bruto>.» aunque el argumento del MCP se llame `video`.
  */
-export function huecosDelUso(uso: string): string[] {
+function huecosDelUso(uso: string): string[] {
   const fichas = uso.split(/\s+/);
   const esOpcion = (f: string | undefined) => (f ?? '').replace(/^[[|]+/, '').startsWith('--');
   return fichas.flatMap((f, i) => {

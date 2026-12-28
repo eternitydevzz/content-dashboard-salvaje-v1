@@ -17,7 +17,7 @@ BASE_CLARO = os.path.join(AQUI, "PROMPT_BASE_CLARO.txt")  # cabecera 'estilo: cl
 ESTILO = {"claro": False, "mascotas": False, "mascotas_cara": False, "quien": "las fotos 1, 2 y 3"}  # lo rellena prompt() con la cabecera de la ficha
 REGLAS = os.path.join(AQUI, "REGLAS.md")
 
-OBLIGATORIAS = []  # por slide hace falta 'titular' o 'texto'; el resto es opcional
+# por slide hace falta 'titular' o 'texto'; el resto es opcional
 # Si la ficha no dice manos o ropa, se asignan rotando estas listas, para que no se repitan entre slides seguidos.
 MANOS = ["señala con el índice el elemento principal", "presenta el elemento principal con la mano abierta",
          "brazos cruzados", "mano en la barbilla", "sostiene el elemento principal en la palma",

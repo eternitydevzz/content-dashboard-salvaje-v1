@@ -5,7 +5,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { ErrorMclips, lineasMotivos, type Api } from './api.ts';
 import { HERRAMIENTAS, ejecutarHerramienta, type Herramienta } from './herramientas.ts';
 
-export const VERSION_MCP = '0.1.0';
+const VERSION_MCP = '0.1.0';
 
 /** Tipos que se comprueban. Números y booleanos aceptan también texto: numero(), maxClips() y siNo() de herramientas.ts
  *  ya convertían «3» o «si» y dan su propio error si no valen; aquí no se rechaza nada que la herramienta sabía tratar. */

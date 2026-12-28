@@ -8,7 +8,7 @@ import sys
 
 from conftest import MOTORES
 from test_estilo_replica import construir
-from test_graficos import MARCA, Ctx
+from test_graficos import Ctx
 
 sys.path.insert(0, str(MOTORES / "reelkit" / "kit" / "engine"))
 import estilo  # noqa: E402

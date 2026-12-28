@@ -8,7 +8,7 @@ import path from 'node:path';
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export interface EntornoCentral {
+interface EntornoCentral {
   env: Record<string, string | undefined>;
   fetch?: Fetch;
   salida: (t: string) => void;
@@ -17,7 +17,7 @@ export interface EntornoCentral {
   leerClave?: (pregunta: string) => Promise<string | null>;
 }
 
-export interface LoginCentral {
+interface LoginCentral {
   central: string;
   clave: string;
 }
@@ -42,7 +42,7 @@ export function leerLogin(env: Record<string, string | undefined>): LoginCentral
   }
 }
 
-export const tapada = (clave: string) => `mc_live_••••${clave.slice(-4)}`;
+const tapada = (clave: string) => `mc_live_••••${clave.slice(-4)}`;
 
 class ErrorCentral extends Error {
   readonly codigo: string;
@@ -233,7 +233,7 @@ const COMANDOS: Comando[] = [
   },
 ];
 
-export function ayudaCentral(login: LoginCentral): string {
+function ayudaCentral(login: LoginCentral): string {
   return [
     `mclips · conectado al central ${login.central} con la clave ${tapada(login.clave)}`,
     '',
