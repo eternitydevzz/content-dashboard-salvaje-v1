@@ -10,7 +10,7 @@ describe("F3 · reglas de las pantallas", () => {
   it("ninguna pantalla pinta su propio <h1> (el título va en Pantalla, sr-only)", () => {
     for (const n of MIOS) expect(fuente(n)).not.toMatch(/<h1/);
     expect(fuente("BCompetencia.tsx")).toMatch(/<Pantalla titulo="b.titulo_competencia">/);
-    expect(fuente("BVideos.tsx")).toMatch(/<Pantalla titulo="b.titulo_videos">/);
+    expect(fuente("BVideos.tsx")).toMatch(/<Pantalla\s+titulo="d7.inicio.videos"/);
   });
 
   it("«Mis guiones» es una sección con su título (front fácil: Guiones tiene pantalla propia)", () => {

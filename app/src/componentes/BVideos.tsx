@@ -1,16 +1,19 @@
 "use client";
-// Pantalla Vídeos y clips: brutos (subir, transcribir, recortar) y clips con puntuación. Los guiones viven en /guiones (GGuiones).
+// Pantalla Vídeos (D.7, sección «videos» de docs/maqueta-nueva.html): soltar un vídeo, elegir un clip (lleva a Editar, /versiones) y,
+// debajo, los originales (transcribir, recortar; lo demás, plegado en «Opciones de este vídeo»). Los guiones viven en /guiones.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Clapperboard, File, FileAudio, FileText, FileVideo, Film, Folder, Link2, Palette, Scissors, Trash2, Upload, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Clapperboard, File, FileAudio, FileText, FileVideo, Film, Folder, Link2, Palette, Scissors, Settings2, Trash2, Upload, X } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import { cuerpoSubirBruto, cuerpoRecortar, resumenSubida, claveMotivoSaltado, type TipoSubida, type Saltado, minutosSegundos, errorDeResultado, tituloBruto, conAyudaDescarga, pideAceptarGrande, conAceptarGrande, gbDeMensaje, conGuion, escucharSubirBruto, type GuionDeSubida } from "@/lib/pantallas-b";
 import { subirArchivoBruto } from "@/lib/edicion-ui";
 import { destinoGuiones, guionDeGrabar } from "@/lib/guiones-ui";
+import { chipEstado, duracion, filtrarGaleria, leerGaleria, nombreBruto, tramo, type BrutoGaleria, type ClipGaleria, type FiltroGaleria } from "@/lib/galeria-vista";
 import { iniciarSonidos, sonar } from "@/lib/sfx";
 import { Pantalla } from "./Pantalla";
 import { AvisoFallo, Vacio } from "./Estados";
+import { Foto } from "./Inicio";
 import { SeguirTrabajo } from "./SeguirTrabajo";
 import { EsqueletoFilas } from "./PBiblioteca";
 import { useCarga } from "./useCarga";
@@ -57,6 +60,101 @@ function Clips({ brutoId }: { brutoId: string }) {
   );
 }
 
+const FILTROS_CLIPS = [
+  { id: "todos", clave: "v2.filtro.todos" },
+  { id: "sin_editar", clave: "v2.filtro.sin_editar" },
+  { id: "con_versiones", clave: "d7.inicio.filtro_listos" },
+] as const satisfies readonly { id: FiltroGaleria; clave: string }[];
+
+type TrabajoClip = { tipo: string; estado: string; progreso: number; dominio?: { clip_id?: unknown } | null };
+
+/** «Tus clips» (GET /api/galeria): los de todos los vídeos, con su estado; pulsar uno lo abre en Editar. */
+function MisClips({ galeria, alOpciones, alCambiar }: { galeria: BrutoGaleria[]; alOpciones: (bruto: string) => void; alCambiar: () => void }) {
+  const { t, idioma } = useIdioma();
+  const [filtro, setFiltro] = useState<FiltroGaleria>("todos");
+  /** Lo que lleva cada edición en marcha, en %, por clip. */
+  const [montando, setMontando] = useState<Record<string, number>>({});
+  const hayMontando = galeria.some((b) => b.clips.some((c) => c.estado === "editando"));
+  const cambiar = useRef(alCambiar);
+  useEffect(() => {
+    cambiar.current = alCambiar;
+  });
+  // Mientras se monta alguno, se relee la cola cada 5 s (como en Inicio); al acabar una edición, también los clips.
+  useEffect(() => {
+    if (!hayMontando) return;
+    let vivo = true;
+    let antes: number | null = null;
+    const leer = async () => {
+      const r = await llamar<{ trabajos?: TrabajoClip[] }>("/api/trabajos");
+      if (!vivo || r.error) return;
+      const enMarcha = (r.datos.trabajos ?? []).filter((x) => x.tipo === "reelkit" && (x.estado === "en_curso" || x.estado === "en_cola") && typeof x.dominio?.clip_id === "string");
+      const pct: Record<string, number> = {};
+      for (const x of enMarcha) pct[x.dominio!.clip_id as string] = Math.max(pct[x.dominio!.clip_id as string] ?? 0, Math.round(Math.min(Math.max(x.progreso || 0, 0), 1) * 100));
+      setMontando(pct);
+      if (enMarcha.length === 0 || (antes !== null && enMarcha.length < antes)) cambiar.current();
+      antes = enMarcha.length;
+    };
+    void leer();
+    const reloj = setInterval(() => void leer(), 5000);
+    return () => {
+      vivo = false;
+      clearInterval(reloj);
+    };
+  }, [hayMontando]);
+
+  const estado = (c: ClipGaleria) => {
+    if (c.estado === "versiones") return t("d7.inicio.estado_listo");
+    if (c.estado === "editando" && montando[c.id] !== undefined) return t("d7.inicio.estado_montando", { n: montando[c.id] });
+    return t(chipEstado(c.estado).clave);
+  };
+  const vista = filtrarGaleria(galeria, { filtro, orden: "recientes", q: "" });
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="vid-tus-clips">
+      <div className="fila e">
+        <h2 id="vid-tus-clips">{t("d7.inicio.tus_clips")}</h2>
+        <div className="tabs" role="group" aria-label={t("d7.inicio.clips_ver")}>
+          {FILTROS_CLIPS.map((f) => (
+            <button key={f.id} type="button" aria-pressed={f.id === filtro} onClick={() => setFiltro(f.id)}>{t(f.clave)}</button>
+          ))}
+        </div>
+      </div>
+      {vista.length === 0 && <p className="vacio" role="status">{t("d7.inicio.clips_vacio")}</p>}
+      {vista.map((b) => {
+        const nombre = nombreBruto(b, idioma, t("v2.bruto_sin_nombre"));
+        return (
+          <section key={b.id} aria-label={nombre}>
+            <div className="fila">
+              <b className="min-w-0 font-semibold [overflow-wrap:anywhere]">{nombre}</b>
+              <span className="xs">
+                {b.duracion_s !== null && `${duracion(b.duracion_s)} · `}
+                {b.clips.length === 1 ? t("v2.un_clip") : t("v2.n_clips", { n: b.clips.length })}
+              </span>
+              <button type="button" className="btn btn-texto btn-peq der-a" aria-label={t("d7.inicio.opciones_de", { video: nombre })} onClick={() => alOpciones(b.id)}>{t("d7.inicio.opciones_video")}</button>
+            </div>
+            <ul className="rejilla-clips mt-2">
+              {b.clips.map((c) => (
+                <li key={c.id}>
+                  {/* Como en Editar (F2-7): la foto es la del último editado y se abre ese. */}
+                  <Link className="tarj" href={`/versiones?clip=${encodeURIComponent(c.clip_editado_id ?? c.id)}`}>
+                    <Foto src={c.poster ?? `/api/clips/${encodeURIComponent(c.id)}/poster`}>
+                      <span className="ar"><span className="chip">{estado(c)}</span></span>
+                      <span className="dur">{duracion(c.duracion_s)}</span>
+                    </Foto>
+                    <span className="pie">
+                      <b className="line-clamp-3">{c.primera_frase || tramo(c.inicio_s, c.fin_s)}</b>
+                      {c.gancho_pt !== null && <span className="xs">{t("d7.inicio.gancho", { n: c.gancho_pt })}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
 /** Mejoras 19-dic: «Vídeo completo» sirve hasta esto (el modo tramo del motor recortar). */
 const COMPLETO_MAX_S = 90;
 
@@ -79,26 +177,28 @@ function Papelera({ alRecuperar }: { alRecuperar: () => void }) {
     alRecuperar();
   }
   return (
-    <details className="mt-3">
-      <summary className="sub cursor-pointer">{t("b.vid.papelera", { n: lista.length })}</summary>
-      <p className="sub mt-1">{t("b.vid.papelera_sub")}</p>
-      <ul className="flex flex-col">
+    <details className="mas">
+      <summary><Trash2 aria-hidden="true" /><span>{t("d7.inicio.papelera")} <small>{lista.length}</small></span><ChevronDown aria-hidden="true" /></summary>
+      <div>
+      <p className="xs">{t("b.vid.papelera_sub")}</p>
+      <ul className="lista">
         {lista.map((b) => {
           const titulo = tituloBruto(b, idioma);
           return (
-            <li key={b.id} className={`${FILA} flex flex-wrap items-center gap-2`}>
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{"texto" in titulo ? titulo.texto : t("b.vid.subido_el", { fecha: titulo.subido })}</span>
+            <li key={b.id}>
+              <span className="crece [overflow-wrap:anywhere]">{"texto" in titulo ? titulo.texto : t("b.vid.subido_el", { fecha: titulo.subido })}</span>
               <button type="button" className="btn btn-borde btn-peq" onClick={() => void recuperar(b.id)}>{t("b.vid.recuperar")}</button>
             </li>
           );
         })}
       </ul>
       {fallo && <p role="alert" className="aviso-caja mt-2">{fallo}</p>}
+      </div>
     </details>
   );
 }
 
-function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: { b: Bruto; alPedir: (tipo: PedidoBruto, id: string, cuerpo?: CuerpoRecorte) => void; alBorrado: () => void; claveClips: number; resaltado?: boolean; pidiendo?: boolean }) {
+function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: { b: Bruto; alPedir: (tipo: PedidoBruto, id: string, cuerpo?: CuerpoRecorte) => void; alBorrado: () => void; claveClips: number; /** Sube cada vez que se pide señalar esta fila; 0 = no. */ resaltado?: number; pidiendo?: boolean }) {
   const { t, idioma } = useIdioma();
   const textoError = useTextoError();
   const titulo = tituloBruto(b, idioma);
@@ -113,10 +213,13 @@ function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: {
   const [confirmar, setConfirmar] = useState<"transcribir" | "borrar" | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [falloBorrar, setFalloBorrar] = useState<string | null>(null);
+  /** Quien llega con ?bruto= (o desde «Opciones de este vídeo» de sus clips) las ve abiertas. */
+  const [opciones, setOpciones] = useState(false);
   const largo = b.duracion_s !== null && b.duracion_s > COMPLETO_MAX_S;
   const fila = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (resaltado) {
+      setOpciones(true);
       fila.current?.scrollIntoView?.({ block: "center" });
       fila.current?.focus();
     }
@@ -150,53 +253,61 @@ function FilaBruto({ b, alPedir, alBorrado, claveClips, resaltado, pidiendo }: {
         </div>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-2">
-        {!transcrito && <button className="btn btn-primario btn-peq" disabled={pidiendo} onClick={() => alPedir("transcribir", b.id)}><FileAudio className="i14" />{t("b.vid.transcribir")}</button>}
+        {!transcrito && <button className="btn btn-borde btn-peq" disabled={pidiendo} onClick={() => alPedir("transcribir", b.id)}><FileAudio className="i14" />{t("b.vid.transcribir")}</button>}
         {transcrito && (
           <>
-            <button className="btn btn-primario btn-peq" disabled={largo || pidiendo} aria-describedby={`completo-ayuda-${b.id}`} onClick={() => alPedir("completo", b.id, conPersona)}><Film className="i14" />{t("b.vid.completo")}</button>
             <button className="btn btn-borde btn-peq" disabled={!cuerpoCuantos || pidiendo} onClick={() => cuerpoCuantos && alPedir("recortar", b.id, { ...cuerpoCuantos, ...conPersona })}><Scissors className="i14" />{t("b.vid.recortar")}</button>
+            <button className="btn btn-borde btn-peq" disabled={largo || pidiendo} aria-describedby={`completo-ayuda-${b.id}`} onClick={() => alPedir("completo", b.id, conPersona)}><Film className="i14" />{t("b.vid.completo")}</button>
           </>
         )}
-        <button className="btn btn-borde btn-peq" aria-expanded={verClips} onClick={() => setVerClips(!verClips)}>{verClips ? <ChevronUp className="i14" /> : <ChevronDown className="i14" />}{verClips ? t("b.vid.ocultar_clips") : t("b.vid.ver_clips")}</button>
-        {transcrito && confirmar !== "transcribir" && <button className="btn btn-borde btn-peq" onClick={() => setConfirmar("transcribir")}><FileAudio className="i14" />{t("b.vid.retranscribir")}</button>}
-        {confirmar !== "borrar" && <button className="btn btn-peligro btn-peq" onClick={() => { setFalloBorrar(null); setConfirmar("borrar"); }}><Trash2 className="i14" aria-hidden="true" />{t("b.vid.borrar")}</button>}
+        <button className="btn btn-texto btn-peq" aria-expanded={verClips} onClick={() => setVerClips(!verClips)}>{verClips ? <ChevronUp className="i14" /> : <ChevronDown className="i14" />}{verClips ? t("b.vid.ocultar_clips") : t("b.vid.ver_clips")}</button>
       </div>
-      {!transcrito && <p className="sub mt-1">{t("b.vid.recortar_ayuda")}</p>}
-      {transcrito && <p id={`completo-ayuda-${b.id}`} className={largo ? "aviso-caja mt-2" : "sub mt-1"}>{t(largo ? "b.vid.completo_largo" : "b.vid.completo_ayuda")}</p>}
-      {confirmar === "transcribir" && (
-        <div role="group" aria-label={t("b.vid.retranscribir")} className="aviso-caja info mt-2 flex flex-col gap-2">
-          <span>{t("b.vid.retranscribir_pregunta")}</span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primario btn-peq" disabled={pidiendo} onClick={() => { setConfirmar(null); alPedir("transcribir", b.id); }}>{t("b.vid.retranscribir_si")}</button>
-            <button type="button" className="btn btn-borde btn-peq" onClick={() => setConfirmar(null)}>{t("b.vid.cancelar")}</button>
+      {!transcrito && <p className="xs mt-1">{t("b.vid.recortar_ayuda")}</p>}
+      {transcrito && <p id={`completo-ayuda-${b.id}`} className="xs mt-1">{t(largo ? "b.vid.completo_largo" : "b.vid.completo_ayuda")}</p>}
+      {/* Con un número mal escrito dentro, no se puede cerrar: si no, «En clips» saldría apagado sin decir por qué. */}
+      <details className="mas mt-3" open={opciones || !cuerpoCuantos} onToggle={(e) => { if (!cuerpoCuantos) e.currentTarget.open = true; setOpciones(e.currentTarget.open); }}>
+        <summary><Settings2 aria-hidden="true" />{t("d7.inicio.opciones_video")}<ChevronDown aria-hidden="true" /></summary>
+        <div>
+          {transcrito && (
+            <>
+              <label className="et !mt-0" htmlFor={`cuantos-${b.id}`}>{t("n4.cuantos")}</label>
+              <input id={`cuantos-${b.id}`} className="!w-28" inputMode="numeric" pattern="[0-9]*" maxLength={2} autoComplete="off" value={cuantos} onChange={(e) => setCuantos(e.target.value)} aria-invalid={!cuerpoCuantos} aria-describedby={`cuantos-ayuda-${b.id}`} />
+              <p id={`cuantos-ayuda-${b.id}`} className="ay">{t("n4.cuantos_ayuda")}</p>
+              {!cuerpoCuantos && <p role="alert" className="aviso-caja mt-2">{t("n4.cuantos_invalido")}</p>}
+              <label className="et" htmlFor={`persona-${b.id}`}>{t("b.vid.persona")}</label>
+              <select id={`persona-${b.id}`} className="max-w-full" value={persona} onChange={(e) => setPersona(e.target.value as typeof persona)} aria-describedby={`persona-ayuda-${b.id}`}>
+                <option value="auto">{t("b.vid.persona_auto")}</option>
+                <option value="izquierda">{t("b.vid.persona_izquierda")}</option>
+                <option value="derecha">{t("b.vid.persona_derecha")}</option>
+              </select>
+              <p id={`persona-ayuda-${b.id}`} className="ay">{t("b.vid.persona_ayuda")}</p>
+            </>
+          )}
+          <div className={`flex flex-wrap gap-2${transcrito ? " mt-4" : ""}`}>
+            {transcrito && confirmar !== "transcribir" && <button className="btn btn-borde btn-peq" onClick={() => setConfirmar("transcribir")}><FileAudio className="i14" />{t("b.vid.retranscribir")}</button>}
+            {confirmar !== "borrar" && <button className="btn btn-peligro btn-peq" onClick={() => { setFalloBorrar(null); setConfirmar("borrar"); }}><Trash2 className="i14" aria-hidden="true" />{t("b.vid.borrar")}</button>}
           </div>
+          {confirmar === "transcribir" && (
+            <div role="group" aria-label={t("b.vid.retranscribir")} className="aviso-caja info mt-2 flex flex-col gap-2">
+              <span>{t("b.vid.retranscribir_pregunta")}</span>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-borde btn-peq" disabled={pidiendo} onClick={() => { setConfirmar(null); alPedir("transcribir", b.id); }}>{t("b.vid.retranscribir_si")}</button>
+                <button type="button" className="btn btn-borde btn-peq" onClick={() => setConfirmar(null)}>{t("b.vid.cancelar")}</button>
+              </div>
+            </div>
+          )}
+          {confirmar === "borrar" && (
+            <div role="group" aria-label={t("b.vid.borrar")} className="aviso-caja mt-2 flex flex-col gap-2">
+              <span>{t("b.vid.borrar_pregunta")}</span>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-peligro btn-peq" disabled={borrando} onClick={() => void borrar()}>{borrando ? t("b.vid.borrando") : t("b.vid.borrar_si")}</button>
+                <button type="button" className="btn btn-borde btn-peq" disabled={borrando} onClick={() => setConfirmar(null)}>{t("b.vid.cancelar")}</button>
+              </div>
+              {falloBorrar && <p role="alert">{falloBorrar}</p>}
+            </div>
+          )}
         </div>
-      )}
-      {confirmar === "borrar" && (
-        <div role="group" aria-label={t("b.vid.borrar")} className="aviso-caja mt-2 flex flex-col gap-2">
-          <span>{t("b.vid.borrar_pregunta")}</span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-peligro btn-peq" disabled={borrando} onClick={() => void borrar()}>{borrando ? t("b.vid.borrando") : t("b.vid.borrar_si")}</button>
-            <button type="button" className="btn btn-borde btn-peq" disabled={borrando} onClick={() => setConfirmar(null)}>{t("b.vid.cancelar")}</button>
-          </div>
-          {falloBorrar && <p role="alert">{falloBorrar}</p>}
-        </div>
-      )}
-      {transcrito && (
-        <div className="mt-2">
-          <label className="et !mt-0" htmlFor={`cuantos-${b.id}`}>{t("n4.cuantos")}</label>
-          <input id={`cuantos-${b.id}`} className="!w-28" inputMode="numeric" pattern="[0-9]*" maxLength={2} autoComplete="off" value={cuantos} onChange={(e) => setCuantos(e.target.value)} aria-invalid={!cuerpoCuantos} aria-describedby={`cuantos-ayuda-${b.id}`} />
-          <p id={`cuantos-ayuda-${b.id}`} className="sub mt-1">{t("n4.cuantos_ayuda")}</p>
-          {!cuerpoCuantos && <p role="alert" className="aviso-caja mt-2">{t("n4.cuantos_invalido")}</p>}
-          <label className="et" htmlFor={`persona-${b.id}`}>{t("b.vid.persona")}</label>
-          <select id={`persona-${b.id}`} className="max-w-full" value={persona} onChange={(e) => setPersona(e.target.value as typeof persona)} aria-describedby={`persona-ayuda-${b.id}`}>
-            <option value="auto">{t("b.vid.persona_auto")}</option>
-            <option value="izquierda">{t("b.vid.persona_izquierda")}</option>
-            <option value="derecha">{t("b.vid.persona_derecha")}</option>
-          </select>
-          <p id={`persona-ayuda-${b.id}`} className="sub mt-1">{t("b.vid.persona_ayuda")}</p>
-        </div>
-      )}
+      </details>
       {verClips && (
         <div className="mt-3">
           <h3 className="titulo-seccion mb-2">{t("b.vid.clips")}</h3>
@@ -222,7 +333,7 @@ export function ListaBrutosCliente({ brutos, bajando, alDescargar }: { brutos: B
         return (
           <li key={b.id} className={FILA}>
             <div className="flex flex-wrap items-center gap-3">
-              <span aria-hidden="true" className="grid size-[38px] flex-none place-items-center rounded-xl bg-[var(--primario-suave)] text-[var(--enfasis)] [.dark_&]:text-[#a9c1ff]"><Link2 /></span>
+              <span aria-hidden="true" className="grid size-[38px] flex-none place-items-center rounded-xl bg-[var(--primario-suave)] text-[var(--enfasis)]"><Link2 /></span>
               <div className="min-w-0 flex-1">
                 <p className="font-medium [overflow-wrap:anywhere]">{b.titulo ?? b.url}</p>
                 <p className="sub [overflow-wrap:anywhere]">
@@ -304,10 +415,14 @@ export function BrutosCliente({ alBajar, pantallaPropia }: { alBajar?: (trabajo:
 
   if (!visible) return pantallaPropia && oculta ? <p className="sub">{t(oculta === 409 ? "v2.f4a.brutos_sin_cliente" : "v2.f4a.brutos_solo_central")}</p> : null;
   return (
-    <section className="vidrio tarjeta" aria-labelledby="brutos-cliente">
-      <h2 id="brutos-cliente" className="titulo-seccion">{t("v2.f4a.brutos")}</h2>
-      <p className="sub mt-1">{t("v2.f4a.brutos_sub")}</p>
-      <form onSubmit={compartir} className="mt-3 flex flex-wrap items-end gap-3">
+    <section className={pantallaPropia ? "contents" : "caja"} aria-labelledby={pantallaPropia ? "titulo-pantalla" : "brutos-cliente"}>
+      {!pantallaPropia && (
+        <>
+          <h2 id="brutos-cliente">{t("v2.f4a.brutos")}</h2>
+          <p className="xs mt-1">{t("v2.f4a.brutos_sub")}</p>
+        </>
+      )}
+      <form onSubmit={compartir} className={pantallaPropia ? "caja pila" : "mt-3 flex flex-wrap items-end gap-3"}>
         <div className="min-w-0 flex-1 basis-56">
           <label className="et !mt-0" htmlFor="bc-url">{t("v2.f4a.compartir_url")}</label>
           <input id="bc-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" />
@@ -316,13 +431,24 @@ export function BrutosCliente({ alBajar, pantallaPropia }: { alBajar?: (trabajo:
           <label className="et !mt-0" htmlFor="bc-titulo">{t("v2.f4a.compartir_titulo")}</label>
           <input id="bc-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} autoComplete="off" />
         </div>
-        <button className="btn btn-primario" disabled={compartiendo || !/^https?:\/\/\S+$/i.test(url.trim())}><Link2 />{compartiendo ? t("v2.f4a.compartiendo") : t("v2.f4a.compartir")}</button>
+        <button className={`btn ${pantallaPropia ? "btn-primario justify-self-start" : "btn-borde"}`} disabled={compartiendo || !/^https?:\/\/\S+$/i.test(url.trim())}><Link2 />{compartiendo ? t("v2.f4a.compartiendo") : t(pantallaPropia ? "d7.inicio.brutos_boton" : "v2.f4a.compartir")}</button>
       </form>
-      {aviso && <p role={aviso.ok ? "status" : "alert"} className={`aviso-caja mt-3 ${aviso.ok ? "info" : ""}`}>{aviso.texto}</p>}
-      <div className="mt-3">
+      {aviso && <p role={aviso.ok ? "status" : "alert"} className={`aviso-caja ${pantallaPropia ? "" : "mt-3"} ${aviso.ok ? "info" : ""}`}>{aviso.texto}</p>}
+      <div className={pantallaPropia ? "caja" : "mt-3"}>
+        {pantallaPropia && <h2 className="mb-3">{t("d7.inicio.brutos_lista")}</h2>}
         {lista === null ? <EsqueletoFilas filas={2} /> : lista === "fallo" ? <AvisoFallo tipo="red" reintentar={() => void cargar()} /> : <ListaBrutosCliente brutos={lista} bajando={bajando} alDescargar={alBajar ? (b) => void descargar(b) : undefined} />}
       </div>
     </section>
+  );
+}
+
+/** Pantalla «Mis vídeos» del cliente (D.7, sección «brutos»): un enlace y un botón. */
+export function PantallaBrutos() {
+  const { t } = useIdioma();
+  return (
+    <Pantalla titulo="d7.inicio.brutos" texto={t("d7.inicio.brutos_sub")}>
+      <BrutosCliente pantallaPropia />
+    </Pantalla>
   );
 }
 
@@ -330,6 +456,15 @@ export function BVideos() {
   const { t, idioma } = useIdioma();
   const textoError = useTextoError();
   const brutos = useCarga<{ brutos: Bruto[] }>("/api/brutos");
+  const galeria = useCarga<unknown>("/api/galeria");
+  const clips = galeria.carga.cargando || galeria.carga.fallo ? [] : (leerGaleria(galeria.carga.datos) ?? []);
+  const refrescar = () => {
+    brutos.refrescar(); // F7-41: sin desmontar las filas (no se pierde el número de clips que se está escribiendo)
+    galeria.refrescar();
+  };
+  /** Arrastrando un vídeo encima de la zona; y si «Pegar un enlace o subir una carpeta» está abierto. */
+  const [encima, setEncima] = useState(false);
+  const [otraForma, setOtraForma] = useState(false);
   const [ruta, setRuta] = useState("");
   /** N4 · FR-018: archivo, carpeta o enlace. */
   const [tipoSubida, setTipoSubida] = useState<TipoSubida>("archivo");
@@ -344,8 +479,9 @@ export function BVideos() {
   /** Mejoras 19-dic: el clip que dejó «Vídeo completo» (por trabajo), para ir a editarlo con estilos. */
   const [completos, setCompletos] = useState<Record<string, string>>({});
   /** «Más clips de este vídeo» (galería) llega con ?bruto=<id>: esa fila se señala. */
-  const [brutoPedido, setBrutoPedido] = useState<string | null>(null);
-  useEffect(() => setBrutoPedido(new URLSearchParams(window.location.search).get("bruto")), []);
+  const [brutoPedido, setBrutoPedido] = useState<{ id: string | null; vez: number }>({ id: null, vez: 0 });
+  const senalar = (id: string | null) => setBrutoPedido((p) => ({ id, vez: p.vez + 1 }));
+  useEffect(() => senalar(new URLSearchParams(window.location.search).get("bruto")), []);
   /** FR-046: archivo o enlace de más de 5 GB pendiente de confirmar (se reenvía con aceptar_grande; H36 para enlaces). */
   const [grande, setGrande] = useState<{ cuerpo: { archivo: string } | { url: string }; gb: string | null; fichero?: globalThis.File } | null>(null);
   /** FR-016: el guion del que sale lo que se va a subir (lo pone «Subir el bruto» del guion o del teleprompter). */
@@ -375,7 +511,7 @@ export function BVideos() {
       setCompletos((c) => ({ ...c, [s.id]: clip }));
       sonar("edicion", s.id);
     }
-    brutos.refrescar(); // F7-41: sin desmontar las filas (no se pierde el número de clips que se está escribiendo)
+    refrescar();
     setClaveClips((n) => n + 1);
   };
 
@@ -430,40 +566,35 @@ export function BVideos() {
 
   const hayTrabajo = seguidos.length > 0;
   return (
-    <Pantalla titulo="b.titulo_videos">
-      <p className="sub">{t("b.vid.sub")}</p>
+    <Pantalla
+      titulo="d7.inicio.videos"
+      texto={t("d7.inicio.videos_sub")}
+      acciones={<Link className="btn btn-borde" href="/versiones"><Clapperboard aria-hidden="true" />{t("d7.inicio.ir_editar")}</Link>}
+    >
       {fallo && <p role="alert" className="aviso-caja">{fallo}</p>}
 
-      <div className="vidrio tarjeta">
-        <h2 className="titulo-seccion">{t("b.vid.subir")}</h2>
-        <form onSubmit={subir} className="mt-3 flex flex-wrap items-end gap-3">
-          <fieldset className="w-full min-w-0">
-            <legend className="mb-1.5 text-[12px] font-semibold text-[var(--texto-2)]">{t("n4.tipo")}</legend>
-            <div className="pestanas flex-wrap">
-              {(["archivo", "carpeta", "enlace"] as const).map((tipo) => {
-                const Icono = ICONO_TIPO[tipo];
-                return (
-                  <label key={tipo} className={PESTANA}>
-                    <input type="radio" name="vid-tipo" className="sr-only" value={tipo} checked={tipoSubida === tipo} onChange={() => { setTipoSubida(tipo); setGrande(null); setResumen(null); }} />
-                    <Icono className="i14" />
-                    {t(`n4.tipo_${tipo}`)}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-          {tipoSubida === "archivo" && (
-            <label
-              className={`btn btn-primario w-full focus-within:outline-2 ${subiendo ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f && !subiendo) void subirFichero(f);
-              }}
-            >
+      <div>
+        <form onSubmit={subir} className="pila">
+          <div
+            className={`suelta-zona${encima ? " encima" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!subiendo) setEncima(true);
+            }}
+            onDragLeave={() => setEncima(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setEncima(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f && !subiendo) void subirFichero(f);
+            }}
+          >
+            <Upload aria-hidden="true" />
+            <h2>{t("d7.inicio.suelta")}</h2>
+            <p className="s">{t("d7.inicio.suelta_sub")}</p>
+            <label className={`btn btn-primario has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--enfasis)] ${subiendo ? "pointer-events-none opacity-60" : "cursor-pointer"}`}>
               <Upload aria-hidden="true" />
-              {subiendo ? t("b.vid.subiendo") : t("edi3.elegir_archivo")}
+              {subiendo ? t("b.vid.subiendo") : t("d7.inicio.elegir_video")}
               <input
                 type="file"
                 accept="video/*,.mp4,.mov,.m4v,.mkv,.webm"
@@ -477,19 +608,39 @@ export function BVideos() {
                 }}
               />
             </label>
-          )}
-          <div className="min-w-0 flex-1 basis-56">
-            <label className="et !mt-0" htmlFor="vid-ruta">{t(tipoSubida === "carpeta" ? "n4.ruta_carpeta" : tipoSubida === "enlace" ? "n4.ruta_enlace" : "b.vid.ruta")}</label>
-            <input id="vid-ruta" value={ruta} onChange={(e) => { setRuta(e.target.value); setGrande(null); }} autoComplete="off" aria-describedby="vid-ayuda" />
           </div>
-          <button className="btn btn-primario" disabled={subiendo || !cuerpoSubirBruto(ruta, tipoSubida)}><Upload />{subiendo ? t("b.vid.subiendo") : t("b.vid.subir_boton")}</button>
           {guionSubida && (
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
               <span id="vid-guion" className="chip min-w-0 !whitespace-normal [overflow-wrap:anywhere]"><FileText className="i14 flex-none" aria-hidden="true" />{t("fr016.grabacion_guion", { tema: guionSubida.tema })}</span>
-              <button type="button" className="btn btn-borde btn-peq" aria-describedby="vid-guion" onClick={() => { setGuionSubida(null); document.getElementById("vid-ruta")?.focus(); }}><X className="i14" />{t("fr016.quitar_guion")}</button>
+              <button type="button" className="btn btn-borde btn-peq" aria-describedby="vid-guion" onClick={() => { setGuionSubida(null); document.querySelector<HTMLElement>("[data-vid-archivo]")?.focus(); }}><X className="i14" />{t("fr016.quitar_guion")}</button>
             </div>
           )}
-          <p id="vid-ayuda" className="sub w-full">{t(tipoSubida === "carpeta" ? "n4.ayuda_carpeta" : tipoSubida === "enlace" ? "n4.ayuda_enlace" : "b.vid.ruta_ayuda")}</p>
+          <details className="mas" open={otraForma} onToggle={(e) => setOtraForma(e.currentTarget.open)}>
+            <summary><Link2 aria-hidden="true" />{t("d7.inicio.otra_forma")}<ChevronDown aria-hidden="true" /></summary>
+            <div className="flex flex-wrap items-end gap-3">
+              <fieldset className="w-full min-w-0">
+                <legend className="et">{t("n4.tipo")}</legend>
+                <div className="pestanas flex-wrap">
+                  {(["archivo", "carpeta", "enlace"] as const).map((tipo) => {
+                    const Icono = ICONO_TIPO[tipo];
+                    return (
+                      <label key={tipo} className={PESTANA}>
+                        <input type="radio" name="vid-tipo" className="sr-only" value={tipo} checked={tipoSubida === tipo} onChange={() => { setTipoSubida(tipo); setGrande(null); setResumen(null); }} />
+                        <Icono className="i14" />
+                        {t(`n4.tipo_${tipo}`)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <div className="min-w-0 flex-1 basis-56">
+                <label className="et !mt-0" htmlFor="vid-ruta">{t(tipoSubida === "carpeta" ? "n4.ruta_carpeta" : tipoSubida === "enlace" ? "n4.ruta_enlace" : "b.vid.ruta")}</label>
+                <input id="vid-ruta" value={ruta} onChange={(e) => { setRuta(e.target.value); setGrande(null); }} autoComplete="off" aria-describedby="vid-ayuda" />
+              </div>
+              <button className="btn btn-borde" disabled={subiendo || !cuerpoSubirBruto(ruta, tipoSubida)}><Upload />{subiendo ? t("b.vid.subiendo") : t("b.vid.subir_boton")}</button>
+              <p id="vid-ayuda" className="xs w-full">{t(tipoSubida === "carpeta" ? "n4.ayuda_carpeta" : tipoSubida === "enlace" ? "n4.ayuda_enlace" : "b.vid.ruta_ayuda")}</p>
+            </div>
+          </details>
         </form>
         {resumen && (
           <div role="status" className="aviso-caja info mt-4 flex flex-col gap-1">
@@ -520,43 +671,44 @@ export function BVideos() {
       </div>
 
       {hayTrabajo && (
-        <div className="vidrio tarjeta">
-          <h2 className="titulo-seccion">{t("b.vid.trabajos")}</h2>
-          <ul className="mt-3 flex flex-col gap-2">
+        <div>
+          <h2 className="sr-only">{t("b.vid.trabajos")}</h2>
+          <ul className="pila j">
             {seguidos.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-2">
+              <li key={s.id} className="aviso-fila flex-wrap">
                 <span className="font-medium">{t(s.etiqueta)}</span>
                 <SeguirTrabajo id={s.id} alTerminar={alTerminar(s)} />
                 {fallidos[s.id] && <span role="alert" className="aviso-caja w-full">{fallidos[s.id]}</span>}
-                {completos[s.id] && <Link className="btn btn-primario btn-peq" href={`/versiones?clip=${encodeURIComponent(completos[s.id])}`}><Palette className="i14" />{t("b.vid.elegir_estilos")}</Link>}
+                {completos[s.id] && <Link className="btn btn-borde btn-peq" href={`/versiones?clip=${encodeURIComponent(completos[s.id])}`}><Palette className="i14" />{t("b.vid.elegir_estilos")}</Link>}
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <BrutosCliente alBajar={(id, url) => setSeguidos((s) => [{ id, etiqueta: "b.vid.descarga", url }, ...s])} />
+      {galeria.carga.fallo ? <AvisoFallo tipo={galeria.carga.fallo} reintentar={galeria.recargar} /> : clips.length > 0 && <MisClips galeria={clips} alOpciones={senalar} alCambiar={galeria.refrescar} />}
 
-      <div className="vidrio tarjeta">
-        <h2 className="titulo-seccion">{t("b.vid.brutos")}</h2>
+      <section className="caja" aria-labelledby="vid-originales">
+        <h2 id="vid-originales">{t("d7.inicio.originales")}</h2>
         <div className="mt-3">
           {brutos.carga.cargando ? (
             <EsqueletoFilas filas={2} />
           ) : brutos.carga.fallo ? (
             <AvisoFallo tipo={brutos.carga.fallo} reintentar={brutos.recargar} />
           ) : brutos.carga.datos.brutos.length === 0 ? (
-            <Vacio icono={<FileVideo aria-hidden="true" />} texto={t("b.vid.vacio_brutos")} boton={t("vacio.subir_video")} onClick={() => document.getElementById("vid-ruta")?.focus()} />
+            <Vacio icono={<FileVideo aria-hidden="true" />} texto={t("b.vid.vacio_brutos")} boton={t("vacio.subir_video")} onClick={() => document.querySelector<HTMLElement>("[data-vid-archivo]")?.focus()} />
           ) : (
             <ul className="flex flex-col">
               {brutos.carga.datos.brutos.map((b) => (
-                <FilaBruto key={b.id} b={b} alPedir={(tipo, id, cuerpo) => void pedir(tipo, id, cuerpo)} alBorrado={brutos.refrescar} claveClips={claveClips} resaltado={brutoPedido === b.id} pidiendo={pidiendo.includes(b.id)} />
+                <FilaBruto key={b.id} b={b} alPedir={(tipo, id, cuerpo) => void pedir(tipo, id, cuerpo)} alBorrado={refrescar} claveClips={claveClips} resaltado={brutoPedido.id === b.id ? brutoPedido.vez : 0} pidiendo={pidiendo.includes(b.id)} />
               ))}
             </ul>
           )}
-          <Papelera key={brutos.carga.cargando ? "" : brutos.carga.datos?.brutos.length} alRecuperar={brutos.refrescar} />
         </div>
-      </div>
+      </section>
+      <Papelera key={brutos.carga.cargando ? "" : brutos.carga.datos?.brutos.length} alRecuperar={refrescar} />
 
+      <BrutosCliente alBajar={(id, url) => setSeguidos((s) => [{ id, etiqueta: "b.vid.descarga", url }, ...s])} />
     </Pantalla>
   );
 }

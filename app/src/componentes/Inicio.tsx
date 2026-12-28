@@ -385,10 +385,15 @@ function useCuantos() {
   return (n: number, tipo: TipoPub) => `${n} ${t(n === 1 ? (`ini.hoy_${tipo}_1` as const) : (`ini.hoy_${tipo}` as const))}`;
 }
 
-/** Una foto 9:16 de adorno; si falla, se queda el fondo de la pieza. */
-export function Foto({ src }: { src: string | null }) {
+/** Una foto 9:16 (con lo que vaya encima); si falla, se queda el fondo de la pieza. */
+export function Foto({ src, children }: { src: string | null; children?: React.ReactNode }) {
   const [rota, setRota] = useState<string | null>(null);
-  return <span className="clip">{src && rota !== src && <img src={src} alt="" loading="lazy" onError={() => setRota(src)} />}</span>;
+  return (
+    <span className="clip">
+      {src && rota !== src && <img src={src} alt="" loading="lazy" onError={() => setRota(src)} />}
+      {children}
+    </span>
+  );
 }
 
 /** El cartel de Inicio: título, una frase, UN botón y hasta tres fotos. */

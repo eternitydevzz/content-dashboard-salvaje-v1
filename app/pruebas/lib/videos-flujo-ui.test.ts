@@ -22,6 +22,7 @@ let raiz: Root;
 let caja: HTMLDivElement;
 let pedidos: { url: string; metodo: string; cuerpo: unknown }[];
 let brutos: unknown[];
+let galeria: unknown[];
 /** Si está, los POST esperan a que se llame (para ver el botón mientras se pide). */
 let soltarPost: Promise<void> | null = null;
 
@@ -41,6 +42,8 @@ beforeEach(async () => {
   localStorage.setItem("mclips_idioma", "es");
   pedidos = [];
   brutos = [SIN, CORTO, LARGO];
+  const clip = (id: string, estado: string, mas = {}) => ({ id, inicio_s: 0, fin_s: 31, estado, primera_frase: `Frase ${id}`, gancho_pt: 78, ...mas });
+  galeria = [{ id: "B2", nombre: "corto.mp4", duracion_s: 40, creado_en: base.creado_en, clips: [clip("G1", "sin_editar"), clip("G2", "editando"), clip("G3", "versiones", { clip_editado_id: "E3" })] }];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
@@ -51,6 +54,8 @@ beforeEach(async () => {
         brutos = brutos.filter((b) => (b as { id: string }).id !== "B2");
         return json({ borrado: "B2" });
       }
+      if (url === "/api/galeria") return json({ brutos: galeria });
+      if (url === "/api/trabajos") return json({ trabajos: [{ id: "T9", tipo: "reelkit", estado: "en_curso", progreso: 0.62, dominio: { clip_id: "G2" } }] });
       if (url === "/api/brutos") return json({ brutos });
       if (url === "/api/brutos/B2/clips") return json({ clips: [{ id: "K1", inicio_s: 0, fin_s: 20, puntuacion: 0.5 }] });
       if (metodo === "POST") {
@@ -74,6 +79,32 @@ afterEach(() => {
   caja.remove();
   vi.unstubAllGlobals();
   soltarPost = null;
+});
+
+describe("«Tus clips» en Vídeos (D.7)", () => {
+  const clips = () => [...caja.querySelectorAll<HTMLAnchorElement>("a.tarj")];
+  it("cada clip dice su estado (el que se monta, con su %) y lleva a Editar; el editado abre su última edición", async () => {
+    await esperar(() => caja.textContent?.includes("Montando, 62 %"), "el progreso");
+    expect(clips().map((a) => a.querySelector(".chip")?.textContent)).toEqual(["Sin editar", "Montando, 62 %", "Listo para publicar"]);
+    expect(clips().map((a) => a.getAttribute("href"))).toEqual(["/versiones?clip=G1", "/versiones?clip=G2", "/versiones?clip=E3"]);
+  });
+
+  it("filtros, y un camino claro a Editar arriba; un solo botón azul", async () => {
+    await act(async () => boton(ES("d7.inicio.filtro_listos"), caja)!.click());
+    expect(clips().map((a) => a.getAttribute("href"))).toEqual(["/versiones?clip=E3"]);
+    expect(caja.querySelector('header a[href="/versiones"]')).not.toBeNull();
+    expect(caja.querySelectorAll(".btn-primario")).toHaveLength(1);
+  });
+
+  it("«Opciones de este vídeo» abre las de su original y lleva el foco a él, también la segunda vez", async () => {
+    const abrir = () => act(async () => boton(ES("d7.inicio.opciones_video"), caja)!.click());
+    for (let i = 0; i < 2; i++) {
+      await abrir();
+      expect(fila("B2").querySelector("details")!.open).toBe(true);
+      expect(document.activeElement).toBe(fila("B2"));
+      (document.activeElement as HTMLElement).blur();
+    }
+  });
 });
 
 describe("tarjeta del bruto (mejoras 19-dic)", () => {
