@@ -22,7 +22,7 @@ export function BotonTema({ className = "redondo" }: { className?: string }) {
   const { t } = useIdioma();
   // null hasta leer lo guardado: así no se pisa la clase que puso SCRIPT_TEMA (sería un parpadeo).
   const [leida, setLeida] = useState<PreferenciaTema | null>(null);
-  const preferencia = leida ?? "sistema";
+  const preferencia = leida ?? "oscuro";
 
   useEffect(() => setLeida(leerPreferencia(localStorage)), []);
 

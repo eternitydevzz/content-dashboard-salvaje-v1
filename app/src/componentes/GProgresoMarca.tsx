@@ -41,7 +41,7 @@ export function ProgresoMarcaVista({ progreso }: { progreso: ReturnType<typeof p
           const { Icono, color, texto } = ICONO[p.estado];
           return (
             <li key={p.clave}>
-              <a href={`#marca-${p.clave}`} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--borde)] bg-[var(--panel-2)] px-3 py-1.5 text-[13px] font-semibold hover:border-[var(--primario)]">
+              <a href={`#marca-${p.clave}`} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--borde)] bg-[var(--panel-2)] px-3 py-1.5 text-[13px] font-semibold hover:border-[var(--enfasis)]">
                 <Icono className={`i14 ${color}`} aria-hidden="true" />
                 {t(`pm.parte_${p.clave}` as ClaveTexto)}
                 <span className="sr-only">: {t(texto)}</span>

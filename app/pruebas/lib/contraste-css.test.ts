@@ -77,3 +77,29 @@ describe("contraste AA de la etiqueta «IG» (.red.ig, igual en claro y en oscur
     for (const p of paradas) expect(contraste(texto, rgb(p)), `blanco sobre ${p}`).toBeGreaterThanOrEqual(AA);
   });
 });
+
+describe.each([
+  // --panel es blanco al 55 % en claro y rgb(22 32 64) al 48 % en oscuro.
+  ["claro", CLARO, encima([255, 255, 255], 0.55, rgb(token(CLARO, "--fondo")))],
+  ["oscuro", OSCURO, encima([22, 32, 64], 0.48, rgb(token(OSCURO, "--fondo")))],
+] as const)("5B.2 · contraste AA de la marca en %s", (_modo, modo, panel) => {
+  const de = (v: string) => rgb(token(modo, v));
+  it("--texto sobre --fondo y blanco sobre el relleno --primario", () => {
+    expect(contraste(de("--texto"), de("--fondo"))).toBeGreaterThanOrEqual(AA);
+    expect(contraste([255, 255, 255], de("--primario"))).toBeGreaterThanOrEqual(AA);
+  });
+  it("--enfasis (el azul de letra) sobre --fondo, --panel y --primario-suave", () => {
+    for (const fondo of [de("--fondo"), panel, de("--primario-suave")]) expect(contraste(de("--enfasis"), fondo)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe("5B.2 · el relleno y la letra no se mezclan", () => {
+  it("--primario y --primario-2 no son color de letra, y --primario-2 no va debajo de texto blanco", () => {
+    expect(css).not.toMatch(/(?:^|[;{\s])color:\s*var\(--primario(-2)?\)/);
+    for (const [, cuerpo] of css.matchAll(/\{([^{}]*)\}/g)) if (/background:[^;]*--primario-2/.test(cuerpo)) expect(cuerpo).not.toMatch(/color:\s*#fff/);
+  });
+  it("el botón primario mantiene el relleno al pasar el ratón, en claro y en oscuro", () => {
+    expect(regla(".btn-primario:hover:not(:disabled)".replace(/[()]/g, "\\$&"))).not.toMatch(/background/);
+    expect(css).not.toMatch(/\.dark \.btn-primario/);
+  });
+});

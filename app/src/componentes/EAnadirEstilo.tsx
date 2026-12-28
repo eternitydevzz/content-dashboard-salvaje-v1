@@ -146,7 +146,7 @@ export function EAnadirEstilo({ alCambiar }: { alCambiar: () => void }) {
     <div className="vidrio tarjeta">
       <div className="fila">
         <h2 className="flex items-center gap-2.5 text-lg font-semibold">
-          <Palette className="text-[var(--primario)]" aria-hidden="true" />
+          <Palette className="text-[var(--enfasis)]" aria-hidden="true" />
           {t("e.add_titulo")}
         </h2>
         <span className="sp" />

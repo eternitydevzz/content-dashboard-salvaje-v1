@@ -295,7 +295,7 @@ function AvisoLectura({ error, reintentar }: { error: ErrorApi | null; reintenta
   );
 }
 
-const ENLACE = "hover:text-[var(--primario)] hover:underline";
+const ENLACE = "hover:text-[var(--enfasis)] hover:underline";
 
 /** «2 Trial Reels», «1 Reel normal». */
 function useCuantos() {

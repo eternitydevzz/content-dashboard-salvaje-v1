@@ -49,7 +49,7 @@ export function KDescripcionCarrusel({
   return (
     <section className="vidrio tarjeta flex min-w-0 flex-col gap-3" aria-labelledby="car-desc-titulo" data-car-descripcion>
       <div className="fila">
-        <h2 id="car-desc-titulo" className="flex items-center gap-2 text-lg font-semibold"><NotebookPen className="text-[var(--primario)]" aria-hidden="true" />{t("car.descripcion")}</h2>
+        <h2 id="car-desc-titulo" className="flex items-center gap-2 text-lg font-semibold"><NotebookPen className="text-[var(--enfasis)]" aria-hidden="true" />{t("car.descripcion")}</h2>
         <span className="sp" />
         {activo && !dos.previa && (
           <button type="button" className={`btn ${tiene ? "btn-borde" : "btn-primario"}`} data-car-desc-coste disabled={dos.preparando} onClick={() => void dos.pedir({})}>

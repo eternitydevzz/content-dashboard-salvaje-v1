@@ -42,7 +42,7 @@ export function KVisorImagen({ src, titulo, alCerrar }: { src: string; titulo: s
     >
       <div className="flex items-center gap-2">
         <h2 id="car-visor-titulo" className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">{titulo}</h2>
-        <button ref={cerrar} type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--primario)]" onClick={alCerrar}>
+        <button ref={cerrar} type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--enfasis)]" onClick={alCerrar}>
           <X aria-hidden="true" />
           {t("car.cerrar_visor")}
         </button>

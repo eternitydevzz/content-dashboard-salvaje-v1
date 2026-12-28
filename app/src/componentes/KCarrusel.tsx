@@ -149,7 +149,7 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
               <span className="chip gris">{t(c.origen === "instagram" ? "car.origen_instagram" : "car.origen_guion")}</span>
               <span className="chip gris tabular-nums">{t("car.slides_n", { n: c.slides })}</span>
               {c.enlace_origen && (
-                <a href={c.enlace_origen} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--primario)] underline-offset-2 hover:underline">
+                <a href={c.enlace_origen} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--enfasis)] underline-offset-2 hover:underline">
                   <ExternalLink className="i14" aria-hidden="true" />
                   {t("car.ver_original")}
                 </a>
@@ -170,7 +170,7 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
               <button type="button" className="btn btn-peligro" data-car-borrar-si disabled={borrar === "borrando"} onClick={() => void borrarlo()}>
                 {borrar === "borrando" ? t("car.borrando") : t("car.borrar_si")}
               </button>
-              <button type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--primario)]" disabled={borrar === "borrando"} onClick={() => setBorrar(null)}>
+              <button type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--enfasis)]" disabled={borrar === "borrando"} onClick={() => setBorrar(null)}>
                 {t("car.borrar_no")}
               </button>
             </div>
@@ -182,7 +182,7 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
         <div role="status" className="aviso-caja flex flex-wrap items-center gap-3" data-car-aviso-marca>
           <TriangleAlert className="i14 flex-none" aria-hidden="true" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t("car.marca_incompleta", { falta: textoFalta(marca.estado.falta, idioma) })}</span>
-          <Link href={`/carruseles#${ANCLA_MARCA_CARRUSEL}`} className="btn btn-borde btn-peq text-[var(--texto)] enabled:hover:text-[var(--primario)]">{t("car.ir_marca")}</Link>
+          <Link href={`/carruseles#${ANCLA_MARCA_CARRUSEL}`} className="btn btn-borde btn-peq text-[var(--texto)] enabled:hover:text-[var(--enfasis)]">{t("car.ir_marca")}</Link>
         </div>
       )}
       {seguido && (
@@ -264,7 +264,7 @@ export function DetalleCarrusel({ carrusel: c, poner, recargar }: { carrusel: Ca
 
           {(acciones.cerrar || acciones.zip) && (
             <section className="vidrio tarjeta flex flex-col gap-2" aria-labelledby="car-cierre-titulo" data-car-cierre>
-              <h2 id="car-cierre-titulo" className="flex items-center gap-2 text-lg font-semibold"><Lock className="text-[var(--primario)]" aria-hidden="true" />{t("car.paso.cerrar")}</h2>
+              <h2 id="car-cierre-titulo" className="flex items-center gap-2 text-lg font-semibold"><Lock className="text-[var(--enfasis)]" aria-hidden="true" />{t("car.paso.cerrar")}</h2>
               {acciones.cerrar && <p className="sub">{t("car.cerrar_ayuda")}</p>}
               {cerrar.previa && <CajaGasto previa={cerrar.previa} enviando={cerrar.enviando} etiqueta={t("car.cerrar")} alConfirmar={() => void cerrar.confirmar()} alCancelar={cerrar.cancelar} />}
               <div className="fila">

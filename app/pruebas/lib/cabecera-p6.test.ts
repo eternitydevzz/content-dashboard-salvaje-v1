@@ -72,7 +72,7 @@ describe("CabeceraVista", () => {
     expect(html).not.toContain("<aside");
     expect(html).not.toContain("Salir");
     expect(html).toContain("Idioma");
-    expect(html).toMatch(/aria-label="Tema: Sistema/);
+    expect(html).toMatch(/aria-label="Tema: Oscuro/);
     expect(html).toContain("CONTENIDO");
   });
 
@@ -157,7 +157,7 @@ describe("CabeceraVista", () => {
 
   it("F1: cabecera azul con el botón de tema y, para pantallas estrechas, el botón ☰ que abre el cajón", () => {
     const html = pintar({ sesion: true, nombre: null }, "/videos");
-    expect(html).toMatch(/aria-label="Tema: Sistema/);
+    expect(html).toMatch(/aria-label="Tema: Oscuro/);
     expect(html).toMatch(/<button[^>]*aria-label="Abrir el menú"[^>]*aria-expanded="false"[^>]*aria-controls="lateral"/);
     expect(html).toMatch(/<aside[^>]*id="lateral"/);
   });

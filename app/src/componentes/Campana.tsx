@@ -179,7 +179,7 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
                       onClick={() => setAbierto(false)}
                       className="flex items-start gap-2.5 rounded-xl px-2 py-2 hover:bg-[rgb(43_89_209/.1)]"
                     >
-                      <Icono className="i14 mt-[3px] flex-none text-[var(--primario)]" aria-hidden="true" />
+                      <Icono className="i14 mt-[3px] flex-none text-[var(--enfasis)]" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <b className="block font-semibold [overflow-wrap:anywhere]">{textoAviso(a, t)}</b>
                         <small className="sub block [overflow-wrap:anywhere]">{detalle(a, t)}</small>

@@ -122,7 +122,7 @@ export function PasoListo() {
   );
 }
 /** Acción secundaria como el enlace «Pide acceso» de la maqueta (en oscuro, un azul más claro para el contraste AA). */
-const ENLACE = "rounded-md font-semibold text-[var(--primario)] underline underline-offset-2 hover:decoration-2 [.dark_&]:text-[#a9c1ff] disabled:opacity-50";
+const ENLACE = "rounded-md font-semibold text-[var(--enfasis)] underline underline-offset-2 hover:decoration-2 [.dark_&]:text-[#a9c1ff] disabled:opacity-50";
 
 /** Cada grupo de 4 va entero (whitespace-nowrap): a 375 px la clave salta de línea entre grupos, nunca dentro de uno. */
 export function ClaveRecuperacion({ clave }: { clave: string }) {

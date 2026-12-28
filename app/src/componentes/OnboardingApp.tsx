@@ -330,7 +330,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
             ) : (
               <p className="sub mt-3">
                 {t("v2.f2.unirme_pregunta")}{" "}
-                <button type="button" className="font-semibold text-[var(--primario)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" onClick={alClasica}>{t("v2.f2.unirme_ir")}</button>
+                <button type="button" className="font-semibold text-[var(--enfasis)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" onClick={alClasica}>{t("v2.f2.unirme_ir")}</button>
               </p>
             )}
           </div>

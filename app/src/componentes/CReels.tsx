@@ -139,7 +139,7 @@ function TopReels({ reels }: { reels: ReelCalculado[] }) {
       <ol className="mt-4 flex flex-col gap-3">
         {top.map((x, i) => (
           <li key={x.id} className="flex items-center gap-3">
-            <span className={`w-5 flex-none text-center text-[13px] font-bold tabular-nums ${i === 0 ? "text-[var(--primario)]" : "text-[var(--texto-3)]"}`}>{i + 1}</span>
+            <span className={`w-5 flex-none text-center text-[13px] font-bold tabular-nums ${i === 0 ? "text-[var(--enfasis)]" : "text-[var(--texto-3)]"}`}>{i + 1}</span>
             <PosterReel versionId={x.version_id} className="h-[48px] w-[27px] rounded-md" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
