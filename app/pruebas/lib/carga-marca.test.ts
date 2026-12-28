@@ -12,6 +12,9 @@ vi.mock("@/componentes/Idioma", () => ({
 }));
 
 import { Cargando } from "@/componentes/Estados";
+import { FichaJugo, ListaJugos } from "@/componentes/JJugo";
+import { PasoConexiones } from "@/componentes/Onboarding";
+import { Bienvenida } from "@/componentes/OnboardingApp";
 
 const COMPONENTES = path.resolve(__dirname, "../../src/componentes");
 
@@ -32,6 +35,16 @@ describe("5B.5 · pantalla de carga de la marca", () => {
       expect(renderToStaticMarkup(createElement(Loading))).toBe(`<p class="carga entera" role="status"><span class="carga-nombre" data-de-marca="true">Estudio Ana</span>${texto}<span class="firma">by Maestria</span></p>`);
     });
   }
+
+  it("la bienvenida, el paso de conexiones y Jugo cargan con la pieza de la marca", () => {
+    const CARGA = '<p class="carga" role="status">Cargando…</p>';
+    for (const [nombre, el] of [
+      ["Bienvenida", createElement(Bienvenida)],
+      ["PasoConexiones", createElement(PasoConexiones, { alTerminar: () => undefined })],
+      ["ListaJugos", createElement(ListaJugos)],
+      ["FichaJugo", createElement(FichaJugo, { id: "J1" })],
+    ] as const) expect(renderToStaticMarkup(el), nombre).toContain(CARGA);
+  });
 
   it("ningún componente gira un icono por su cuenta y VSubir usa Cargando", () => {
     const conGiro = fs.readdirSync(COMPONENTES, { recursive: true, encoding: "utf8" })

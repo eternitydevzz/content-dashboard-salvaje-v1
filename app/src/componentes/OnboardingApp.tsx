@@ -13,6 +13,7 @@ import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx, sonar } from "@/lib/sfx";
 import { EVENTO_LOGO, LogoMaestria } from "./Cabecera";
+import { Cargando } from "./Estados";
 import { useIdioma } from "./Idioma";
 import { ClaveRecuperacion, FormCuenta, Onboarding, PasoConexiones, PasoUbicacion } from "./Onboarding";
 
@@ -26,7 +27,6 @@ export function tocaOnboardingApp(s: { modo?: string; hay_cuenta?: boolean; sesi
 }
 
 export function Bienvenida() {
-  const { t } = useIdioma();
   const [vista, setVista] = useState<"cargando" | "app" | "clasica">("cargando");
   const [haySesion, setHaySesion] = useState(false);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function Bienvenida() {
       vivo = false;
     };
   }, []);
-  if (vista === "cargando") return <p className="sub" role="status">{t("app.cargando")}</p>;
+  if (vista === "cargando") return <Cargando />;
   if (vista === "clasica") return <Onboarding />;
   return <OnboardingApp haySesion={haySesion} alClasica={() => setVista("clasica")} />;
 }

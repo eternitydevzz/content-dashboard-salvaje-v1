@@ -7,7 +7,7 @@ import { Citrus } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { minutosSegundos } from "@/lib/pantallas-b";
 import { useIdioma } from "./Idioma";
-import { AvisoFallo, Vacio } from "./Estados";
+import { AvisoFallo, Cargando, Vacio } from "./Estados";
 import { Pantalla } from "./Pantalla";
 import { TEXTOS, type ClaveTexto } from "@/i18n/textos";
 
@@ -120,7 +120,7 @@ export function ListaJugos() {
       {fallo ? (
         <AvisoFallo tipo="red" reintentar={() => (setFallo(false), setVuelta((n) => n + 1))} />
       ) : !jugos ? (
-        <p className="sub" aria-live="polite">{t("app.cargando")}</p>
+        <Cargando />
       ) : jugos.length === 0 ? (
         <Vacio className="vidrio tarjeta" texto={t("jugo.vacio")} boton={t("vacio.ir_versiones")} href="/versiones" />
       ) : (
@@ -185,7 +185,7 @@ export function FichaJugo({ id }: { id: string }) {
 
   if (fallo === "no_encontrado") return <Pantalla titulo="nav.jugo"><p className="aviso-caja" role="alert">{t("jugo.no_encontrado")}</p></Pantalla>;
   if (fallo) return <Pantalla titulo="nav.jugo"><AvisoFallo tipo="red" reintentar={() => (setFallo(null), setVuelta((n) => n + 1))} /></Pantalla>;
-  if (!jugo) return <Pantalla titulo="nav.jugo"><p className="sub" aria-live="polite">{t("app.cargando")}</p></Pantalla>;
+  if (!jugo) return <Pantalla titulo="nav.jugo"><Cargando /></Pantalla>;
   return (
     <Pantalla titulo="nav.jugo">
       <p className="sub" aria-live="polite">
