@@ -18,7 +18,7 @@ const fetchReal = globalThis.fetch;
 
 /** Una petición HTTP sin keep-alive (conexión nueva cada vez). Con fetch, el socket se reutilizaba entre peticiones; con
  *  `spawnSync` de mclips en medio (bloquean el bucle de eventos) y la máquina cargada, la siguiente petición iba por un
- *  socket que next start ya había cerrado y salía con ECONNRESET (FR-025 de contrato-app-noche, 3 de 3 veces). */
+ *  socket que next start ya había cerrado y salía con ECONNRESET (FR-025 de cli-contra-app-opciones, 3 de 3 veces). */
 export function pedirSinKeepAlive(
   url: string,
   metodo: string,
@@ -52,7 +52,7 @@ export function rutasQueFaltan(...rutas: string[]): string[] {
 
 /** Desplazamiento fijo de cada archivo de contrato (y del arnés de cli/arnes) sobre MCLIPS_ARNES_PUERTO: con varios workers, cada uno arranca su
  *  app en su propio puerto y no chocan. Un archivo nuevo que arranque la app añade aquí el suyo. */
-export const DESPLAZAMIENTO_CONTRATO = { 'contrato-app': 0, 'contrato-app-noche': 1, arnes: 2 } as const;
+export const DESPLAZAMIENTO_CONTRATO = { 'cli-contra-app': 0, 'cli-contra-app-opciones': 1, arnes: 2 } as const;
 
 /** Puerto de la app del arnés: MCLIPS_ARNES_PUERTO + desplazamiento si está puesta; si no, uno libre al azar (como antes). */
 export async function puertoDelArnes(env: Record<string, string | undefined> = process.env, desplazamiento = 0): Promise<number> {

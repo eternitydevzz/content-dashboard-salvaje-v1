@@ -16,7 +16,7 @@
     "mcp": "node mcp.ts",
     "arnes": "vitest run --config vitest.arnes.config.ts",
     "tipos": "tsc --noEmit && tsc --noEmit -p tsconfig.integraciones.json",
-    "contrato": "vitest run cli/pruebas/contrato-app.test.ts",
+    "contrato": "vitest run cli/pruebas/cli-contra-app.test.ts",
     "ensayo": "vitest run --config vitest.ensayo.config.ts"
   },
   "dependencies": {

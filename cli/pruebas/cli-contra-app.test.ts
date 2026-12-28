@@ -1,4 +1,4 @@
-// Prueba de contrato CLI ↔ app: el `mclips` de verdad contra la app de verdad (next start, simulada, datos temporales).
+// El CLI contra la app: el `mclips` de verdad contra la app de verdad (next start, simulada, datos temporales).
 // Cada prueba depende de rutas de la app que hace el subagente 1. Mientras falten, queda PENDIENTE (skip) con el
 // motivo en el nombre; se pone en marcha sola en cuanto existan. Nada aquí se da por bueno sin la app real.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,9 +20,9 @@ const necesitaArranque = !sinApp && !rutasQueFaltan(...BASE).length;
 
 let app: AppArrancada;
 
-describe('Contrato CLI ↔ app (mclips contra next start con MCLIPS_SIMULAR=1)', () => {
+describe('CLI contra la app (mclips contra next start con MCLIPS_SIMULAR=1)', () => {
   beforeAll(async () => {
-    if (necesitaArranque) app = await arrancarApp(DESPLAZAMIENTO_CONTRATO['contrato-app']);
+    if (necesitaArranque) app = await arrancarApp(DESPLAZAMIENTO_CONTRATO['cli-contra-app']);
   }, 120_000);
   afterAll(() => app?.parar());
 

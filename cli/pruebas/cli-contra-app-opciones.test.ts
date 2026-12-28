@@ -1,7 +1,7 @@
-// Contrato CLI ↔ app para las filas de mcp-y-cli.md añadidas o cambiadas la noche del 2026-12-11/12:
+// El CLI contra la app, opciones sueltas de mcp-y-cli.md:
 // `palabra` en editar_clip, `confirmar_tope` en buscar_competencia, `reintentar_id` en vista_previa_publicacion e `idioma`
 // en escribir_guion. El `mclips` de verdad contra la app compilada (next start) con MCLIPS_SIMULAR=1 y MCLIPS_SEMILLA=1:
-// ScrapeCreators, Zernio y Claude simulados, sin red ni gasto. Igual que contrato-app.test.ts, todo queda PENDIENTE (skip)
+// ScrapeCreators, Zernio y Claude simulados, sin red ni gasto. Igual que cli-contra-app.test.ts, todo queda PENDIENTE (skip)
 // si falta app/.next/BUILD_ID o alguna ruta. Nada lanza un motor pesado: cada caso se para en una comprobación de la app.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,9 +26,9 @@ let app: AppArrancada;
 /** Ids fijos que siembra la app con MCLIPS_SEMILLA=1 (app/src/lib/simulacion.ts). */
 const SEMILLA = { clip: 'CLIP_SIMULADO', version: 'VERSION_SIMULADA', cuenta: 'CUENTA_SIMULADA' };
 
-describe('Contrato CLI ↔ app: filas nuevas de la noche 11→12 dic (simulado)', () => {
+describe('CLI contra la app: opciones palabra, confirmar_tope, reintentar_id e idioma (simulado)', () => {
   beforeAll(async () => {
-    if (necesitaArranque) app = await arrancarApp(DESPLAZAMIENTO_CONTRATO['contrato-app-noche']);
+    if (necesitaArranque) app = await arrancarApp(DESPLAZAMIENTO_CONTRATO['cli-contra-app-opciones']);
   }, 120_000);
   afterAll(() => app?.parar());
 
