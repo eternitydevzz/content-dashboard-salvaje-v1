@@ -11,6 +11,7 @@ import crearPostCarrusel from './grabadas/crear-post-carrusel.json';
 import crearPostTiktok from './grabadas/crear-post-tiktok.json';
 import crearPostYoutube from './grabadas/crear-post-youtube.json';
 import crearPostFacebook from './grabadas/crear-post-facebook.json';
+import reprogramarPost from './grabadas/reprogramar-post.json';
 import listarPosts from './grabadas/listar-posts.json';
 import analiticas from './grabadas/analiticas.json';
 import obtenerPost from './grabadas/obtener-post.json';
@@ -76,6 +77,7 @@ const GRABADAS: Record<string, Grabada> = {
   'GET /posts': listarPosts,
   'GET /metrics/posts': analiticas,
   'GET /posts/:id': obtenerPost,
+  'PATCH /posts/:id': reprogramarPost,
   'GET /accounts': listarCuentas,
   'POST /posts/validations': validarPost,
   'GET /metrics/posts horas': mejoresHorasGrabada,
@@ -142,6 +144,8 @@ export interface PostZernio {
   /** v2 lo da en ISO; se aceptan también created_at y epoch (ver fechaDePost). */
   createdAt?: string | number;
   created_at?: string | number;
+  /** Cuándo saldrá (ISO). En simulación puede faltar. */
+  scheduledFor?: string;
   /** v2 solo la da por plataforma; aquí, la de una programada simulada. */
   publishedAt?: string;
   /** Por plataforma: publishedAt = hora real; removedFromPlatformAt = ya no está en la red. */
@@ -502,6 +506,23 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
   }
 
   /**
+   * D.4: PATCH /posts/{postId} con solo `scheduledFor` (docs.zernio.com/v2/posts/update-post): cambia la hora del mismo
+   * post, no crea otro. OJO: Zernio también deja cambiar una fallida o cancelada, y eso la volvería a enviar; quien llama
+   * comprueba antes que sigue «scheduled». Una sola llamada, sin reintentos.
+   * shortcut: en simulación la programada sigue saliendo a su hora de antes (va en su id); si hace falta, guardarla aparte.
+   */
+  async function reprogramarPublicacion(a: { postId: string; programadaPara: string }): Promise<void> {
+    const cambiar = transporte((status, c) => {
+      const motivo = txt((c as { error?: { message?: unknown } } | null)?.error?.message);
+      return explicarErrorZernio(status, c) || !motivo ? traducirError(status, c) : { codigo: 'error_servicio', mensaje: `Zernio no la ha cambiado: ${motivo}`, mensaje_en: `Zernio did not change it: ${motivo}` };
+    });
+    const r = await cambiar({ metodo: 'PATCH', ruta: `/posts/${encodeURIComponent(a.postId)}`, json: { scheduledFor: a.programadaPara }, claveGrabada: 'PATCH /posts/:id' });
+    if (!simular && Date.parse((r.cuerpo as PostZernio | null)?.scheduledFor ?? '') !== Date.parse(a.programadaPara)) {
+      throw new ErrorIntegracion('zernio', 'respuesta_rara', 'Zernio no ha confirmado la hora nueva.', null, null, 'Zernio did not confirm the new time.');
+    }
+  }
+
+  /**
    * Mejora 1 del informe de R3-11: seguidores de una cuenta de Instagram, para no ofrecer un Trial Reel que Instagram
    * rechazaría (pide 200). GET /accounts?platform=instagram: followersCount y followersLastUpdated, solo con acceso a
    * analíticas. null si no se sabe.
@@ -606,5 +627,5 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     };
   }
 
-  return { prepararSubida, subirArchivo, subirVideo, subirImagen, validarPublicacion, crearPublicacion, listarPublicaciones, buscarDuplicado, buscarPublicaciones, obtenerPublicacion, seguidoresDeCuenta, leerAnaliticas, mejoresHoras, panelAnaliticas };
+  return { prepararSubida, subirArchivo, subirVideo, subirImagen, validarPublicacion, crearPublicacion, listarPublicaciones, buscarDuplicado, buscarPublicaciones, obtenerPublicacion, reprogramarPublicacion, seguidoresDeCuenta, leerAnaliticas, mejoresHoras, panelAnaliticas };
 }

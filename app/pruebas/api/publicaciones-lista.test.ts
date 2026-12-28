@@ -51,6 +51,20 @@ describe("lista de publicaciones con tope y cursor (T8-5)", () => {
     }
   });
 
+  it("D.2: ?desde= y ?hasta= dan solo las de esas fechas (la hora programada o publicada; sin ella, la de creación)", async () => {
+    const pedir = async (q: string) => ruta.GET(peticion("GET", `/api/publicaciones${q}`, { cookie }));
+    const poner = db.prepare("UPDATE publicacion SET publicada_en = ?, creado_en = ? WHERE id = ?");
+    poner.run("2026-12-05T10:00:00.000Z", T, "P1"); // con milisegundos, como las guarda «Programar»
+    poner.run("2026-12-06T00:00:00Z", T, "P2"); // justo en `hasta`: fuera
+    poner.run(null, "2026-12-05T12:00:00Z", "P3");
+    poner.run("2026-12-05T00:00:00Z", T, "P4"); // justo en `desde`: dentro
+    const r = await (await pedir("?desde=2026-12-05T00:00:00.000Z&hasta=2026-12-06T00:00:00.000Z")).json();
+    expect(r.publicaciones.map((p: { id: string }) => p.id)).toEqual(["P4", "P3", "P1"]);
+    const una = await (await pedir("?desde=2026-12-05T00:00:00.000Z&hasta=2026-12-06T00:00:00.000Z&limite=1&antes=P4")).json();
+    expect([una.publicaciones[0].id, una.siguiente]).toEqual(["P3", "P3"]);
+    for (const malo of ["?desde=ayer", "?hasta=2026"]) expect((await pedir(malo)).status, malo).toBe(400);
+  });
+
   it("front fácil P: cada publicación trae el gancho de su versión (null en un carrusel o sin gancho)", async () => {
     const persona = (db.prepare("SELECT id FROM persona").get() as { id: string }).id;
     db.prepare("INSERT INTO bruto (id, marca_id, persona_id, origen, creado_en, actualizado_en) VALUES ('B1', ?, ?, 'archivo', ?, ?)").run(marca, persona, T, T);

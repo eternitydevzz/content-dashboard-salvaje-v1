@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { traducir } from "@/i18n/textos";
+import { valorFechaLocal } from "@/lib/publicar-ui";
 
 const url = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => {
@@ -133,6 +134,22 @@ describe("Publicar · mejoras 19-dic", () => {
     await pulsar(boton(ES("c.pub_programar_boton")));
     await esperar(() => vistas().length === 1, "la vista previa programada");
     expect(vistas()[0].programada_para).toBe(new Date("2099-05-01T10:00").toISOString());
+  });
+
+  it("D.3: ?fecha= y ?cuenta= (del Calendario) arrancan con esa hora y esa cuenta; «Programar» pide ya la vista previa", async () => {
+    const manana = valorFechaLocal(new Date(Date.now() + 86_400_000));
+    await pintar(`clip=C1&version=V1&cuenta=A2&fecha=${encodeURIComponent(manana)}`);
+    expect(cuenta("A2")!.getAttribute("aria-pressed")).toBe("true");
+    expect((caja.querySelector("input[type=datetime-local]") as HTMLInputElement).value).toBe(manana);
+    await pulsar(boton(ES("c.pub_programar_boton")));
+    await esperar(() => vistas().length === 1, "la vista previa programada");
+    expect(vistas()[0]).toMatchObject({ cuenta_social_id: "A2", programada_para: new Date(manana).toISOString() });
+  });
+
+  it("D.3: una fecha pasada o una cuenta que no es suya se ignoran", async () => {
+    await pintar("clip=C1&version=V1&cuenta=AJENA&fecha=2020-01-01T09:00");
+    expect(caja.querySelector("input[type=datetime-local]")).toBeNull();
+    expect(caja.querySelector("[data-cuenta][aria-pressed=true]")).toBeNull();
   });
 
   it("caption con contador y aviso de más de 30 hashtags", async () => {

@@ -7,11 +7,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { prepararApp, peticion, cookieDe } from "../ayuda";
+import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as cuentas from "@/app/api/cuentas/route";
 import * as previa from "@/app/api/publicaciones/vista-previa/route";
 import * as publicar from "@/app/api/publicaciones/route";
+import * as mover from "@/app/api/publicaciones/[id]/route";
 import { iniciarLectorHorario, olvidarLector } from "@/lib/lector-horario";
 import { recuperarTrasCierre } from "@/lib/cola";
 import { colaDeLaApp } from "@/lib/trabajos";
@@ -125,6 +126,7 @@ beforeEach(async () => {
   // Zernio falso: lista de posts (la programada sigue «scheduled»), analíticas vacías, y crea/sube si alguien lo pide.
   zernio = fetchFalso((metodo, url) => {
     if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(200, { data: [{ id: "PROG1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] }], pagination: { nextCursor: null, hasMore: false } });
+    if (url.pathname === "/v2/posts/PROG1") return grabada(200, { id: "PROG1", status: "scheduled", ...(zernio.llamadas.find((l) => l.metodo === "PATCH")?.cuerpo as object), platforms: [{ platform: "instagram", status: "pending" }] });
     if (url.pathname.endsWith("/v2/metrics/posts")) return grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
     if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return grabada(200, null);
@@ -270,6 +272,19 @@ describe("FR-034: nada se publica solo", () => {
     }
     expect(posts()).toHaveLength(1); // nada más: ni reenvío ni otra subida
     expect(zernio.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(1);
+  });
+
+  it("D.4: mover una programada es UN cambio (PATCH) y CERO envíos; moverla dos veces a la vez, tampoco envía", async () => {
+    const p = sembrarTodas();
+    const antes = (db.prepare("SELECT publicada_en FROM publicacion WHERE id = ?").get(p.programada) as { publicada_en: string }).publicada_en;
+    const nueva = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const hacer = () => mover.PATCH(peticion("PATCH", `/api/publicaciones/${p.programada}`, { cookie, cuerpo: { programada_para: nueva, antes } }), params({ id: p.programada }));
+    const r = await Promise.all([hacer(), hacer()]);
+    expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
+    const cambios = envios().filter((l) => l.metodo === "PATCH");
+    expect(cambios.map((l) => [l.url.pathname, l.cuerpo])).toEqual([["/v2/posts/PROG1", { scheduledFor: nueva }]]);
+    expect(envios().filter((l) => l.metodo !== "PATCH")).toEqual([]);
+    expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(5);
   });
 
   it.each([

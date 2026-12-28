@@ -5,6 +5,8 @@ import { consumirToken } from "@/lib/confirmacion";
 import { prepararPublicacion, publicar, comprobarPublicarDirecto, type PedidoPublicar } from "@/lib/publicaciones";
 import { tokenDe } from "@/lib/sesion";
 import { hayCentral } from "@/lib/central/config";
+import { rolEnCentral } from "@/lib/central/rol-edicion";
+import { puede } from "@/lib/permisos";
 import { tokenCentralDe } from "@/lib/central/sesion-central";
 
 export const runtime = "nodejs";
@@ -35,7 +37,19 @@ export const GET = conSesion("publicacion.listar", async (req, ctx) => {
   if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_PUBLICACIONES_MAX) {
     throw new ErrorApiLocal("datos_invalidos", `El límite va de 1 a ${LIMITE_PUBLICACIONES_MAX}.`, 400, { mensaje_en: `The limit goes from 1 to ${LIMITE_PUBLICACIONES_MAX}.`, campo: "limite" });
   }
-  const publicaciones = listarPublicaciones(ctx.db, ctx.marca_id, { limite, antes: q.get("antes") ?? undefined });
+  // D.2: ?desde= y ?hasta= (ISO), para el Calendario.
+  const fecha = (campo: "desde" | "hasta") => {
+    const v = q.get(campo);
+    if (v === null) return undefined;
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(v) || Number.isNaN(Date.parse(v))) {
+      throw new ErrorApiLocal("datos_invalidos", `La fecha de «${campo}» no es válida (usa el formato 2026-12-31T18:00:00Z).`, 400, { mensaje_en: `The date in "${campo}" is not valid (use the format 2026-12-31T18:00:00Z).`, campo });
+    }
+    return new Date(v).toISOString();
+  };
+  const [desde, hasta] = [fecha("desde"), fecha("hasta")];
+  // En modo equipo, el calendario de quien no dirige no enseña lo que otra persona publicó en cuentas que no son suyas.
+  const persona = (desde || hasta) && hayCentral() && !puede(rolEnCentral(ctx), "revisar") ? ctx.persona_id : undefined;
+  const publicaciones = listarPublicaciones(ctx.db, ctx.marca_id, { limite, antes: q.get("antes") ?? undefined, desde, hasta, persona });
   // Mejoras 19-dic: con el último tipo de cada cuenta, Publicar propone Trial o normal sin otra petición.
   return ok({ publicaciones, siguiente: publicaciones.length === limite ? publicaciones[publicaciones.length - 1].id : null, ultimos_tipos: ultimosTipos(ctx.db, ctx.marca_id) });
 });

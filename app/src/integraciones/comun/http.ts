@@ -42,7 +42,7 @@ export function simulandoPorEntorno(): boolean {
 }
 
 export interface Peticion {
-  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Ruta dentro de la base del servicio (p. ej. /v1/posts). */
   ruta?: string;
   /** URL completa fuera del servicio (p. ej. la URL firmada del almacén). No lleva la clave. */

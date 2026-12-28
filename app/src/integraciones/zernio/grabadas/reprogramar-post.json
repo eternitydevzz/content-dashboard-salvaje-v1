@@ -1,0 +1,23 @@
+{
+  "_origen": "PATCH /v2/posts/{postId} con scheduledFor → 200 con la publicación en la raíz (update-post y su ejemplo de openapi-v2.json). Forma de Post acortada a los campos que lee la app, construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API. El ejemplo de la documentación es de X (twitter); los valores de la entrada de Instagram están puestos por analogía.",
+  "status": 200,
+  "cuerpo": {
+    "id": "65f1c0a9e2b5af0012ab34ce",
+    "status": "scheduled",
+    "content": "Texto del Trial Reel de prueba",
+    "scheduledFor": "2026-12-11T14:00:00.000Z",
+    "createdAt": "2026-12-04T11:00:00.000Z",
+    "platforms": [
+      {
+        "platform": "instagram",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
+        "status": "pending",
+        "publishedAt": null,
+        "platformPostId": null,
+        "platformPostUrl": null,
+        "error": null,
+        "removedFromPlatformAt": null
+      }
+    ]
+  }
+}
