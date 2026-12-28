@@ -5,7 +5,7 @@
 // explica y no enseña el formulario. Con la invitación por email sin abrir, el mismo aviso neutro que sin enlace
 // (auditoría 18-dic: sin oráculo de invitaciones; cambia DECISIONES 2.3 (b)).
 import { useEffect, useState } from "react";
-import { Mail, Send, UserPlus } from "lucide-react";
+import { Send, UserPlus } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
 import { useIdioma } from "./Idioma";

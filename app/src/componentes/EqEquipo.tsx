@@ -11,6 +11,7 @@ import type { ClienteMio } from "@/lib/central/clientes";
 import type { Rol } from "@/lib/central/tipos";
 import type { ClaveTexto } from "@/i18n/textos";
 import { useIdioma } from "./Idioma";
+import { Pantalla } from "./Pantalla";
 import { Cargando, AvisoFallo, type Fallo } from "./Estados";
 import { VentanaF2, VentanaInvitar, claveRol } from "./EqInvitar";
 
@@ -119,7 +120,16 @@ export function EquipoVista({
   const roles = quienPuedeInvitar(rol);
   const [reloj] = useState(() => ahora ?? new Date());
   return (
-    <>
+    <Pantalla
+      titulo="nav.personas"
+      texto={t("d7.ajustes.personas_sub")}
+      acciones={puede(rol, "invitar") && (
+        <button type="button" className="btn btn-primario" onClick={alInvitar}>
+          <UserPlus aria-hidden="true" />
+          {t("v2.f2.invitar")}
+        </button>
+      )}
+    >
       <div className="fila">
         <div className="pestanas" role="tablist">
           <button type="button" role="tab" aria-selected={pestana === "personas"} onClick={() => alPestana("personas")}>{t("v2.f2.personas")}</button>
@@ -127,19 +137,13 @@ export function EquipoVista({
         </div>
         <span className="sp" />
         {puede(rol, "invitar") && <BotonEnlaceAcceso />}
-        {puede(rol, "invitar") && (
-          <button type="button" className="btn btn-primario" onClick={alInvitar}>
-            <UserPlus aria-hidden="true" />
-            {t("v2.f2.invitar")}
-          </button>
-        )}
       </div>
-      <div className="tarjeta vidrio relative overflow-x-auto">
+      <div className="caja relative overflow-x-auto">
         {pestana === "personas" ? (
           personas.length === 0 ? (
             <p className="sub">{t("v2.f2.sin_personas")}</p>
           ) : (
-            <table className="min-w-[760px]">
+            <table className="tabla min-w-[760px] max-[860px]:min-w-0">
               <thead>
                 <tr>
                   <th scope="col">{t("v2.f2.col_persona")}</th>
@@ -162,10 +166,10 @@ export function EquipoVista({
                         </div>
                       </div>
                     </td>
-                    <td><span className={`chip ${p.rol === "superadmin" ? "" : "gris"}`}>{t(claveRol(p.rol))}</span></td>
-                    <td className="max-w-[220px] [overflow-wrap:anywhere]">{p.rol === "superadmin" ? t("v2.c4.todos") : p.clientes?.length ? p.clientes.join(", ") : <span className="sub">—</span>}</td>
-                    <td>{p.rol === "clipper" ? <span className={`chip ${p.en_prueba ? "aviso" : "ok"}`}>{p.en_prueba ? t("v2.f2.en_prueba") : t("v2.f2.con_check")}</span> : <span className="sub">—</span>}</td>
-                    <td className="sub whitespace-nowrap"><Acceso iso={p.ultimo_acceso} ahora={reloj} /></td>
+                    <td data-t={t("v2.f2.col_rol")}><span className={`chip ${p.rol === "superadmin" ? "" : "gris"}`}>{t(claveRol(p.rol))}</span></td>
+                    <td data-t={t("v2.c4.col_clientes")} className="max-w-[220px] [overflow-wrap:anywhere]">{p.rol === "superadmin" ? t("v2.c4.todos") : p.clientes?.length ? p.clientes.join(", ") : <span className="sub">—</span>}</td>
+                    <td data-t={t("v2.f2.col_estado")}>{p.rol === "clipper" ? <span className={`chip ${p.en_prueba ? "aviso" : "ok"}`}>{p.en_prueba ? t("v2.f2.en_prueba") : t("v2.f2.con_check")}</span> : <span className="sub">—</span>}</td>
+                    <td data-t={t("v2.c4.col_acceso")} className="sub whitespace-nowrap"><Acceso iso={p.ultimo_acceso} ahora={reloj} /></td>
                     <td className="text-right">
                       {p.persona_id !== yo && p.rol !== "superadmin" && roles.includes(p.rol) && (
                         <button type="button" className="btn btn-borde btn-peq" onClick={() => alEditar(p)}>{t("v2.f2.editar")}</button>
@@ -191,7 +195,7 @@ export function EquipoVista({
           </>
         )}
       </div>
-    </>
+    </Pantalla>
   );
 }
 
@@ -209,7 +213,7 @@ function ListaInvitaciones({ invitaciones, alAnular }: { invitaciones: Invitacio
               <small className="sub">{t(claveRol(i.rol))}</small>
             </div>
             {alAnular && (
-              <button type="button" className="btn btn-borde btn-peq" onClick={() => alAnular(i.id)}>
+              <button type="button" className="btn btn-peligro btn-peq" onClick={() => alAnular(i.id)}>
                 <X aria-hidden="true" className="i14" />
                 {t("v2.f2.anular_invitacion")}
               </button>
@@ -236,11 +240,11 @@ function FilaSolicitud({ s, roles, alAprobar, alRechazar }: { s: SolicitudPendie
           <option key={r} value={r}>{t(claveRol(r))}</option>
         ))}
       </select>
-      <button type="button" className="btn btn-primario btn-peq" onClick={() => alAprobar(s.id, rol)}>
+      <button type="button" className="btn btn-borde btn-peq" onClick={() => alAprobar(s.id, rol)}>
         <Check aria-hidden="true" className="i14" />
         {t("v2.f2.aprobar")}
       </button>
-      <button type="button" className="btn btn-borde btn-peq" onClick={() => alRechazar(s.id)}>
+      <button type="button" className="btn btn-texto btn-peq" onClick={() => alRechazar(s.id)}>
         <X aria-hidden="true" className="i14" />
         {t("v2.f2.rechazar")}
       </button>
@@ -380,8 +384,12 @@ export function PantallaEquipo() {
     if (r.error) return setError(r.error.mensaje);
     void cargar();
   }
-  if (fallo) return <AvisoFallo tipo={fallo} reintentar={() => void cargar()} />;
-  if (!datos) return error ? <p role="alert" className="aviso-caja">{error}</p> : <Cargando />;
+  if (fallo || !datos)
+    return (
+      <Pantalla titulo="nav.personas">
+        {fallo ? <AvisoFallo tipo={fallo} reintentar={() => void cargar()} /> : error ? <p role="alert" className="aviso-caja">{error}</p> : <Cargando />}
+      </Pantalla>
+    );
   return (
     <>
       {error && <p role="alert" className="aviso-caja">{error}</p>}

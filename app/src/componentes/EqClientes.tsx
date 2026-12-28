@@ -13,50 +13,48 @@ import type { Rol } from "@/lib/central/tipos";
 import { useIdioma } from "./Idioma";
 import { Cargando, AvisoFallo, type Fallo } from "./Estados";
 import { VentanaF2 } from "./EqInvitar";
+import { Pantalla } from "./Pantalla";
 
 export function ClientesVista({ rol, clientes, alAbrir, alNuevo }: { rol: Rol; clientes: ResumenCliente[]; alAbrir: (id: string, destino: "/" | "/equipo") => void; alNuevo: () => void }) {
   const { t, idioma } = useIdioma();
   return (
-    <>
-      {rol === "superadmin" && (
-        <div className="fila">
-          <span className="sp" />
-          <button type="button" className="btn btn-primario" onClick={alNuevo}>
-            <Plus aria-hidden="true" />
-            {t("v2.f2.nuevo_cliente")}
-          </button>
-        </div>
+    <Pantalla
+      titulo="v2.nav.clientes"
+      texto={t("d7.ajustes.clientes_sub")}
+      acciones={rol === "superadmin" && (
+        <button type="button" className="btn btn-primario" onClick={alNuevo}>
+          <Plus aria-hidden="true" />
+          {t("v2.f2.nuevo_cliente")}
+        </button>
       )}
+    >
       {clientes.length === 0 ? (
         <p className="sub">{t("v2.f2.sin_clientes")}</p>
       ) : (
-        <div className="rejilla g3">
+        <div className="tres max-[1180px]:grid-cols-2 max-[860px]:grid-cols-1">
           {clientes.map((c) => (
-            <div key={c.id} className="tarjeta vidrio">
+            <section key={c.id} className="caja flex flex-col">
               <div className="fila !flex-nowrap">
-                <div className="logo-maestria h-[42px] w-[42px] flex-none text-base font-bold text-white" aria-hidden="true">{c.nombre.charAt(0).toUpperCase()}</div>
+                <div className="ava !h-[46px] !w-[46px] text-[17px]" aria-hidden="true">{c.nombre.charAt(0).toUpperCase()}</div>
                 <div className="min-w-0">
-                  <h3 className="text-[15.5px] font-semibold [overflow-wrap:anywhere]">{c.nombre}</h3>
+                  <h2 className="text-[18px] font-semibold leading-tight [overflow-wrap:anywhere]">{c.nombre}</h2>
                   <p className="sub">{c.directores.length ? t("v2.f2.director", { nombres: c.directores.join(", ") }) : t("v2.f2.sin_director")}</p>
                 </div>
               </div>
-              <div className="fila my-3.5">
-                <span className="chip gris">{t("v2.f2.cuentas", { n: c.cuentas })}</span>
-                <span className="chip gris">{t("v2.f2.clippers", { n: c.clippers })}</span>
-                <span className="chip">{t("v2.c4.vistas_mes", { n: c.vistas_mes, v: c.vistas_mes.toLocaleString(idioma === "en" ? "en-US" : "es-ES") })}</span>
-              </div>
-              <div className="fila">
-                <button type="button" className="btn btn-borde btn-peq" onClick={() => alAbrir(c.id, "/")}>
+              <p className="mt text-[24px] font-light tracking-[-.03em]">{t("v2.c4.vistas_mes", { n: c.vistas_mes, v: c.vistas_mes.toLocaleString(idioma === "en" ? "en-US" : "es-ES") })}</p>
+              <p className="s mb-4 mt-1"><span>{t("v2.f2.cuentas", { n: c.cuentas })}</span>, <span>{t("v2.f2.clippers", { n: c.clippers })}</span></p>
+              <div className="fila mt-auto">
+                <button type="button" className="btn btn-borde flex-1" onClick={() => alAbrir(c.id, "/")}>
                   <ArrowUpRight aria-hidden="true" className="i14" />
                   {t("v2.f2.abrir")}
                 </button>
-                <button type="button" className="btn btn-borde btn-peq" onClick={() => alAbrir(c.id, "/equipo")}>{t("v2.f2.equipo")}</button>
+                <button type="button" className="btn btn-texto" onClick={() => alAbrir(c.id, "/equipo")}>{t("v2.f2.equipo")}</button>
               </div>
-            </div>
+            </section>
           ))}
         </div>
       )}
-    </>
+    </Pantalla>
   );
 }
 
@@ -125,9 +123,12 @@ export function PantallaClientes() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
-  if (fallo) return <AvisoFallo tipo={fallo} reintentar={() => void cargar()} />;
-  if (error) return <p role="alert" className="aviso-caja">{error}</p>;
-  if (!datos) return <Cargando />;
+  if (fallo || error || !datos)
+    return (
+      <Pantalla titulo="v2.nav.clientes">
+        {fallo ? <AvisoFallo tipo={fallo} reintentar={() => void cargar()} /> : error ? <p role="alert" className="aviso-caja">{error}</p> : <Cargando />}
+      </Pantalla>
+    );
   return (
     <>
       {aviso && <p role="status" className="aviso-caja info">{aviso}</p>}
