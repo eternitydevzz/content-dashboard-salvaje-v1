@@ -54,15 +54,8 @@ describe("porDia", () => {
 });
 
 describe("colorDeCuenta", () => {
-  it("los primeros son distintos y dan 4,5:1 con su letra blanca", () => {
-    const lum = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const colores = Array.from({ length: 8 }, (_, i) => colorDeCuenta(i));
-    expect(new Set(colores).size).toBe(8);
-    for (const c of colores) expect(1.05 / (lum(c) + 0.05), c).toBeGreaterThanOrEqual(4.5);
-    expect(colorDeCuenta(8)).toBe(colorDeCuenta(0));
+  it("los 4 colores de cuenta del tema, en orden; la quinta cuenta repite el primero", () => {
+    expect([0, 1, 2, 3, 4].map(colorDeCuenta)).toEqual(["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c1)"]);
   });
 });
 
