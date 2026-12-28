@@ -11,7 +11,7 @@ const LUCES = '<div class="fondo" aria-hidden="true"><i></i><i></i><i></i><i></i
 
 describe("5B.3 · Fondo", () => {
   it("con la marca Maestria lleva las 4 luces y la bandera, ocultas a los lectores de pantalla", () => {
-    expect(renderToStaticMarkup(createElement(Fondo))).toBe(`${LUCES}<div class="bandera" aria-hidden="true"></div>`);
+    expect(renderToStaticMarkup(createElement(Fondo))).toMatch(new RegExp(`^${LUCES}<div class="bandera [^"]*" aria-hidden="true"></div>$`));
   });
   it("con marca propia lleva las luces, pero no la bandera", () => {
     expect(renderToStaticMarkup(createElement(Fondo, { propia: true }))).toBe(LUCES);
@@ -24,5 +24,29 @@ describe("5B.3 · Fondo", () => {
     const segundos = [...css.matchAll(/animation: luz-\w (\d+)s/g)].map((m) => Number(m[1])).sort();
     expect(segundos).toEqual([22, 26, 30, 32]);
     expect(css).toMatch(/\n\.bandera \{[^}]*max-height: 100%;/);
+  });
+});
+
+describe("D.8 · fondo propio", () => {
+  type C = [number, number, number];
+  const lum = (c: C) => c.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const contraste = (a: C, b: C) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as C;
+  const sobre = (velo: C, k: number, imagen: number) => velo.map((v) => v * k + imagen * (1 - k)) as C;
+  const token = (modo: string, v: string) => hex(leer("globals.css").match(new RegExp(`\\n${modo} \\{[^}]*?${v}: (#[0-9a-f]{6})`))![1]);
+  const LETRAS = ["--texto", "--texto-2", "--texto-3", "--enfasis"];
+  const velo = (texto: string, re: RegExp): [C, number] => {
+    const [, r, g, b, a] = texto.match(re)!;
+    return [[+r / 255, +g / 255, +b / 255], +a];
+  };
+
+  it("con imagen, el sitio de la bandera la lleva, también con marca propia", () => {
+    for (const propia of [true, false]) expect(renderToStaticMarkup(createElement(Fondo, { propia, fondo: "/api/marca/fondo?v=1" }))).toContain('data-fondo="/api/marca/fondo?v=1"');
+  });
+  it("todo el texto llega a 4,5:1 sobre una imagen toda blanca y una toda negra, en los dos temas", () => {
+    const oscuro = velo(renderToStaticMarkup(createElement(Fondo)), /rgb\((\d+)_(\d+)_(\d+)\/([.\d]+)\)/);
+    const claro = velo(leer("marca.css").split("\n").find((l) => l.startsWith("html:not(.dark) .bandera {"))!, /rgb\((\d+) (\d+) (\d+) \/ ([.\d]+)\)/);
+    for (const [modo, [color, k]] of [["\\.dark", oscuro], [":root", claro]] as const)
+      for (const imagen of [0, 1]) for (const l of LETRAS) expect(contraste(token(modo, l), sobre(color, k, imagen)), `${modo} ${l} imagen ${imagen}`).toBeGreaterThanOrEqual(4.5);
   });
 });

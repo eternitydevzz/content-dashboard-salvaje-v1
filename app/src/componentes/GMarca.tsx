@@ -420,6 +420,66 @@ function Logo() {
   );
 }
 
+/** D.8 · Fondo propio: una imagen que ocupa el sitio del águila. Se sube al elegirla y se quita con un botón. */
+export function FondoPropio() {
+  const { t, idioma, marca } = useIdioma();
+  const [ocupado, setOcupado] = useState<"subir" | "quitar" | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; mal: boolean } | null>(null);
+
+  async function mandar(accion: "subir" | "quitar", archivo?: File) {
+    setAviso(null);
+    if (archivo && archivo.size > MAXIMO_LOGO_BYTES) return setAviso({ texto: t("d7.ajustes.fondo_grande"), mal: true });
+    setOcupado(accion);
+    const form = new FormData();
+    if (archivo) form.set("archivo", archivo);
+    let error: ErrorApi | null = { codigo: "error_red", mensaje: "" };
+    try {
+      const res = await fetch("/api/marca/fondo", { method: archivo ? "POST" : "DELETE", body: archivo ? form : undefined, credentials: "same-origin", cache: "no-store" });
+      error = res.ok ? null : ((await res.json().catch(() => null))?.error ?? error);
+    } catch {
+      // sin red: se queda el aviso de red
+    }
+    setOcupado(null);
+    if (error) return setAviso({ texto: error.codigo === "error_red" ? t("app.error_red") : traducirError(error, idioma).mensaje, mal: true });
+    setAviso({ texto: t(archivo ? "d7.ajustes.fondo_subido" : "d7.ajustes.fondo_quitado"), mal: false });
+    window.dispatchEvent(new Event(EVENTO_LOGO));
+  }
+
+  return (
+    <div id="marca-fondo" className="caja scroll-mt-4">
+      <h2>{t("d7.ajustes.fondo")}</h2>
+      <p className="s mt-1">{t("d7.ajustes.fondo_sub")}</p>
+      <div className="mt flex flex-col gap-3">
+        {marca.fondo && (
+          <div className="fila">
+            <img src={marca.fondo} alt={t("d7.ajustes.fondo_alt")} className="h-20 w-36 flex-none rounded-[14px] border border-[var(--borde)] object-cover" />
+            <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void mandar("quitar")}>
+              <RotateCcw className="i14" aria-hidden="true" />
+              {t(ocupado === "quitar" ? "d7.ajustes.fondo_quitando" : "d7.ajustes.fondo_quitar")}
+            </button>
+          </div>
+        )}
+        <label className={`marca-ux-zona${ocupado ? " ocupada" : ""}`}>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={ocupado !== null}
+            onChange={(e) => {
+              const a = e.target.files?.[0];
+              e.target.value = "";
+              if (a) void mandar("subir", a);
+            }}
+          />
+          <ImageUp aria-hidden="true" />
+          <span className="font-semibold">{t(ocupado === "subir" ? "d7.ajustes.fondo_subiendo" : marca.fondo ? "d7.ajustes.fondo_cambiar" : "d7.ajustes.fondo_zona")}</span>
+          <span className="sub">{t("g.mar_ux_logo_formatos")}</span>
+        </label>
+        {aviso && <p role={aviso.mal ? "alert" : "status"} className={`aviso-caja${aviso.mal ? "" : " info"} [overflow-wrap:anywhere]`}>{aviso.texto}</p>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Un archivo soltado fuera de un input de archivo activo (en la página, en una caja o en la zona del logo mientras sube)
  * haría que el navegador lo abriera en la pestaña y se perdiera lo escrito: se frena, con el cursor de «no se puede».
@@ -492,6 +552,7 @@ export function GMarca() {
       <Perfil />
       <Logo key={`l${vuelta}`} />
       <GColoresMarca key={`c${vuelta}`} />
+      <FondoPropio />
       <GMusicaMarca />
       <VolverMaestria alVolver={() => setVuelta((n) => n + 1)} />
     </MarcoAjustes>

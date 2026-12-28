@@ -6,9 +6,11 @@ export interface MarcaApp {
   color: string;
   /** El cliente ha puesto logo o color: se quita la bandera. Solo con el nombre, se queda el fondo de Maestria. */
   propia: boolean;
+  /** D.8 · Dirección de su imagen de fondo, o null. Va aparte de `propia`: solo con el fondo, los colores y el logo siguen siendo los de Maestria. */
+  fondo: string | null;
 }
 
-export const MARCA_MAESTRIA: MarcaApp = { nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false };
+export const MARCA_MAESTRIA: MarcaApp = { nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false, fondo: null };
 /** 5B.9 · Firma fija, igual en los dos idiomas: ni es un texto de i18n ni la cambia la marca del cliente. */
 export const FIRMA = "by Maestria";
 /** El nombre con el que se crea la marca de una cuenta nueva (sesion): no lo ha puesto el cliente. */
@@ -16,8 +18,10 @@ const NOMBRE_DE_SERIE = "Maestria";
 /** El de la app y el de sus vídeos («Colores de Maestria», el primero del onboarding): guardarlos no hace propia la marca. */
 const AZULES_MAESTRIA = ["#0070f8", "#1f7af5"];
 const HEX = /^#[0-9a-f]{6}$/i;
+/** Solo la ruta de esta app: nada de internet ni nada que rompa el url("…"). */
+const fondoValido = (f: unknown) => (typeof f === "string" && /^\/api\/marca\/fondo\?v=\w+$/.test(f) ? f : null);
 
-export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color: string | null } | null): MarcaApp {
+export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color: string | null; fondo?: string | null } | null): MarcaApp {
   const color = p?.color && HEX.test(p.color) && !AZULES_MAESTRIA.includes(p.color.toLowerCase()) ? p.color : null;
   const nombre = p?.nombre?.trim();
   return {
@@ -25,6 +29,7 @@ export function marcaApp(p: { nombre: string | null; tiene_logo: boolean; color:
     logo: p?.tiene_logo ? "/api/marca/logo" : MARCA_MAESTRIA.logo,
     color: color ?? MARCA_MAESTRIA.color,
     propia: !!color || !!p?.tiene_logo,
+    fondo: fondoValido(p?.fondo),
   };
 }
 
@@ -60,14 +65,17 @@ export function variablesMarca(m: MarcaApp): Record<string, string> {
   return {
     ...(m.logo !== MARCA_MAESTRIA.logo ? { "--logo": `url("${m.logo}")` } : {}),
     ...(m.color !== MARCA_MAESTRIA.color ? { "--primario": m.color, "--sobre-primario": textoSobre(m.color), "--luz": luzDe(m.color) } : {}),
+    ...(m.fondo ? { "--bandera": `url("${m.fondo}")` } : {}),
   };
 }
 
 export const CLAVE_MARCA = "mclips_marca";
 /** En <html>: con marca propia (marca.css quita la bandera) y mientras React no pinta aún el nombre y el logo guardados. */
 export const ATRIBUTO_PROPIA = "data-marca-propia";
+/** En <html>: hay fondo propio y --bandera lleva su imagen (Fondo.tsx). */
+export const ATRIBUTO_FONDO = "data-fondo-propio";
 export const ATRIBUTO_MARCA_PENDIENTE = "data-marca-pendiente";
-const VARIABLES = ["--logo", "--primario", "--sobre-primario", "--luz"];
+const VARIABLES = ["--logo", "--primario", "--sobre-primario", "--luz", "--bandera"];
 
 export function aplicarMarca(raiz: HTMLElement, m: MarcaApp): void {
   const vars = variablesMarca(m);
@@ -76,6 +84,7 @@ export function aplicarMarca(raiz: HTMLElement, m: MarcaApp): void {
     else raiz.style.removeProperty(v);
   }
   raiz.toggleAttribute(ATRIBUTO_PROPIA, m.propia);
+  raiz.toggleAttribute(ATRIBUTO_FONDO, !!m.fondo);
 }
 
 export function guardarMarcaApp(almacen: Pick<Storage, "setItem">, m: MarcaApp): void {
@@ -91,7 +100,7 @@ export function leerMarcaApp(almacen: Pick<Storage, "getItem"> | null | undefine
   try {
     const m = JSON.parse(almacen?.getItem(CLAVE_MARCA) ?? "null");
     if (typeof m?.nombre === "string" && typeof m.logo === "string" && HEX.test(m.color) && typeof m.propia === "boolean") {
-      return { nombre: m.nombre, logo: m.logo, color: m.color, propia: m.propia };
+      return { nombre: m.nombre, logo: m.logo, color: m.color, propia: m.propia, fondo: fondoValido(m.fondo) };
     }
   } catch {
     // datos rotos o sin permiso para leer
@@ -100,4 +109,4 @@ export function leerMarcaApp(almacen: Pick<Storage, "getItem"> | null | undefine
 }
 
 /** En el <head>, como SCRIPT_TEMA: color y fondo antes de pintar, y el nombre y el logo tapados hasta que React pinta los guardados (3 s como mucho). */
-export const SCRIPT_MARCA = `(function(){try{var m=JSON.parse(localStorage.getItem(${JSON.stringify(CLAVE_MARCA)}));if(!m||typeof m.nombre!=="string"||typeof m.logo!=="string"||!/^#[0-9a-f]{6}$/i.test(m.color)||typeof m.propia!=="boolean"||!m.vars)return;var r=document.documentElement;${JSON.stringify(VARIABLES)}.forEach(function(v){if(typeof m.vars[v]==="string")r.style.setProperty(v,m.vars[v])});if(m.propia)r.setAttribute(${JSON.stringify(ATRIBUTO_PROPIA)},"");r.setAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)},"");setTimeout(function(){r.removeAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)})},3000)}catch(e){}})()`;
+export const SCRIPT_MARCA = `(function(){try{var m=JSON.parse(localStorage.getItem(${JSON.stringify(CLAVE_MARCA)}));if(!m||typeof m.nombre!=="string"||typeof m.logo!=="string"||!/^#[0-9a-f]{6}$/i.test(m.color)||typeof m.propia!=="boolean"||!m.vars)return;var r=document.documentElement;${JSON.stringify(VARIABLES)}.forEach(function(v){if(typeof m.vars[v]==="string")r.style.setProperty(v,m.vars[v])});if(m.propia)r.setAttribute(${JSON.stringify(ATRIBUTO_PROPIA)},"");if(m.fondo)r.setAttribute(${JSON.stringify(ATRIBUTO_FONDO)},"");r.setAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)},"");setTimeout(function(){r.removeAttribute(${JSON.stringify(ATRIBUTO_MARCA_PENDIENTE)})},3000)}catch(e){}})()`;

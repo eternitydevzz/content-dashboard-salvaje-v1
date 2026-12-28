@@ -44,6 +44,20 @@ export const es = {
   "d7.ajustes.copia_anterior": "Volver a una copia anterior",
   "d7.ajustes.programadores": "Para programadores",
   "d7.ajustes.programadores_sub": "claves, CLI y MCP",
+  // Fondo propio (D.8)
+  "d7.ajustes.fondo": "Fondo de la app",
+  "d7.ajustes.fondo_sub": "Pon tu imagen detrás de la app, donde ahora va el fondo de Maestria. Lleva un velo para que el texto se lea.",
+  "d7.ajustes.fondo_alt": "Tu fondo",
+  "d7.ajustes.fondo_zona": "Arrastra tu imagen de fondo o pulsa para elegirla",
+  "d7.ajustes.fondo_cambiar": "Cambiar la imagen de fondo",
+  "d7.ajustes.fondo_subiendo": "Subiendo…",
+  "d7.ajustes.fondo_quitar": "Quitar el fondo",
+  "d7.ajustes.fondo_quitando": "Quitando…",
+  "d7.ajustes.fondo_subido": "Fondo puesto. Ya se ve en toda la app.",
+  "d7.ajustes.fondo_quitado": "Fondo quitado. Vuelve el de antes.",
+  "d7.ajustes.fondo_grande": "El fondo pasa de 2 MB. Usa una imagen más ligera.",
+  "a5.act.marca_subir_fondo": "Subir el fondo",
+  "a5.act.marca_quitar_fondo": "Quitar el fondo",
 };
 
 export const en: typeof es = {
@@ -89,4 +103,17 @@ export const en: typeof es = {
   "d7.ajustes.copia_anterior": "Go back to an earlier copy",
   "d7.ajustes.programadores": "For developers",
   "d7.ajustes.programadores_sub": "keys, CLI and MCP",
+  "d7.ajustes.fondo": "App background",
+  "d7.ajustes.fondo_sub": "Put your image behind the app, where the Maestria background is now. A veil keeps the text readable.",
+  "d7.ajustes.fondo_alt": "Your background",
+  "d7.ajustes.fondo_zona": "Drag your background image or press to choose it",
+  "d7.ajustes.fondo_cambiar": "Change the background image",
+  "d7.ajustes.fondo_subiendo": "Uploading…",
+  "d7.ajustes.fondo_quitar": "Remove the background",
+  "d7.ajustes.fondo_quitando": "Removing…",
+  "d7.ajustes.fondo_subido": "Background set. You can see it across the app.",
+  "d7.ajustes.fondo_quitado": "Background removed. The previous one is back.",
+  "d7.ajustes.fondo_grande": "The background is over 2 MB. Use a lighter image.",
+  "a5.act.marca_subir_fondo": "Upload the background",
+  "a5.act.marca_quitar_fondo": "Remove the background",
 };

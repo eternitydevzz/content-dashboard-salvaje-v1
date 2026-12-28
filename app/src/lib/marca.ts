@@ -188,9 +188,55 @@ export function logoDeLaMarca(db: Database.Database): { bytes: Buffer; tipo: For
   return tipo ? { bytes, tipo } : null;
 }
 
-/** Lo único de la marca que sale sin sesión: el nombre, si tiene logo propio y su color. Sin cuenta, null/false. */
-export function marcaPublica(db: Database.Database): { nombre: string | null; tiene_logo: boolean; color: string | null } {
+// ── Fondo propio de la app (D.8) ──
+// En la carpeta de la marca, junto a branding.json y sin cambios de esquema: la imagen (fondo-<ulid>.<ext>) y fondo.json, que dice cuál
+// se usa. Como con el logo, cambiarlo o quitarlo no borra ninguna imagen.
+const NOMBRE_FONDO = /^fondo-([0-9A-Z]{26})\.(png|jpg|webp)$/;
+const carpetaFondo = (marca_id: string) => path.join(carpetaDatos(), "marca", `m_${marca_id.toLowerCase()}`);
+
+/** El archivo en uso, si existe; null sin fondo propio o si fondo.json no se entiende. */
+function archivoFondo(marca_id: string): { ruta: string; version: string } | null {
+  try {
+    const { archivo } = JSON.parse(fs.readFileSync(path.join(carpetaFondo(marca_id), "fondo.json"), "utf8")) as { archivo?: unknown };
+    const m = typeof archivo === "string" ? NOMBRE_FONDO.exec(archivo) : null;
+    const ruta = m && path.join(carpetaFondo(marca_id), m[0]);
+    return ruta && fs.existsSync(ruta) ? { ruta, version: m[1] } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La dirección del fondo propio, distinta para cada imagen, o null. */
+export function direccionFondo(marca_id: string): string | null {
+  const f = archivoFondo(marca_id);
+  return f && `/api/marca/fondo?v=${f.version}`;
+}
+
+export function guardarFondo(marca_id: string, bytes: Uint8Array, ext: FormatoLogo["ext"]): string | null {
+  const carpeta = carpetaFondo(marca_id);
+  const archivo = `fondo-${nuevoId()}.${ext}`;
+  fs.mkdirSync(carpeta, { recursive: true });
+  fs.writeFileSync(path.join(carpeta, archivo), bytes);
+  fs.writeFileSync(path.join(carpeta, "fondo.json"), JSON.stringify({ archivo }));
+  return direccionFondo(marca_id);
+}
+
+export function quitarFondo(marca_id: string): void {
+  fs.rmSync(path.join(carpetaFondo(marca_id), "fondo.json"), { force: true });
+}
+
+export function fondoDeLaMarca(db: Database.Database): { bytes: Buffer; tipo: FormatoLogo["tipo"] } | null {
   const marca_id = marcaActual(db);
-  if (!marca_id) return { nombre: null, tiene_logo: false, color: null };
-  return { nombre: leerMarca(db, marca_id).nombre, tiene_logo: logoDeLaMarca(db) !== null, color: leerBranding(marca_id)?.accent ?? null };
+  const f = marca_id ? archivoFondo(marca_id) : null;
+  if (!f) return null;
+  const bytes = fs.readFileSync(f.ruta);
+  const tipo = formatoLogo(bytes)?.tipo;
+  return tipo ? { bytes, tipo } : null;
+}
+
+/** Lo único de la marca que sale sin sesión: el nombre, si tiene logo propio, su color y la dirección de su fondo. Sin cuenta, null/false. */
+export function marcaPublica(db: Database.Database): { nombre: string | null; tiene_logo: boolean; color: string | null; fondo: string | null } {
+  const marca_id = marcaActual(db);
+  if (!marca_id) return { nombre: null, tiene_logo: false, color: null, fondo: null };
+  return { nombre: leerMarca(db, marca_id).nombre, tiene_logo: logoDeLaMarca(db) !== null, color: leerBranding(marca_id)?.accent ?? null, fondo: direccionFondo(marca_id) };
 }
