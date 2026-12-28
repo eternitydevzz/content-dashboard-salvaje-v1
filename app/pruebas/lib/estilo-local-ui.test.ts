@@ -68,10 +68,10 @@ describe("Estilo desde un vídeo mío", () => {
   it("elige un vídeo propio y lo manda sin caja de gasto; luego sigue el análisis", async () => {
     vi.stubGlobal("fetch", falso());
     await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(EEstilos))));
-    await esperar(() => caja.querySelector("[data-origen-estilo]"), "la elección de origen");
-    const radio = caja.querySelector<HTMLInputElement>("input[name=origen-estilo][value=video]")!;
-    expect(radio.closest("label")!.textContent).toContain(ES("v2.b2.desde_video"));
-    await act(async () => radio.click());
+    await esperar(() => caja.querySelector("[data-origen=video]"), "la elección de origen");
+    const mio = caja.querySelector<HTMLButtonElement>("[data-origen=video]")!;
+    expect(mio.textContent).toBe(ES("d7.piezas.est_video_mio"));
+    await act(async () => mio.click());
     await esperar(() => caja.querySelectorAll("#local-video option").length > 1, "la lista de vídeos");
     const opciones = [...caja.querySelectorAll<HTMLOptionElement>("#local-video option")].map((o) => o.value);
     expect(opciones).toEqual(["", "B1"]); // el de un enlace no sale

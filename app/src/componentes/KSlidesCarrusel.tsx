@@ -3,7 +3,7 @@
 // 1 imagen de Codex: POST …/slides/:n/corregir/vista-previa y …/corregir) y, en la fase `elegir`, la selección de las
 // imágenes buenas en orden (POST …/elegir { orden }, no gasta). Como Visor.tsx y ElegirImagenes.tsx de la referencia.
 import { useState } from "react";
-import { Check, ImageOff, RotateCcw, Search, WandSparkles, X } from "lucide-react";
+import { Check, ImageOff, RotateCcw, Search, X } from "lucide-react";
 import type { CarruselPublico } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { alternarEleccion, mensajeErrorCarrusel, urlConVersion, type Acciones } from "@/lib/carruseles-ui";
@@ -30,7 +30,7 @@ export function KSlidesCarrusel({ carrusel, acciones, marcaLista, alTrabajo, alE
 
   if (imagenes.length === 0)
     return (
-      <div className="vacio flex flex-col items-center gap-2 !p-6">
+      <div className="caja vacio flex flex-col items-center gap-2">
         <ImageOff aria-hidden="true" />
         <p>{t("car.slides_vacio")}</p>
       </div>
@@ -38,28 +38,26 @@ export function KSlidesCarrusel({ carrusel, acciones, marcaLista, alTrabajo, alE
 
   return (
     <div className="flex flex-col gap-3">
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3" data-car-slides>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4" data-car-slides>
         {imagenes.map((img) => {
           const src = urlConVersion(img.url, img.version);
           const elegido = corrigiendo === img.n;
           return (
-            <li key={img.n} className={`flex flex-col gap-1.5 rounded-[14px] border p-1.5 ${elegido ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`}>
-              <button type="button" className="overflow-hidden rounded-[10px]" onClick={() => alAmpliar(src, t("car.slide_n", { n: img.n }))} aria-label={t("car.ampliar", { n: img.n })}>
+            <li key={img.n} className="flex flex-col gap-1.5">
+              <button type="button" className={`overflow-hidden rounded-[14px] border ${elegido ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`} onClick={() => alAmpliar(src, t("car.slide_n", { n: img.n }))} aria-label={t("car.ampliar", { n: img.n })}>
                 <img src={src} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
               </button>
-              <span className="flex items-center gap-1.5 px-1 pb-0.5">
-                <span className="text-[12.5px] font-semibold">{t("car.slide_n", { n: img.n })}</span>
-                <span className="sp flex-1" />
+              <span className="fila e">
+                <span className="xs">{t("car.slide_n", { n: img.n })}</span>
                 {acciones.corregir && (
                   <button
                     type="button"
-                    className="btn btn-borde btn-peq !min-h-[28px] !px-2 !py-1"
+                    className="btn btn-texto btn-peq"
                     data-car-corregir={img.n}
                     aria-pressed={elegido}
                     disabled={!marcaLista}
                     onClick={() => setCorrigiendo(elegido ? null : img.n)}
                   >
-                    <WandSparkles className="i14" aria-hidden="true" />
                     {t("car.corregir")}
                   </button>
                 )}
@@ -106,7 +104,7 @@ export function Corregir({ carrusel, n, alCerrar, alTrabajo, alError }: { carrus
   const largo = cambio.trim().length;
   return (
     <form
-      className="flex flex-col rounded-[14px] border border-[var(--borde)] p-3"
+      className="caja flex flex-col"
       aria-labelledby={`${id}-titulo`}
       onSubmit={(e) => {
         e.preventDefault();
@@ -116,15 +114,14 @@ export function Corregir({ carrusel, n, alCerrar, alTrabajo, alError }: { carrus
       data-car-corregir-panel={n}
     >
       <div className="fila">
-        <h3 id={`${id}-titulo`} className="font-semibold">{t("car.corregir_titulo", { n })}</h3>
-        <span className="sp" />
-        <button type="button" className="btn btn-borde btn-peq" onClick={alCerrar} aria-label={t("car.cancelar")}>
-          <X className="i14" aria-hidden="true" />
+        <h3 id={`${id}-titulo`}>{t("car.corregir_titulo", { n })}</h3>
+        <button type="button" className="redondo cerrar" onClick={alCerrar} aria-label={t("car.cancelar")}>
+          <X aria-hidden="true" />
         </button>
       </div>
       <label className="et" htmlFor={id}>{t("car.cambio")}</label>
-      <textarea id={id} rows={3} maxLength={500} value={cambio} onChange={(e) => setCambio(e.target.value)} disabled={!!dos.previa} aria-describedby={`${id}-ayuda`} />
-      <p id={`${id}-ayuda`} className="sub mt-1 flex gap-2">
+      <textarea id={id} className="campo" rows={3} maxLength={500} value={cambio} onChange={(e) => setCambio(e.target.value)} disabled={!!dos.previa} aria-describedby={`${id}-ayuda`} />
+      <p id={`${id}-ayuda`} className="ay flex gap-2">
         <span className="flex-1">{t("car.cambio_ayuda")}</span>
         <span className="tabular-nums" aria-hidden="true">{largo}/500</span>
       </p>
@@ -132,11 +129,10 @@ export function Corregir({ carrusel, n, alCerrar, alTrabajo, alError }: { carrus
         <input type="checkbox" className="mt-1" checked={rediseno && conOriginal} onChange={(e) => setRediseno(e.target.checked)} disabled={!!dos.previa || !conOriginal} aria-describedby={conOriginal ? undefined : `${id}-sin-original`} />
         <span>{t("car.rediseno")}</span>
       </label>
-      {!conOriginal && <p id={`${id}-sin-original`} className="sub mt-1">{t(carrusel.origen === "guion" ? "car.rediseno_sin_guion" : "car.rediseno_sin_original")}</p>}
+      {!conOriginal && <p id={`${id}-sin-original`} className="ay">{t(carrusel.origen === "guion" ? "car.rediseno_sin_guion" : "car.rediseno_sin_original")}</p>}
       {!dos.previa && (
         <div className="fila mt-3">
-          <span className="sp" />
-          <button className="btn btn-primario" data-car-corregir-coste disabled={dos.preparando || largo === 0 || largo > 500}>
+          <button className="btn btn-borde" data-car-corregir-coste disabled={dos.preparando || largo === 0 || largo > 500}>
             <Search aria-hidden="true" />
             {dos.preparando ? t("car.preparando") : t("car.ver_coste")}
           </button>
@@ -182,10 +178,10 @@ function ElegirImagenes({
   return (
     <div className="flex flex-col gap-3" data-car-elegir>
       <div>
-        <h3 className="font-semibold">{t("car.elegir_titulo")}</h3>
-        <p className="sub mt-1">{t("car.elegir_sub")}</p>
+        <h2>{t("car.elegir_titulo")}</h2>
+        <p className="s mt-1">{t("car.elegir_sub")}</p>
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
         {carrusel.para_elegir.map((img) => {
           const pos = orden.indexOf(img.k);
           const nombre = pos >= 0 ? t("car.imagen_slide", { k: img.k, n: pos + 1 }) : t("car.imagen_n", { k: img.k });
@@ -193,7 +189,7 @@ function ElegirImagenes({
             <li key={img.k} className="flex flex-col gap-1">
               <button
                 type="button"
-                className={`relative overflow-hidden rounded-[12px] border text-left transition-transform hover:-translate-y-0.5 motion-reduce:transition-none ${pos >= 0 ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`}
+                className={`relative overflow-hidden rounded-[14px] border text-left transition-transform hover:-translate-y-0.5 motion-reduce:transition-none ${pos >= 0 ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`}
                 aria-pressed={pos >= 0}
                 aria-label={nombre}
                 disabled={!activo || enviando}
@@ -201,9 +197,9 @@ function ElegirImagenes({
                 data-car-para-elegir={img.k}
               >
                 <img src={img.url} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
-                {pos >= 0 && <span className="chip absolute left-1.5 top-1.5 !bg-[var(--primario)] !text-white">{t("car.slide_n", { n: pos + 1 })}</span>}
+                {pos >= 0 && <span className="chip absolute left-1.5 top-1.5 !bg-[var(--activo)] !text-[var(--activo-tx)]">{t("car.slide_n", { n: pos + 1 })}</span>}
               </button>
-              <button type="button" className="self-start text-[12px] font-semibold text-[var(--texto-2)] underline-offset-2 hover:underline" onClick={() => alAmpliar(img.url, t("car.imagen_n", { k: img.k }))}>
+              <button type="button" className="self-start text-[13px] font-semibold text-[var(--texto-2)] underline-offset-2 hover:underline" onClick={() => alAmpliar(img.url, t("car.imagen_n", { k: img.k }))}>
                 {t("car.imagen_n", { k: img.k })}
               </button>
             </li>

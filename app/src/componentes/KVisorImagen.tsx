@@ -24,7 +24,7 @@ export function KVisorImagen({ src, titulo, alCerrar }: { src: string; titulo: s
       role="dialog"
       aria-modal="true"
       aria-labelledby="car-visor-titulo"
-      className="fixed inset-0 z-50 flex flex-col gap-3 bg-[#05070d]/95 p-3 text-white sm:p-6"
+      className="fixed inset-0 z-50 flex flex-col gap-3 bg-black/95 p-3 text-white sm:p-6"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();

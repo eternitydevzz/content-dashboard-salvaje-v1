@@ -2,8 +2,8 @@
 // Front fácil, Fase 5 · paso 3 «Compara y guarda» (maqueta v3, comparar()): el reel original y tu vídeo con ese estilo lado a
 // lado, el interruptor «Idéntico al reel / Con mi marca» (spec.modo, PUT /api/estilos/:id/ajustes) y la lista de lo que se
 // copió (Igual / Parecido / No, de analisis.json). Lo usan el paso 3 de copiar y la ficha de un estilo copiado.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AudioLines, Check, Minus, Sparkles, Waves } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AudioLines, Check, ChevronDown, Minus, Sparkles, Waves } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { traducirError } from "@/lib/errores-ui";
 import { segundoLegible } from "@/lib/estilo-enlace-ui";
@@ -15,6 +15,7 @@ import { avisosIdioma } from "@/lib/publicar-ui";
 import type { Aspecto } from "@/lib/parecido";
 import { CConfirmarGasto } from "./CConfirmarGasto";
 import { EElegirMuestra } from "./EOrigenEstilo";
+import { Opciones } from "./KNuevoCarrusel";
 import { SeguirTrabajo } from "./SeguirTrabajo";
 import { useIdioma } from "./Idioma";
 
@@ -49,14 +50,16 @@ export function EModoEstilo({ estiloId, alCambiar }: { estiloId: string; alCambi
 
   return (
     <div className="flex flex-col gap-2" data-modo-estilo={modo}>
-      <div className="est3-conmutador self-start" role="radiogroup" aria-label={t("est3.modo_grupo")}>
-        {(["identico", "marca"] as const).map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={modo === m} disabled={guardando} onClick={() => void poner(m)}>
-            {t(m === "identico" ? "est3.modo_identico" : "est3.modo_marca")}
-          </button>
-        ))}
-      </div>
-      <p className="sub">{t(modo === "identico" ? "est3.modo_identico_ayuda" : "est3.modo_marca_ayuda")}</p>
+      <Opciones
+        nombre={t("est3.modo_grupo")}
+        valor={modo}
+        disabled={guardando}
+        alCambiar={(m) => void poner(m)}
+        opciones={[
+          { v: "marca", titulo: t("est3.modo_marca"), ayuda: t("est3.modo_marca_ayuda") },
+          { v: "identico", titulo: t("est3.modo_identico"), ayuda: t("est3.modo_identico_ayuda") },
+        ]}
+      />
       {hecho && <p role="status" className="sub">{t("est3.modo_guardado")}</p>}
       {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
     </div>
@@ -205,7 +208,10 @@ export function EParecido({ estiloId, probando, alCambiar }: { estiloId: string;
         <p className="sub" role="status">{calculando ? t("parecido.calculando") : t("parecido.sin_nota")}</p>
       ) : (
         <>
-          <p className="parecido-nota tabular-nums" data-nota={p.nota}>{t("parecido.nota", { n: p.nota })}</p>
+          <div className="fila">
+            <span className="aro" style={{ "--v": p.nota } as CSSProperties} aria-hidden="true">{p.nota}</span>
+            <p className="text-[18px] font-semibold" data-nota={p.nota}>{t("parecido.nota", { n: p.nota })}</p>
+          </div>
           <ul className="parecido-barras">
             {ASPECTOS.map((a) => {
               const n = p.por_aspecto[a];
@@ -292,16 +298,17 @@ export function EComparar({ estilo, probando = false, alCambiar, acciones, alCam
   }
 
   return (
-    <div className="est3-comparar" data-comparar={estilo.id}>
+    <div className="@container" data-comparar={estilo.id}>
+    <div className="grid grid-cols-[repeat(2,minmax(0,220px))] items-start gap-4 @3xl:grid-cols-[repeat(2,minmax(0,220px))_minmax(0,1fr)]">
       <div className="min-w-0">
-        <p className="sub mb-1.5 truncate">{t("est3.original")}</p>
+        <p className="mb-2 font-semibold">{t("est3.original")}</p>
         <Original estiloId={estilo.id} />
       </div>
       <div className="min-w-0">
-        <p className="sub mb-1.5 truncate">{t("est3.tu_video")}</p>
+        <p className="mb-2 font-semibold">{t("est3.tu_video")}</p>
         <TuVideo key={fin ? `fin-${trabajo}` : "antes"} estilo={estilo} probando={probando || reprobando} alCambiar={alCambiar} />
       </div>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="col-span-2 flex min-w-0 flex-col gap-4 @3xl:col-span-1">
         <EModoEstilo estiloId={estilo.id} alCambiar={() => { setCambiado(true); alCambiarModo?.(); }} />
         {cambiado && (estilo as { tiene_muestra?: boolean }).tiene_muestra !== false && !reprobando && (
           <button type="button" className="btn btn-borde btn-peq self-start" onClick={() => void probarOtra()}>
@@ -314,9 +321,10 @@ export function EComparar({ estilo, probando = false, alCambiar, acciones, alCam
         {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
         {estilo.origen && <EParecido estiloId={estilo.id} probando={probando || reprobando} alCambiar={alCambiar} />}
         {estilo.origen && (
-          <div>
-            <h3 className="titulo-seccion">{t("est3.que_copio")}</h3>
-            <p className="sub mb-1.5" data-limite-copia>{t("enl.limite_copia")}</p>
+          <details className="mas">
+            <summary><span>{t("est3.que_copio")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div>
+            <p className="xs mb-1.5" data-limite-copia>{t("enl.limite_copia")}</p>
             {filas.length === 0 ? (
               <p className="sub">{t("est3.nada_copiado")}</p>
             ) : (
@@ -342,10 +350,12 @@ export function EComparar({ estilo, probando = false, alCambiar, acciones, alCam
                 })}
               </ul>
             )}
-          </div>
+            </div>
+          </details>
         )}
         {acciones}
       </div>
+    </div>
     </div>
   );
 }

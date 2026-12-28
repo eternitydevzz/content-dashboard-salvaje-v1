@@ -35,7 +35,7 @@ export function EOrigenEstilo({ origen, estiloId, alCambiar }: { origen: OrigenE
     </div>
   );
   return (
-    <div className="flex flex-col gap-1.5 text-[13px]" data-origen>
+    <div className="flex flex-col gap-2 text-[14px]" data-origen>
       {origen.url ? (
         <p className="sub [overflow-wrap:anywhere]">
           {t("enl.copiado_de")}{" "}
@@ -157,12 +157,12 @@ export function EElegirMuestra({ estiloId, alPoner, etiqueta }: { estiloId: stri
         <p className="sub">{t("enl.muestra_vacia")}</p>
       ) : (
         <>
-          <select id={campo} value={elegida} onChange={(e) => setElegida(e.target.value)} aria-describedby={`${campo}-ayuda`} disabled={poniendo}>
+          <select id={campo} className="campo" value={elegida} onChange={(e) => setElegida(e.target.value)} aria-describedby={`${campo}-ayuda`} disabled={poniendo}>
             <option value="">{t("enl.muestra_elegir")}</option>
             {(opciones ?? []).map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
           </select>
           <p id={`${campo}-ayuda`} className="sub">{t("enl.muestra_ayuda")}</p>
-          <button type="button" className="btn btn-primario btn-peq self-start" disabled={!elegida || poniendo || (!!trabajo && !fin)} onClick={() => void poner()}>
+          <button type="button" className="btn btn-borde btn-peq self-start" disabled={!elegida || poniendo || (!!trabajo && !fin)} onClick={() => void poner()}>
             {poniendo ? t("enl.muestra_poniendo") : t("enl.muestra_usar")}
           </button>
         </>

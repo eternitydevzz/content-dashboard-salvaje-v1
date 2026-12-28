@@ -1,9 +1,9 @@
 "use client";
 // «Sacar todo el jugo» (tanda 3 §16; diseño 2026-12-16 §5): el botón del clip con su confirmación (casillas y gasto), la
 // lista «Jugo» y la ficha de un paquete (textos por red, 3 guiones y el carrusel), que se refresca mientras se prepara.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Citrus } from "lucide-react";
+import { Citrus, Copy, FileText, TriangleAlert } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { minutosSegundos } from "@/lib/pantallas-b";
 import { useIdioma } from "./Idioma";
@@ -14,6 +14,9 @@ import { TEXTOS, type ClaveTexto } from "@/i18n/textos";
 type Parte = "textos" | "guiones" | "carrusel";
 const PARTES: Parte[] = ["textos", "guiones", "carrusel"];
 const LIMITE: Record<string, number> = { instagram: 2200, tiktok: 2200, youtube: 5000, facebook: 63206 };
+/** Letras y color de cada red, como en la maqueta. */
+const RED: Record<string, [string, string]> = { instagram: ["IG", "var(--c1)"], tiktok: ["TT", "var(--c3)"], youtube: ["YT", "var(--c4)"], facebook: ["FB", "var(--c2)"] };
+const CHIP: Record<Jugo["estado"], string> = { pendiente: "", en_curso: "", hecho: "ok", con_fallos: "aviso" };
 
 interface Jugo {
   id: string;
@@ -82,7 +85,7 @@ export function BotonJugo({ clipId }: { clipId: string }) {
     );
   }
   return (
-    <div className="vidrio tarjeta flex flex-col gap-2" role="group" aria-label={t("jugo.boton")}>
+    <div className="caja flex flex-col gap-2" role="group" aria-label={t("jugo.boton")}>
       <p className="sub">{t("jugo.explica")}</p>
       {PARTES.map((p) => (
         <label key={p} className="flex items-center gap-2">
@@ -94,8 +97,8 @@ export function BotonJugo({ clipId }: { clipId: string }) {
       {partes.includes("carrusel") && <p className="sub">{t("jugo.codex")}</p>}
       {previa?.aviso && <p className="aviso-caja info" role="note">{porCodigo(t, "jugo.aviso.", previa.aviso_codigo, previa.aviso)}</p>}
       {fallo && <p className="aviso-caja error" role="alert">{fallo}</p>}
-      <div className="flex gap-2">
-        <button type="button" className="boton" disabled={!previa || enviando || partes.length === 0} onClick={() => void confirmar()}>
+      <div className="fila mt-2">
+        <button type="button" className="btn btn-primario" disabled={!previa || enviando || partes.length === 0} onClick={() => void confirmar()}>
           {t("jugo.confirmar")}
         </button>
         <button type="button" className="btn btn-borde" onClick={() => setAbierto(false)}>
@@ -108,7 +111,7 @@ export function BotonJugo({ clipId }: { clipId: string }) {
 
 /** Lista «Jugo»: los paquetes hechos, con su estado y sus partes. */
 export function ListaJugos() {
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
   const [jugos, setJugos] = useState<Jugo[] | null>(null);
   const [fallo, setFallo] = useState(false);
   const [vuelta, setVuelta] = useState(0);
@@ -116,24 +119,33 @@ export function ListaJugos() {
     void llamar<{ jugos: Jugo[] }>("/api/jugo").then((r) => (r.error ? setFallo(true) : setJugos(r.datos.jugos)));
   }, [vuelta]);
   return (
-    <Pantalla titulo="nav.jugo">
+    <Pantalla titulo="jugo.boton" texto={t("d7.piezas.jugo_sub")} acciones={<Link href="/versiones" className="btn btn-primario">{t("d7.piezas.jugo_elegir")}</Link>}>
       {fallo ? (
         <AvisoFallo tipo="red" reintentar={() => (setFallo(false), setVuelta((n) => n + 1))} />
       ) : !jugos ? (
         <Cargando />
       ) : jugos.length === 0 ? (
-        <Vacio className="vidrio tarjeta" texto={t("jugo.vacio")} boton={t("vacio.ir_versiones")} href="/versiones" />
+        <Vacio className="caja" texto={t("jugo.vacio")} />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {jugos.map((j) => (
-            <li key={j.id} className="vidrio tarjeta">
-              <Link href={`/jugo/${j.id}`} className="font-bold">
-                {new Date(j.creado_en).toLocaleString()}{j.contenido_nombre ? ` · ${j.contenido_nombre}` : ""}{j.clip_inicio_s != null && j.clip_fin_s != null ? ` · ${minutosSegundos(j.clip_inicio_s)}–${minutosSegundos(j.clip_fin_s)}` : ""} · {t(`jugo.estado.${j.estado}`)}
-              </Link>
-              <p className="sub">{PARTES.map((p) => `${t(`jugo.partes.${p}`)}: ${t(`jugo.parte.${j.partes[p].estado}`)}`).join(" · ")}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="caja">
+          <ul className="lista">
+            {jugos.map((j) => (
+              <li key={j.id}>
+                <Link href={`/jugo/${j.id}`} className="flex w-full flex-wrap items-center gap-3.5">
+                  <Citrus aria-hidden="true" className="text-[var(--enfasis)]" />
+                  <span className="crece">
+                    <b className="block [overflow-wrap:anywhere]">
+                      {j.contenido_nombre ? `${j.contenido_nombre} · ` : ""}{j.clip_inicio_s != null && j.clip_fin_s != null ? `${minutosSegundos(j.clip_inicio_s)}–${minutosSegundos(j.clip_fin_s)} · ` : ""}{new Date(j.creado_en).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" })}
+                    </b>
+                    <span className="xs block">{PARTES.map((p) => `${t(`jugo.partes.${p}`)}: ${t(`jugo.parte.${j.partes[p].estado}`)}`).join(" · ")}</span>
+                  </span>
+                  <span className={`chip ${CHIP[j.estado]}`}>{t(`jugo.estado.${j.estado}`)}</span>
+                  <span className="btn btn-borde">{t("d7.piezas.abrir")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Pantalla>
   );
@@ -145,6 +157,7 @@ export function FichaJugo({ id }: { id: string }) {
   const [jugo, setJugo] = useState<Jugo | null>(null);
   const [fallo, setFallo] = useState<"red" | "no_encontrado" | null>(null);
   const [vuelta, setVuelta] = useState(0);
+  const [ver, setVer] = useState<Parte | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   // JF3/JF8: lo que se está enviando (apaga su botón) y el último error de una acción (reintentar, guardar o copiar).
   const [enviando, setEnviando] = useState<string | null>(null);
@@ -183,60 +196,90 @@ export function FichaJugo({ id }: { id: string }) {
     }
   }
 
-  if (fallo === "no_encontrado") return <Pantalla titulo="nav.jugo"><p className="aviso-caja" role="alert">{t("jugo.no_encontrado")}</p></Pantalla>;
-  if (fallo) return <Pantalla titulo="nav.jugo"><AvisoFallo tipo="red" reintentar={() => (setFallo(null), setVuelta((n) => n + 1))} /></Pantalla>;
-  if (!jugo) return <Pantalla titulo="nav.jugo"><Cargando /></Pantalla>;
+  if (fallo === "no_encontrado") return <Pantalla titulo="jugo.boton"><p className="aviso-caja" role="alert">{t("jugo.no_encontrado")}</p></Pantalla>;
+  if (fallo) return <Pantalla titulo="jugo.boton"><AvisoFallo tipo="red" reintentar={() => (setFallo(null), setVuelta((n) => n + 1))} /></Pantalla>;
+  if (!jugo) return <Pantalla titulo="jugo.boton"><Cargando /></Pantalla>;
+  const textos = jugo.textos ?? [];
+  const guiones = jugo.guiones ?? [];
+  const hay: Record<Parte, boolean> = { textos: textos.length > 0, guiones: guiones.length > 0, carrusel: !!jugo.carrusel_id };
+  const pestanas = PARTES.filter((p) => hay[p]);
+  const vista = ver && hay[ver] ? ver : pestanas[0];
   return (
-    <Pantalla titulo="nav.jugo">
-      <p className="sub" aria-live="polite">
-        {t(`jugo.estado.${jugo.estado}`)} · {t("jugo.llamadas", { n: jugo.llamadas })}
+    <section className="flex flex-col gap-4" aria-labelledby="titulo-pantalla">
+      {/* El título es el nombre del vídeo: <Pantalla> solo admite textos fijos. */}
+      <header className="tit">
+        <div>
+          <h1 id="titulo-pantalla">{jugo.contenido_nombre || t("jugo.boton")}</h1>
+          <p>{t("d7.piezas.jugo_ficha_sub")}</p>
+        </div>
+        <div className="fila"><Link href="/jugo" className="btn btn-borde">{t("d7.piezas.jugo_todos")}</Link></div>
+      </header>
+      <p className="fila" aria-live="polite">
+        <span className={`chip ${CHIP[jugo.estado]}`}>{t(`jugo.estado.${jugo.estado}`)}</span> <span className="xs">{t("jugo.llamadas", { n: jugo.llamadas })}</span>
       </p>
       {jugo.aviso && <p className="aviso-caja info" role="note">{porCodigo(t, "jugo.aviso.", jugo.aviso_codigo, jugo.aviso)}</p>}
-      {falloAccion && <p className="aviso-caja error" role="alert">{falloAccion}</p>}
+      {falloAccion && <p className="aviso-caja" role="alert">{falloAccion}</p>}
       {PARTES.filter((p) => jugo.partes[p].estado === "fallida" && jugo.estado !== "pendiente" && jugo.estado !== "en_curso").map((p) => (
-        <p key={p} className="aviso-caja error" role="alert">
-          {t(`jugo.partes.${p}`)}: {porCodigo(t, "jugo.motivo.", jugo.partes[p].codigo, jugo.partes[p].motivo)}
-          {/* El texto de «error» es genérico: el motivo original (en español, técnico) va detrás para no perder el detalle. */}
-          {jugo.partes[p].codigo === "error" && jugo.partes[p].motivo ? ` (${jugo.partes[p].motivo})` : ""}{" "}
+        <div key={p} className="aviso-fila mal" role="alert">
+          <TriangleAlert aria-hidden="true" />
+          <p className="crece">
+            <b>{t(`jugo.partes.${p}`)}:</b> {porCodigo(t, "jugo.motivo.", jugo.partes[p].codigo, jugo.partes[p].motivo)}
+            {/* El texto de «error» es genérico: el motivo original (en español, técnico) va detrás para no perder el detalle. */}
+            {jugo.partes[p].codigo === "error" && jugo.partes[p].motivo ? ` (${jugo.partes[p].motivo})` : ""}
+          </p>
           <button type="button" className="btn btn-borde" disabled={enviando !== null} onClick={() => void reintentar(p)}>{t("jugo.reintentar")}</button>
-        </p>
+        </div>
       ))}
-      {(jugo.textos ?? []).length > 0 && (
-        <section className="vidrio tarjeta flex flex-col gap-3" aria-label={t("jugo.partes.textos")}>
-          <h2 className="font-bold">{t("jugo.partes.textos")}</h2>
-          {jugo.textos!.map((x) => (
-            <article key={x.red} className="flex flex-col gap-1">
-              <h3 className="font-bold">{t(`v2.f3a.red_${x.red}` as ClaveTexto)}</h3>
-              {x.titulo && <p className="font-bold">{x.titulo}</p>}
-              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{x.texto}</p>
-              <p className="sub">{t("jugo.caracteres", { n: String(x.texto.length), max: String(LIMITE[x.red]) })}</p>
-              <button type="button" className="btn btn-borde self-start" aria-live="polite" onClick={() => void copiar(x.red, x.titulo ? `${x.titulo}\n\n${x.texto}` : x.texto)}>
-                {copiado === x.red ? t("jugo.copiado") : t("jugo.copiar")}
-              </button>
+      {pestanas.length > 1 && (
+        <div className="tabs" role="group" aria-label={t("d7.piezas.jugo_ver")}>
+          {pestanas.map((p) => (
+            <button key={p} type="button" aria-pressed={vista === p} onClick={() => setVer(p)}>{t(`d7.piezas.jugo_${p}`)}</button>
+          ))}
+        </div>
+      )}
+      {vista === "textos" && (
+        <section className="dos" aria-label={t("jugo.partes.textos")}>
+          {textos.map((x) => (
+            <article key={x.red} className="caja">
+              <div className="fila">
+                <span className="redsoc" style={{ "--c": RED[x.red]?.[1] } as CSSProperties} aria-hidden="true">{RED[x.red]?.[0]}</span>
+                <h2>{t(`v2.f3a.red_${x.red}` as ClaveTexto)}</h2>
+                <button type="button" className="btn btn-texto btn-peq der-a" aria-live="polite" onClick={() => void copiar(x.red, x.titulo ? `${x.titulo}\n\n${x.texto}` : x.texto)}>
+                  <Copy aria-hidden="true" />{copiado === x.red ? t("jugo.copiado") : t("jugo.copiar")}
+                </button>
+              </div>
+              {x.titulo && <p className="mt font-semibold">{x.titulo}</p>}
+              <p className="s mt whitespace-pre-wrap [overflow-wrap:anywhere]">{x.texto}</p>
+              <p className="ay">{t("jugo.caracteres", { n: String(x.texto.length), max: String(LIMITE[x.red]) })}</p>
             </article>
           ))}
         </section>
       )}
-      {(jugo.guiones ?? []).length > 0 && (
-        <section className="rejilla g3" aria-label={t("jugo.partes.guiones")}>
-          {jugo.guiones!.map((g) => (
-            <article key={g.n} className="vidrio tarjeta flex flex-col gap-2">
-              <h3 className="font-bold">{g.angulo}</h3>
-              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{g.texto}</p>
-              {g.guion_id ? (
-                <span className="chip ok self-start">{t("jugo.guion_guardado")}</span>
-              ) : (
-                <button type="button" className="btn btn-borde self-start" disabled={enviando !== null} onClick={() => void guardar(g.n)}>{t("jugo.guardar_guion")}</button>
-              )}
-            </article>
-          ))}
+      {vista === "guiones" && (
+        <section className="caja" aria-label={t("jugo.partes.guiones")}>
+          <ul className="lista">
+            {guiones.map((g) => (
+              <li key={g.n} className="!items-start">
+                <FileText aria-hidden="true" className="mt-0.5 text-[var(--enfasis)]" />
+                <div className="crece">
+                  <h2>{g.angulo}</h2>
+                  <p className="s mt-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{g.texto}</p>
+                </div>
+                {g.guion_id ? (
+                  <span className="chip ok">{t("jugo.guion_guardado")}</span>
+                ) : (
+                  <button type="button" className="btn btn-borde btn-peq" disabled={enviando !== null} onClick={() => void guardar(g.n)}>{t("jugo.guardar_guion")}</button>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
-      {jugo.carrusel_id && (
-        <Link href={`/carruseles/${jugo.carrusel_id}`} className="boton self-start">
+      {vista === "carrusel" && (
+        <Link href={`/carruseles/${jugo.carrusel_id}`} className="btn btn-borde self-start">
           {t("jugo.abrir_carrusel")}
         </Link>
       )}
-    </Pantalla>
+    </section>
   );
 }

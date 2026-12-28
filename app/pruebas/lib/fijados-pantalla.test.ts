@@ -64,17 +64,17 @@ describe("bloc de frases", () => {
 describe("pantalla", () => {
   it("la página pinta la pantalla de fijados (ya no la reserva «en preparación»)", () => {
     const html = pintar(createElement(PaginaFijados));
-    expect(html).toContain(`<h1 id="titulo-pantalla">${esc(es("v2.nav.fijados"))}</h1>`);
+    expect(html).toContain(`<h1 id="titulo-pantalla">${esc(es("nav.fijados"))}</h1>`);
     expect(html).not.toContain(esc(es("pantalla.en_construccion")));
   });
 
-  it("como la maqueta: frame (subir foto o elegir de un vídeo), bloc, canal y «Generar versiones»", () => {
+  it("como la maqueta: frame (subir foto o elegir de un vídeo), bloc, canal y «Crear imágenes»", () => {
     const html = pintar(createElement(FijPantalla));
-    for (const k of ["v2.f8.titulo", "v2.f8.frame", "v2.f8.subir_foto", "v2.f8.elegir_video", "v2.f8.bloc", "v2.f8.canal", "v2.f8.generar", "v2.f8.versiones"] as ClaveTexto[]) {
+    for (const k of ["d7.piezas.fij_sub", "d7.piezas.fij_foto", "v2.f8.subir_foto", "d7.piezas.fij_de_video", "d7.piezas.fij_frases", "v2.f8.canal", "d7.piezas.fij_crear_vacio", "d7.piezas.fij_asi"] as ClaveTexto[]) {
       expect(html, k).toContain(esc(es(k)));
     }
     expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
-    expect(html).toContain(esc(es("v2.f8.vacio")));
+    expect(html).toContain(esc(es("d7.piezas.fij_vacio")));
   });
 
   it("visualizaciones y días: dos campos opcionales y vacíos, con «déjalo vacío si no quieres que salga» (es y en)", () => {

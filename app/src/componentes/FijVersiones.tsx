@@ -30,31 +30,29 @@ export function FijVersiones({
 }) {
   const pendientes = fijados.filter(porEnviar).length;
   return (
-    <div className="tarjeta vidrio">
-      <h2 className="text-base font-semibold">{t("v2.f8.versiones")}</h2>
+    <section aria-labelledby="fij-versiones">
+      <h2 id="fij-versiones">{t("d7.piezas.fij_asi")}</h2>
       {fijados.length === 0 ? (
-        <p className="sub" style={{ marginTop: 10 }}>
-          {t("v2.f8.vacio")}
-        </p>
+        <p className="caja vacio mt">{t("d7.piezas.fij_vacio")}</p>
       ) : (
-        <ul className="grid gap-3" style={{ marginTop: 14, gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
+        <ul className="mt grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
           {fijados.map((f) => (
             <li key={f.id} className="flex flex-col gap-1.5">
-              <img src={f.url} alt={f.frase} loading="lazy" style={{ width: "100%", aspectRatio: "4 / 5", objectFit: "cover", borderRadius: 14, background: "#0f0f0f" }} />
-              <span className={CHIP[f.estado]} title={f.error ?? undefined} style={{ alignSelf: "flex-start" }}>
+              <img src={f.url} alt={f.frase} loading="lazy" className="aspect-[4/5] w-full rounded-[14px] bg-[var(--panel-2)] object-cover" />
+              <span className={`${CHIP[f.estado]} self-start`} title={f.error ?? undefined}>
                 {t(`v2.f8.estado.${f.estado}` as ClaveTexto)}
               </span>
-              {(f.estado === "en_zernio" || f.estado === "dudoso") && <span className="sub text-xs">{t(`v2.f8.ayuda.${f.estado}` as ClaveTexto)}</span>}
+              {(f.estado === "en_zernio" || f.estado === "dudoso") && <span className="xs">{t(`v2.f8.ayuda.${f.estado}` as ClaveTexto)}</span>}
             </li>
           ))}
         </ul>
       )}
       {fijados.length > 0 && (
-        <div className="fila" style={{ marginTop: 16 }}>
+        <div className="fila mt">
           {cuentas.length ? (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sub">{t("v2.f8.cuenta_publicar")}</span>
-              <select value={cuenta} onChange={(e) => elegirCuenta(e.target.value)} style={{ width: "auto" }}>
+            <label className="fila">
+              <span className="s">{t("v2.f8.cuenta_publicar")}</span>
+              <select className="campo !w-auto max-w-full" value={cuenta} onChange={(e) => elegirCuenta(e.target.value)}>
                 {cuentas.map((c) => (
                   <option key={c.id} value={c.id}>
                     @{c.usuario}
@@ -63,25 +61,24 @@ export function FijVersiones({
               </select>
             </label>
           ) : (
-            <p className="sub">{t("v2.f8.sin_cuentas")}</p>
+            <p className="s">{t("v2.f8.sin_cuentas")}</p>
           )}
-          <span className="flex-1" />
-          <button type="button" className="btn btn-primario" disabled={ocupado || !cuenta || !cuentas.length || pendientes === 0} onClick={alPublicar}>
-            <Send size={16} aria-hidden="true" />
+          <button type="button" className="btn btn-borde der-a" disabled={ocupado || !cuenta || !cuentas.length || pendientes === 0} onClick={alPublicar}>
+            <Send aria-hidden="true" />
             {ocupado ? t("v2.f8.publicando") : t("v2.f8.publicar")}
           </button>
         </div>
       )}
       {fijados.length > 0 && pendientes === 0 && !aviso && (
-        <p className="sub" style={{ marginTop: 8 }}>
+        <p className="ay">
           {t("v2.f8.nada_que_publicar")}
         </p>
       )}
       {aviso === "fijar_a_mano" && (
-        <p role="status" className="aviso-caja info" style={{ marginTop: 12 }}>
+        <p role="status" className="aviso-caja info mt">
           {t("v2.f8.aviso_fijar")}
         </p>
       )}
-    </div>
+    </section>
   );
 }

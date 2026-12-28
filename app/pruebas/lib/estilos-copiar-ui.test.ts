@@ -76,7 +76,7 @@ async function escribir(el: HTMLInputElement, valor: string) {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const pasoActual = () => caja.querySelector(".est3-recorrido [aria-current=step]")?.textContent ?? "";
+const pasoActual = () => caja.querySelector(".pasos-fila > [aria-current=step]")?.textContent ?? "";
 
 async function hastaConfirmar() {
   await act(async () => raiz.render(createElement(ProveedorIdioma, null, createElement(EEstilos))));
@@ -149,7 +149,7 @@ describe("Copiar el estilo de un reel en 3 pasos", () => {
     const chips = [...caja.querySelectorAll("[data-copiado] .chip")].map((c) => c.textContent);
     expect(chips).toEqual([ES("est3.igual"), ES("est3.parecido"), ES("est3.no")]);
     await esperar(() => caja.querySelector("[data-modo-estilo=identico]"), "el interruptor");
-    const marca = [...caja.querySelectorAll<HTMLButtonElement>("[role=radio]")].find((b) => b.textContent === ES("est3.modo_marca"))!;
+    const marca = [...caja.querySelectorAll<HTMLButtonElement>("[role=radio]")].find((b) => b.dataset.opcion === "marca")!;
     await act(async () => marca.click());
     await esperar(() => caja.querySelector("[data-modo-estilo=marca]"), "modo marca");
     expect(pedidos.find((p) => p.url === "/api/estilos/NUEVO/ajustes" && p.metodo === "PUT")!.cuerpo).toEqual({ modo: "marca" });
@@ -190,7 +190,7 @@ describe("Copiar el estilo de un reel en 3 pasos", () => {
     await esperar(() => caja.querySelector("[data-comparar=NUEVO]"), "el paso 3");
     await esperar(() => caja.querySelector("[role=alert]")?.textContent?.includes("falló el render"), "el aviso de la prueba fallida");
     await esperar(() => caja.querySelector("[data-modo-estilo=identico]"), "el interruptor");
-    const marca = [...caja.querySelectorAll<HTMLButtonElement>("[role=radio]")].find((b) => b.textContent === ES("est3.modo_marca"))!;
+    const marca = [...caja.querySelectorAll<HTMLButtonElement>("[role=radio]")].find((b) => b.dataset.opcion === "marca")!;
     await act(async () => marca.click());
     await esperar(() => boton(ES("est3.probar_otra")), "probar otra vez");
     await act(async () => boton(ES("est3.probar_otra"))!.click());

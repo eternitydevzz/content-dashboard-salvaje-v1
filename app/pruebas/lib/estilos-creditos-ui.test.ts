@@ -42,7 +42,7 @@ describe("textos de P8", () => {
 
 describe("pantallas de P8", () => {
   it("Estilos usa <Pantalla>, borra con DELETE y transcribe con su ruta (en la ficha, front fácil)", () => {
-    expect(fuente("EEstilos.tsx")).toMatch(/<Pantalla titulo="e\.est_titulo"/);
+    expect(fuente("EEstilos.tsx")).toMatch(/<Pantalla\s+titulo=\{copiando \? "est3\.accion_titulo" : "e\.est_titulo"\}/);
     const s = fuente("EDetalleEstilo.tsx");
     expect(s).toMatch(/metodo: "DELETE"/);
     expect(s).toMatch(/\/transcribir`/);
@@ -73,8 +73,8 @@ describe("F4: Versiones y Estilos con las piezas de la maqueta v1", () => {
     expect(s).toMatch(/className="esqueleto/);
     // C5: el texto de carga ya es visible (antes solo para lectores), dentro del role="status".
     expect(s).toMatch(/<p className="sub">\{t\("v2\.c5\.cargando"\)\}<\/p>/);
-    // S2: el vacío usa el componente común (Estados.tsx · Vacio), en tarjeta de vidrio.
-    expect(s).toMatch(/<Vacio className="vidrio tarjeta"/);
+    // S2: el vacío usa el componente común (Estados.tsx · Vacio), en una caja.
+    expect(s).toMatch(/<Vacio className="caja"/);
   });
 
   it("Versiones: rejilla de fichas 9:16 (la .versiones5 de la maqueta v2), sin h1 propio y con las mismas peticiones", () => {

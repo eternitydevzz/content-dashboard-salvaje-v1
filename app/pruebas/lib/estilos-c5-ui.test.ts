@@ -67,15 +67,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("EEstilos (front fácil, Fase 5): copiar arriba, «Tus estilos» y «Más opciones» al final", () => {
+describe("EEstilos (front fácil, Fase 5): copiar arriba, la galería y «Opciones avanzadas» al final", () => {
+  const galeria = () => caja.querySelector("[data-grupo-estilos]");
+  const copiarReel = () => caja.querySelector("[data-copiar-reel]");
   const masOpciones = () => caja.querySelector("details[data-mas-opciones]");
-  it("en modo central: copiar un reel arriba; carpetas y subir archivos de estilo en «Más opciones»", async () => {
+  it("en modo central: copiar un reel arriba; carpetas y subir archivos de estilo en «Opciones avanzadas»", async () => {
     await pintar(falso(true));
-    await esperar(() => titulo(ES("v2.f7.titulo")) && titulo(ES("e.est_lista")) && caja.textContent?.includes("Explosivo"), "carpetas y lista");
-    const copiar = titulo(ES("est3.accion_titulo"))!;
-    expect(copiar).not.toBeNull();
-    expect(antes(copiar, titulo(ES("e.est_lista"))!)).toBe(true);
-    expect(antes(titulo(ES("e.est_lista"))!, masOpciones()!)).toBe(true);
+    await esperar(() => titulo(ES("v2.f7.titulo")) && galeria() && caja.textContent?.includes("Explosivo"), "carpetas y lista");
+    expect(copiarReel()).not.toBeNull();
+    expect(antes(copiarReel()!, galeria()!)).toBe(true);
+    expect(antes(galeria()!, masOpciones()!)).toBe(true);
     expect(masOpciones()!.contains(titulo(ES("v2.f7.titulo")))).toBe(true);
     expect(masOpciones()!.contains(titulo(ES("e.add_titulo")))).toBe(true);
     // El botón de C5 ya no hace falta: copiar está siempre a la vista.
@@ -84,14 +85,14 @@ describe("EEstilos (front fácil, Fase 5): copiar arriba, «Tus estilos» y «M�
 
   it("en modo local: lo mismo sin carpetas", async () => {
     await pintar(falso(false));
-    await esperar(() => titulo(ES("est3.accion_titulo")) && titulo(ES("e.add_titulo")), "los dos bloques");
+    await esperar(() => copiarReel() && caja.querySelector("[data-estilo-enlace]") && titulo(ES("e.add_titulo")), "los dos bloques");
     expect(masOpciones()!.contains(titulo(ES("e.add_titulo")))).toBe(true);
     expect(titulo(ES("v2.f7.titulo"))).toBeNull();
   });
 
   it("si /api/estilos/carpetas falla, copiar y añadir no se pierden", async () => {
     await pintar(falso("fallo"));
-    await esperar(() => titulo(ES("est3.accion_titulo")) && titulo(ES("e.add_titulo")), "los dos bloques");
+    await esperar(() => copiarReel() && caja.querySelector("[data-estilo-enlace]") && titulo(ES("e.add_titulo")), "los dos bloques");
   });
 });
 

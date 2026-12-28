@@ -36,10 +36,8 @@ export function porDia(entradas: EntradaCalendario[]): Map<string, EntradaCalend
   return dias;
 }
 
-/** Fondos para letra blanca (todos pasan de 4,5:1). Sin azules: el azul es de la marca (botones y selección). */
-const COLORES = ["#9a3412", "#166534", "#86198f", "#854d0e", "#115e59", "#9f1239", "#5b21b6", "#44403c"];
-// shortcut: 8 colores; con más cuentas se repiten (el nombre sale siempre en la leyenda y en la ficha).
-export const colorDeCuenta = (indice: number): string => COLORES[indice % COLORES.length];
+// shortcut: los 4 colores de cuenta de globals.css (--c1 a --c4); con más cuentas se repiten y el calendario enseña además el nombre.
+export const colorDeCuenta = (indice: number): string => `var(--c${(indice % 4) + 1})`;
 
 /** Una fila de GET /api/publicaciones, para el calendario. «programada» = pendiente con hora y sin dudas. */
 export function aEntrada(p: PublicacionLista): EntradaCalendario {

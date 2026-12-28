@@ -53,9 +53,9 @@ describe("lista", () => {
   it("la pantalla tiene su título para lectores, el subtítulo, «Nuevo carrusel», el kit de marca y la lista cargando", () => {
     const html = pintar(createElement(KCarruseles));
     expect(html).toContain(`<h1 id="titulo-pantalla">${es("car.titulo")}</h1>`);
-    expect(html).toContain(esc(es("car.sub")));
+    expect(html).toContain(esc(es("d7.piezas.car_sub")));
     expect(html).toContain(es("car.nuevo"));
-    expect(html).toContain(es("car.marca.titulo"));
+    expect(html).toContain(es("d7.piezas.car_kit"));
     expect(html).toContain('id="marca-carrusel"');
     expect(html).toContain(es("app.cargando"));
   });
@@ -75,19 +75,17 @@ describe("lista", () => {
     expect(pintar(createElement(ListaCarruseles, { carruseles: [{ ...BASE, originales: [] }] }))).toContain(es("car.sin_miniatura"));
     expect(pintar(createElement(ListaCarruseles, { carruseles: [] }))).toContain(esc(es("car.vacio")));
   });
-  it("vacía: botón «Nuevo carrusel» que lleva al flujo de la izquierda", () => {
-    const html = pintar(createElement(ListaCarruseles, { carruseles: [] }));
-    expect(html).toMatch(/<a[^>]*href="#car-nuevo"[^>]*data-car-vacio-nuevo[^>]*>.*Nuevo carrusel/);
-    expect(pintar(createElement(KNuevoCarrusel))).toContain('id="car-nuevo"');
+  it("vacía: dice cómo crear el primero y el botón «Nuevo carrusel» está arriba", () => {
+    expect(pintar(createElement(KCarruseles))).toMatch(/<button[^>]*btn-primario[^>]*>.*Nuevo carrusel/);
   });
 });
 
 describe("nuevo carrusel", () => {
-  it("dos pestañas accesibles y, por defecto, el enlace de Instagram con «Ver lo que gasta» apagado", () => {
+  it("dos opciones accesibles y, por defecto, el enlace de Instagram con «Ver lo que gasta» apagado", () => {
     const html = pintar(createElement(KNuevoCarrusel));
-    expect(html).toContain('role="tablist"');
-    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>.*Copiar de Instagram/);
-    expect(html).toContain(es("car.nuevo_guion"));
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*><span><b>Copiar de Instagram/);
+    expect(html).toContain(es("d7.piezas.car_mi_guion"));
     expect(html).toContain(es("car.enlace"));
     expect(html).toMatch(/<button[^>]*data-car-ver-coste[^>]*disabled/);
   });
@@ -95,7 +93,7 @@ describe("nuevo carrusel", () => {
     const html = pintar(createElement(ElegirImagenes, { valor: "plantilla", alCambiar: () => undefined }));
     expect(html).toContain(esc(es("v2.b3.codex")));
     expect(html).toContain(esc(es("v2.b3.plantilla")));
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="plantilla"/);
+    expect(html).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*data-opcion="plantilla"/);
     expect(html).toContain(esc(es("v2.b3.plantilla_ayuda")));
   });
   it("dice cuántas láminas caben y que todas llevan el mismo estilo", () => {

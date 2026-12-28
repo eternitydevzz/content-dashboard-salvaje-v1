@@ -1,4 +1,6 @@
 // D.2 · Calendario: la parte sin pantalla (semanas, días en hora local, colores por cuenta).
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, enlaceCrear, fechaDeEnlace, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
 import type { PublicacionLista } from "@/lib/publicaciones";
@@ -54,15 +56,23 @@ describe("porDia", () => {
 });
 
 describe("colorDeCuenta", () => {
-  it("los primeros son distintos y dan 4,5:1 con su letra blanca", () => {
+  it("los 4 colores de cuenta del tema, en orden; la quinta cuenta repite el primero", () => {
+    expect([0, 1, 2, 3, 4].map(colorDeCuenta)).toEqual(["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c1)"]);
+  });
+  it("en claro y en oscuro son distintos y dan 4,5:1 con las letras de la red que llevan encima (.redsoc)", () => {
+    const css = fs.readFileSync(path.resolve(__dirname, "../../src/app/globals.css"), "utf8");
     const lum = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const colores = Array.from({ length: 8 }, (_, i) => colorDeCuenta(i));
-    expect(new Set(colores).size).toBe(8);
-    for (const c of colores) expect(1.05 / (lum(c) + 0.05), c).toBeGreaterThanOrEqual(4.5);
-    expect(colorDeCuenta(8)).toBe(colorDeCuenta(0));
+    for (const tema of [":root", ".dark"]) {
+      const bloque = css.split(`\n${tema} {`)[1].split("\n}")[0];
+      const valor = (nombre: string) => bloque.match(new RegExp(`${nombre}: (#[0-9a-f]{6})`))![1];
+      const letra = lum(tema === ".dark" ? valor("--fondo") : "#ffffff"); // .redsoc: blanca en claro, --fondo en oscuro
+      const colores = ["--c1", "--c2", "--c3", "--c4"].map(valor);
+      expect(new Set(colores).size).toBe(4);
+      for (const c of colores) expect((Math.max(letra, lum(c)) + 0.05) / (Math.min(letra, lum(c)) + 0.05), `${tema} ${c}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

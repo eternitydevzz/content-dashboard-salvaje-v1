@@ -77,7 +77,7 @@ export function ElegirCarpeta({ id, rutas, valor, alCambiar, etiqueta = "visible
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <label className={etiqueta === "visible" ? "et" : "sr-only"} htmlFor={id}>{etiqueta === "visible" ? t("v2.f7.carpeta") : t("v2.f7.mover")}</label>
-      <select id={id} className="min-w-0" value={valor.seleccion} disabled={disabled} onChange={(x) => alCambiar({ seleccion: x.target.value, nueva: valor.nueva })}>
+      <select id={id} className="campo min-w-0" value={valor.seleccion} disabled={disabled} onChange={(x) => alCambiar({ seleccion: x.target.value, nueva: valor.nueva })}>
         {opciones.map((r) => (
           <option key={r} value={r}>{r}</option>
         ))}
@@ -88,7 +88,7 @@ export function ElegirCarpeta({ id, rutas, valor, alCambiar, etiqueta = "visible
           <label className={etiqueta === "visible" ? "et" : "sr-only"} htmlFor={`${id}-nueva`}>{t("v2.f7.nueva_nombre")}</label>
           <input
             id={`${id}-nueva`}
-            className={etiqueta === "visible" ? "" : "mt-2"}
+            className={etiqueta === "visible" ? "campo" : "campo mt-2"}
             value={valor.nueva}
             maxLength={130}
             autoComplete="off"
@@ -98,7 +98,7 @@ export function ElegirCarpeta({ id, rutas, valor, alCambiar, etiqueta = "visible
             placeholder={t("v2.f7.nueva_nombre")}
             onChange={(x) => alCambiar({ seleccion: NUEVA_CARPETA, nueva: x.target.value })}
           />
-          <p id={`${id}-nueva-ayuda`} className="sub mt-1" role={mal ? "alert" : undefined}>{mal ? t("v2.f7.nueva_mal") : t("v2.f7.nueva_ayuda")}</p>
+          <p id={`${id}-nueva-ayuda`} className="ay" role={mal ? "alert" : undefined}>{mal ? t("v2.f7.nueva_mal") : t("v2.f7.nueva_ayuda")}</p>
         </>
       )}
     </div>
@@ -178,7 +178,7 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
   return (
     <section className="flex min-w-0 flex-col gap-3.5" aria-labelledby="f7-titulo">
       <div className="fila">
-        <h2 id="f7-titulo" className="text-lg font-semibold">{t("v2.f7.titulo")}</h2>
+        <h2 id="f7-titulo">{t("v2.f7.titulo")}</h2>
         <span className="sp" />
         <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void sincronizar()}>
           <CloudDownload className="i14" aria-hidden="true" />
@@ -202,7 +202,7 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
         </div>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <nav className="vidrio tarjeta" aria-labelledby="f7-carpetas">
+        <nav className="caja" aria-labelledby="f7-carpetas">
           <h3 id="f7-carpetas" className="titulo-seccion mb-2">{t("v2.f7.carpetas")}</h3>
           <ul className="flex flex-col gap-0.5">
             {lista.map(({ nodo, nivel }) => {
@@ -214,7 +214,7 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
                     aria-pressed={on}
                     onClick={() => setElegida(nodo.ruta)}
                     style={{ paddingLeft: `${10 + nivel * 16}px` }}
-                    className={`flex w-full items-center gap-2 rounded-[10px] py-2 pr-2.5 text-left text-[13.5px] ${on ? "bg-[var(--primario-suave)] font-semibold text-[var(--enfasis)]" : "text-[var(--texto-2)] hover:bg-[var(--primario-suave)]"}`}
+                    className={`flex w-full items-center gap-2 min-h-11 rounded-[12px] py-2 pr-2.5 text-left text-[14px] ${on ? "bg-[var(--primario-suave)] font-semibold text-[var(--enfasis)]" : "text-[var(--texto-2)] hover:bg-[var(--sobre)]"}`}
                   >
                     {on ? <FolderOpen className="i14" aria-hidden="true" /> : <Folder className="i14" aria-hidden="true" />}
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{nodo.nombre}</span>
@@ -241,13 +241,13 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
           </div>
         </nav>
         <div className="flex min-w-0 flex-col gap-3">
-          <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{actual?.ruta}</h3>
+          <h3 className="[overflow-wrap:anywhere]">{actual?.ruta}</h3>
           {!actual?.estilos.length ? (
-            <p className="vidrio tarjeta vacio">{t("v2.f7.vacia")}</p>
+            <p className="caja vacio">{t("v2.f7.vacia")}</p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
               {actual.estilos.map((e) => (
-                <li key={e.id} className="vidrio tarjeta flex flex-col gap-2 !p-3.5">
+                <li key={e.id} className="caja flex flex-col gap-2 !p-3.5">
                   <b className="[overflow-wrap:anywhere]">{e.nombre}</b>
                   <div className="fila !gap-1.5">
                     <span className="chip gris">{t("v2.f7.motor", { motor: e.motor })}</span>
@@ -273,7 +273,7 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
                       </div>
                       <div className="fila !gap-2">
                         {datos.puede.publicar_cliente && (
-                          <button type="button" className="btn btn-primario btn-peq" disabled={ocupado !== null} onClick={() => void publicar(e, "cliente")}>
+                          <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void publicar(e, "cliente")}>
                             <Send className="i14" aria-hidden="true" />
                             {ocupado === e.id ? t("v2.f7.publicando") : t("v2.f7.publicar_cliente")}
                           </button>

@@ -3,7 +3,7 @@
 // ya subido), el bloc de hasta 100 frases y el canal; a la derecha las versiones de la última tanda y «Publicar».
 // La API es /api/fijados (motor fijado_youtube). Publicar pide confirmación y, al acabar, explica cómo fijarlo a mano.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Film, ImageIcon, Sparkles } from "lucide-react";
+import { ChevronDown, Film, ImageIcon } from "lucide-react";
 import { Pantalla } from "./Pantalla";
 import { useIdioma } from "./Idioma";
 import { FijBloc, lineasDelBloc, problemaDelBloc } from "./FijBloc";
@@ -43,9 +43,9 @@ export function SelectorTanda({ tandas, elegida, alElegir, t, idioma }: { tandas
   if (tandas.length < 2) return null;
   const fecha = (iso: string) => new Date(iso).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <div className="vidrio tarjeta !py-3">
+    <div>
       <label className="et !mt-0" htmlFor="fij-tanda">{t("v2.f8.tanda")}</label>
-      <select id="fij-tanda" className="max-w-full" value={elegida ?? tandas[0].trabajo_id} onChange={(e) => alElegir(e.target.value)}>
+      <select id="fij-tanda" className="campo" value={elegida ?? tandas[0].trabajo_id} onChange={(e) => alElegir(e.target.value)}>
         {tandas.map((x) => (
           <option key={x.trabajo_id} value={x.trabajo_id}>{fecha(x.creado_en)} · {t("v2.f8.tanda_n", { n: x.fijados.length })}</option>
         ))}
@@ -173,32 +173,27 @@ export function FijPantalla() {
   const porPublicar = tanda.filter(porEnviar).length;
 
   return (
-    <Pantalla titulo="v2.nav.fijados">
-      <div className="rejilla lg:[grid-template-columns:minmax(300px,380px)_minmax(0,1fr)]">
-        <div className="tarjeta vidrio">
-          <h2 className="titulo-seccion">{t("v2.f8.titulo")}</h2>
-          <p className="sub" style={{ marginTop: 6 }}>
-            {t("v2.f8.sub")}
-          </p>
-          <span className="et" style={{ display: "block", fontSize: 12, fontWeight: 600, margin: "12px 0 6px" }}>
-            {t("v2.f8.frame")}
-          </span>
-          <div className="fila" role="group" aria-label={t("v2.f8.frame")}>
+    <Pantalla titulo="nav.fijados" texto={t("d7.piezas.fij_sub")}>
+      <div className="dos">
+        <section className="caja pila l" aria-label={t("d7.piezas.fij_crear_grupo")}>
+          <div>
+          <span className="et">{t("d7.piezas.fij_foto")}</span>
+          <div className="fila" role="group" aria-label={t("d7.piezas.fij_foto")}>
             <button
               type="button"
-              className={`btn btn-peq ${modo === "foto" ? "btn-primario" : "btn-borde"}`}
+              className="btn btn-borde aria-pressed:border-[var(--enfasis)] aria-pressed:text-[var(--enfasis)]"
               aria-pressed={modo === "foto"}
               onClick={() => {
                 setModo("foto");
                 entradaFoto.current?.click();
               }}
             >
-              <ImageIcon size={14} aria-hidden="true" />
+              <ImageIcon aria-hidden="true" />
               {t("v2.f8.subir_foto")}
             </button>
-            <button type="button" className={`btn btn-peq ${modo === "video" ? "btn-primario" : "btn-borde"}`} aria-pressed={modo === "video"} onClick={() => setModo("video")}>
-              <Film size={14} aria-hidden="true" />
-              {t("v2.f8.elegir_video")}
+            <button type="button" className="btn btn-borde aria-pressed:border-[var(--enfasis)] aria-pressed:text-[var(--enfasis)]" aria-pressed={modo === "video"} onClick={() => setModo("video")}>
+              <Film aria-hidden="true" />
+              {t("d7.piezas.fij_de_video")}
             </button>
           </div>
           <input
@@ -214,17 +209,17 @@ export function FijPantalla() {
             }}
           />
           {modo === "foto" && foto && (
-            <p className="sub" style={{ marginTop: 6 }}>
+            <p className="ay [overflow-wrap:anywhere]">
               {t("v2.f8.foto_elegida", { nombre: foto.name })}
             </p>
           )}
           {modo === "video" &&
             (brutos.length ? (
-              <div className="flex flex-col gap-2" style={{ marginTop: 8 }}>
+              <div className="mt-2">
                 <label className="et" htmlFor="fij-bruto">
                   {t("v2.f8.video")}
                 </label>
-                <select id="fij-bruto" value={bruto} onChange={(e) => setBruto(e.target.value)}>
+                <select id="fij-bruto" className="campo" value={bruto} onChange={(e) => setBruto(e.target.value)}>
                   <option value="">{t("v2.f8.video_ninguno")}</option>
                   {brutos.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -236,44 +231,33 @@ export function FijPantalla() {
                 <label className="et" htmlFor="fij-segundo">
                   {t("v2.f8.segundo")}
                 </label>
-                <input id="fij-segundo" type="number" min={0} step={0.1} inputMode="decimal" value={segundo} onChange={(e) => setSegundo(e.target.value)} />
+                <input id="fij-segundo" className="campo" type="number" min={0} step={0.1} inputMode="decimal" value={segundo} onChange={(e) => setSegundo(e.target.value)} />
               </div>
             ) : (
-              <p className="sub" style={{ marginTop: 6 }}>
+              <p className="ay">
                 {t("v2.f8.sin_videos")}
               </p>
             ))}
+          </div>
           <FijBloc texto={texto} cambiar={setTexto} t={t} />
-          <label className="et" htmlFor="fij-canal">
-            {t("v2.f8.canal")}
-          </label>
-          <input id="fij-canal" value={canal} maxLength={60} onChange={(e) => setCanal(e.target.value)} aria-describedby="fij-canal-ayuda" />
-          <p id="fij-canal-ayuda" className="sub" style={{ marginTop: 4 }}>
-            {t("v2.f8.canal_ayuda")}
-          </p>
-          <label className="et" htmlFor="fij-visualizaciones">
-            {t("v2.f8.visualizaciones")}
-          </label>
-          <input id="fij-visualizaciones" value={vistas} maxLength={20} onChange={(e) => setVistas(e.target.value)} aria-describedby="fij-cifra-ayuda" />
-          <label className="et" htmlFor="fij-dias">
-            {t("v2.f8.dias")}
-          </label>
-          <input id="fij-dias" type="number" min={1} max={365} step={1} inputMode="numeric" value={dias} onChange={(e) => setDias(e.target.value)} aria-describedby="fij-cifra-ayuda" />
-          <p id="fij-cifra-ayuda" className="sub" style={{ marginTop: 4 }}>
-            {t("v2.f8.cifra_ayuda")}
-          </p>
-          <button
-            type="button"
-            className="btn btn-primario"
-            style={{ width: "100%", marginTop: 14, minHeight: 46 }}
-            disabled={ocupado !== null || !!problema || !hayFrame}
-            onClick={() => void generar()}
-          >
-            <Sparkles size={16} aria-hidden="true" />
-            {ocupado === "generar" ? t("v2.f8.generando") : t("v2.f8.generar")}
+          <details className="mas">
+            <summary><span>{t("d7.piezas.fij_extra")} <small>{t("d7.piezas.opcional")}</small></span><ChevronDown aria-hidden="true" /></summary>
+            <div>
+              <label className="et !mt-0" htmlFor="fij-canal">{t("v2.f8.canal")}</label>
+              <input id="fij-canal" className="campo" value={canal} maxLength={60} onChange={(e) => setCanal(e.target.value)} aria-describedby="fij-canal-ayuda" />
+              <p id="fij-canal-ayuda" className="ay">{t("v2.f8.canal_ayuda")}</p>
+              <label className="et" htmlFor="fij-visualizaciones">{t("v2.f8.visualizaciones")}</label>
+              <input id="fij-visualizaciones" className="campo" value={vistas} maxLength={20} onChange={(e) => setVistas(e.target.value)} aria-describedby="fij-cifra-ayuda" />
+              <label className="et" htmlFor="fij-dias">{t("v2.f8.dias")}</label>
+              <input id="fij-dias" className="campo" type="number" min={1} max={365} step={1} inputMode="numeric" value={dias} onChange={(e) => setDias(e.target.value)} aria-describedby="fij-cifra-ayuda" />
+              <p id="fij-cifra-ayuda" className="ay">{t("v2.f8.cifra_ayuda")}</p>
+            </div>
+          </details>
+          <button type="button" className="btn btn-primario" disabled={ocupado !== null || !!problema || !hayFrame} onClick={() => void generar()}>
+            {ocupado === "generar" ? t("v2.f8.generando") : problema ? t("d7.piezas.fij_crear_vacio") : t("d7.piezas.fij_crear", { n: frases.length })}
           </button>
-        </div>
-        <div className="flex flex-col gap-3">
+        </section>
+        <div className="pila">
           <SelectorTanda tandas={tandas} elegida={tandaId} alElegir={setTandaId} t={t} idioma={idioma} />
           <FijVersiones
             fijados={tanda}
@@ -286,10 +270,9 @@ export function FijPantalla() {
             t={t}
           />
           {confirmando && (
-            <div role="alertdialog" aria-labelledby="fij-confirmar" className="tarjeta vidrio">
+            <div role="alertdialog" aria-labelledby="fij-confirmar" className="caja">
               <p id="fij-confirmar">{t("v2.f8.confirmar", { n: porPublicar, usuario })}</p>
-              <div className="fila" style={{ marginTop: 12 }}>
-                <span className="flex-1" />
+              <div className="fila mt justify-end">
                 <button type="button" className="btn btn-borde" onClick={() => setConfirmando(false)}>
                   {t("v2.f8.cancelar")}
                 </button>

@@ -1,9 +1,9 @@
 "use client";
-// Pantalla Estilos (front fácil, Fase 5; maqueta v3 V.estilos). Responde a dos preguntas: «¿cómo copio un estilo?» (arriba,
-// EEstiloEnlace en 3 pasos) y «¿qué estilos tengo?» (galería «Tus estilos»: cada tarjeta con la foto del gancho del reel
-// original o, sin él, la de su vídeo de prueba, GET /api/estilos/:id/poster?gancho=1, y su estado en una palabra). Al tocar una se abre su ficha (EDetalleEstilo) con lo sencillo y,
-// plegado en «Avanzado», validar, transcribir, cambiar la muestra y borrar. Subir archivos de estilo (EAnadirEstilo) y, en
-// modo central, carpetas, publicar y motores (EEstilosCarpetas, F7/C5) van en «Más opciones», al final.
+// Pantalla Estilos (front fácil, Fase 5; D.7, maqueta nueva). Primero «¿qué estilos tengo?»: la galería, cada tarjeta con la foto
+// del gancho del reel original o, sin él, la de su vídeo de prueba (GET /api/estilos/:id/poster?gancho=1). «Copiar el de un reel»
+// cambia la pantalla por EEstiloEnlace en 3 pasos (sigue montado al volver, para no perder un análisis en marcha; con ?clip=, desde
+// Editar, se abre directamente). Al tocar un estilo se abre su panel (EDetalleEstilo). Subir archivos de estilo (EAnadirEstilo) y, en
+// modo central, carpetas, publicar y motores (EEstilosCarpetas, F7/C5) van en «Opciones avanzadas», al final.
 // T10: /estilos?estilo=<id> (Competencia → «Usarlo en mis vídeos») abre la ficha de ese estilo.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { llamar } from "@/lib/llamar";
@@ -18,19 +18,22 @@ import { EEstiloEnlace } from "./EEstiloEnlace";
 import { EDetalleEstilo } from "./EDetalleEstilo";
 import { Pantalla } from "./Pantalla";
 import { useIdioma } from "./Idioma";
-import { Palette } from "lucide-react";
+import { ChevronDown, Folder, Palette, Plus } from "lucide-react";
 
 export { sinMuestra } from "./EDetalleEstilo";
 
 /** La foto de su vídeo de prueba encima del dibujo del estilo (regla 50) y, al pasar el ratón, el vídeo (VMarco, como en
  *  Editar). Solo se pide si la API dice `tiene_poster` (sin 404): si no, o mientras carga, se ve el dibujo, nunca un hueco. */
-function FotoEstilo({ e, vivo }: { e: EstiloLista; vivo: boolean }) {
+function FotoEstilo({ e, vivo, marcado }: { e: EstiloLista; vivo: boolean; marcado: boolean }) {
+  const { t } = useIdioma();
+  const estado = palabraEstado(e.estado);
   const id = encodeURIComponent(e.id);
   return (
-    <div className="foto" aria-hidden="true">
-      <EFichaEstilo apariencia={e.apariencia} soloMovil className="!mb-0 !aspect-auto !h-full !max-h-none !rounded-none !border-0" />
+    <span aria-hidden="true" className={`clip [&>.v2-marco]:absolute [&>.v2-marco]:inset-0 [&>.v2-marco]:bg-transparent ${marcado ? "outline-3 outline-offset-3 outline-[var(--enfasis)]" : ""}`}>
+      <EFichaEstilo apariencia={e.apariencia} soloMovil className="!absolute !inset-0 !mb-0 !aspect-auto !h-full !max-h-none !rounded-none !border-0" />
       {e.tiene_poster && <VMarco poster={`/api/estilos/${id}/poster?gancho=1`} video={e.tiene_video ? `/api/estilos/${id}/video` : null} vivo={vivo} play={!!e.tiene_video} />}
-    </div>
+      {estado.clase !== "ok" && <span className="ar"><span className={`chip ${estado.clase}`}>{t(estado.clave)}</span></span>}
+    </span>
   );
 }
 
@@ -57,6 +60,14 @@ export function EEstilos() {
   const [marcado, setMarcado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [vivo, setVivo] = useState<string | null>(null);
+  const [copiando, setCopiando] = useState(false);
+  useEffect(() => {
+    const url = new URLSearchParams(window.location.search);
+    if (url.has("clip") && !url.has("estilo")) setCopiando(true);
+  }, []);
+  useEffect(() => {
+    if (copiando) document.getElementById("enlace-url")?.focus();
+  }, [copiando]);
   const urlVista = useRef(false);
   useEffect(() => {
     if (urlVista.current || !lista) return;
@@ -69,81 +80,91 @@ export function EEstilos() {
   const detalle = abierto ? lista?.find((e) => e.id === abierto) : undefined;
 
   return (
-    <Pantalla titulo="e.est_titulo">
-      <p className="sub">{t("e.est_sub")}</p>
-
-      <EEstiloEnlace
-        lista={lista}
-        alCambiar={() => void cargar()}
-        alGuardar={(id, nombre) => {
-          setMarcado(id);
-          setAviso(t("est3.guardado", { nombre }));
-        }}
-      />
-
-      <section className="flex min-w-0 flex-col gap-3.5" aria-labelledby="est-lista">
-        <div className="fila !gap-2">
-          <h2 id="est-lista" className="text-lg font-semibold">{t("e.est_lista")}</h2>
-          <span className="sub">{t("est3.tus_estilos_sub")}</span>
-        </div>
-        {aviso && <p role="status" className="aviso-caja info [overflow-wrap:anywhere]">{aviso}</p>}
-        {falloLista ? (
-          <AvisoFallo tipo={falloLista} reintentar={() => void cargar()} />
-        ) : lista === null ? (
-          // C5: la carga se dice con texto visible; en móvil, una sola tarjeta de espera (no tres vacías apiladas).
-          <div role="status" className="flex flex-col gap-3">
-            <p className="sub">{t("v2.c5.cargando")}</p>
-            <div className="est3-galeria">
-              <div aria-hidden="true" className="esqueleto h-64" />
-              <div aria-hidden="true" className="esqueleto hidden h-64 sm:block" />
-              <div aria-hidden="true" className="esqueleto hidden h-64 sm:block" />
-            </div>
-          </div>
-        ) : lista.length === 0 ? (
-          <div data-estilos-vacio className="contents">
-            {/* El botón lleva al paso 1 de «Copiar el estilo de un reel»: el campo del enlace (focus() lo trae a la vista). */}
-            <Vacio className="vidrio tarjeta" icono={<Palette aria-hidden="true" />} texto={t("s2.vacio")} boton={t("s2.vacio_boton")} onClick={() => document.getElementById("enlace-url")?.focus()} />
-          </div>
+    <Pantalla
+      titulo={copiando ? "est3.accion_titulo" : "e.est_titulo"}
+      texto={t(copiando ? "est3.accion_sub" : "d7.piezas.est_sub")}
+      acciones={
+        copiando ? (
+          <button type="button" className="btn btn-borde" onClick={() => setCopiando(false)}>{t("d7.piezas.est_volver")}</button>
         ) : (
-          // F2-21: «Hablando a cámara» primero, luego los propios y al final «Escena con frase».
-          agruparEstilos(lista).map((g) => (
-          <div key={g.grupo} className="flex min-w-0 flex-col gap-2" data-grupo-estilos={g.grupo}>
-          <h3 className="titulo-seccion">{t(`est.grupo_${g.grupo}`)} <span className="sub font-normal">· {g.estilos.length}</span></h3>
-          <p className="sub">{t(`est.grupo_${g.grupo}_sub`)}</p>
-          <ul className="est3-galeria">
-            {g.estilos.map((e) => {
-              const estado = palabraEstado(e.estado);
-              const linea = lineaValidacion(e.estado, e.validado_en, idioma);
-              return (
-                <li key={e.id}>
-                  <button type="button" className="est3-tarjeta" data-estilo-tarjeta={e.id} aria-haspopup="dialog" aria-current={marcado === e.id || abierto === e.id ? "true" : undefined} onClick={() => setAbierto(e.id)}
-                    onPointerEnter={(x) => x.pointerType === "mouse" && setVivo(e.id)}
-                    onPointerLeave={() => setVivo((v) => (v === e.id ? null : v))}
-                  >
-                    <FotoEstilo e={e} vivo={vivo === e.id} />
-                    <span className="pie">
-                      <b>{e.nombre}</b>
-                      <span className={`chip ${estado.clase} self-start`}>{t(estado.clave)}</span>
-                      <small>{t(linea.clave, { fecha: linea.fecha })}</small>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          </div>
-          ))
-        )}
-      </section>
+          <button type="button" className="btn btn-primario" data-copiar-reel onClick={() => setCopiando(true)}><Plus aria-hidden="true" />{t("d7.piezas.est_copiar")}</button>
+        )
+      }
+    >
+      <div hidden={!copiando}>
+        <EEstiloEnlace
+          lista={lista}
+          alCambiar={() => void cargar()}
+          alGuardar={(id, nombre) => {
+            setMarcado(id);
+            setAviso(t("est3.guardado", { nombre }));
+            setCopiando(false);
+          }}
+        />
+      </div>
 
-      <details className="vidrio tarjeta" data-mas-opciones>
-        <summary className="cursor-pointer font-semibold">{t("est3.mas_opciones")}</summary>
-        <div className="mt-4 flex min-w-0 flex-col gap-4">
-          <EAnadirEstilo alCambiar={() => void cargar()} />
-          {/* F7 (v2): carpetas, publicar y bajar estilos del central. En modo local no pinta nada. */}
-          <EEstilosCarpetas />
-        </div>
-      </details>
+      <div hidden={copiando} className="pila l">
+        <section className="flex min-w-0 flex-col gap-6" aria-label={t("e.est_lista")}>
+          {aviso && <p role="status" className="aviso-caja info [overflow-wrap:anywhere]">{aviso}</p>}
+          {falloLista ? (
+            <AvisoFallo tipo={falloLista} reintentar={() => void cargar()} />
+          ) : lista === null ? (
+            // C5: la carga se dice con texto visible; en móvil, una sola tarjeta de espera (no tres vacías apiladas).
+            <div role="status" className="flex flex-col gap-3">
+              <p className="sub">{t("v2.c5.cargando")}</p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] items-start gap-x-4 gap-y-[18px]">
+                <div aria-hidden="true" className="esqueleto h-64" />
+                <div aria-hidden="true" className="esqueleto hidden h-64 sm:block" />
+                <div aria-hidden="true" className="esqueleto hidden h-64 sm:block" />
+              </div>
+            </div>
+          ) : lista.length === 0 ? (
+            <div data-estilos-vacio className="contents">
+              {/* El botón lleva al paso 1 de «Copiar el estilo de un reel», con el foco en el enlace. */}
+              <Vacio className="caja" icono={<Palette aria-hidden="true" />} texto={t("d7.piezas.est_vacio")} boton={t("s2.vacio_boton")} onClick={() => setCopiando(true)} />
+            </div>
+          ) : (
+            // F2-21: «Hablando a cámara» primero, luego los propios y al final «Escena con frase».
+            agruparEstilos(lista).map((g) => (
+            <div key={g.grupo} className="flex min-w-0 flex-col gap-3" data-grupo-estilos={g.grupo}>
+            <div>
+              <h2>{t(`est.grupo_${g.grupo}`)} <span className="xs font-normal">{g.estilos.length}</span></h2>
+              <p className="xs mt-1">{t(`est.grupo_${g.grupo}_sub`)}</p>
+            </div>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] items-start gap-x-4 gap-y-[18px]">
+              {g.estilos.map((e) => {
+                const linea = lineaValidacion(e.estado, e.validado_en, idioma);
+                return (
+                  <li key={e.id}>
+                    <button type="button" className="tarj" data-estilo-tarjeta={e.id} aria-haspopup="dialog" aria-current={marcado === e.id || abierto === e.id ? "true" : undefined} onClick={() => setAbierto(e.id)}
+                      onPointerEnter={(x) => x.pointerType === "mouse" && setVivo(e.id)}
+                      onPointerLeave={() => setVivo((v) => (v === e.id ? null : v))}
+                    >
+                      <FotoEstilo e={e} vivo={vivo === e.id} marcado={marcado === e.id || abierto === e.id} />
+                      <span className="pie">
+                        <b>{e.nombre}</b>
+                        <span className="sr-only">{t(palabraEstado(e.estado).clave)}</span>
+                        <span className="xs">{t(linea.clave, { fecha: linea.fecha })}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            </div>
+            ))
+          )}
+        </section>
+
+        <details className="mas" data-mas-opciones>
+          <summary><Folder aria-hidden="true" /><span>{t("d7.piezas.avanzadas")}</span><ChevronDown aria-hidden="true" /></summary>
+          <div className="pila l">
+            <EAnadirEstilo alCambiar={() => void cargar()} />
+            {/* F7 (v2): carpetas, publicar y bajar estilos del central. En modo local no pinta nada. */}
+            <EEstilosCarpetas />
+          </div>
+        </details>
+      </div>
 
       {detalle && (
         <EDetalleEstilo

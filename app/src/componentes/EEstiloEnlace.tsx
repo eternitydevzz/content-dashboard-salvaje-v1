@@ -9,7 +9,7 @@
 // en local (motor estilo_local), sin créditos: sin vista previa ni confirmación; los pasos 2 y 3 son los mismos.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Clapperboard, Save, Sparkles, WandSparkles } from "lucide-react";
+import { Check, Clapperboard, Save, Sparkles } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { seguirTrabajo, ErrorSeguimiento, type TrabajoVisto } from "@/lib/seguir-trabajo";
 import { errorDeResultado } from "@/lib/pantallas-b";
@@ -83,6 +83,13 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
   const carpetaLista = conCarpeta ? carpetaElegida(carpeta.seleccion, carpeta.nueva) : null;
   const botonCopiar = useRef<HTMLButtonElement>(null);
   const [origen, setOrigen] = useState<"enlace" | "video">("enlace");
+  // Al cambiar de origen el formulario es otro: el foco pasa al botón que vuelve, en vez de perderse.
+  const origenVisto = useRef(origen);
+  useEffect(() => {
+    if (origenVisto.current === origen) return;
+    origenVisto.current = origen;
+    document.querySelector<HTMLButtonElement>("[data-origen]")?.focus();
+  }, [origen]);
   const [brutos, setBrutos] = useState<BrutoPropio[] | null>(null);
   const [brutoId, setBrutoId] = useState("");
 
@@ -198,105 +205,85 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
   const pasos = [t("est3.paso1"), t("est3.paso2"), t("est3.paso3")];
 
   return (
-    <section className="vidrio tarjeta" data-estilo-enlace aria-labelledby="est3-accion">
-      <div className="est3-accion">
-        <span className="icono"><WandSparkles aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <h2 id="est3-accion">{t("est3.accion_titulo")}</h2>
-          <p className="sub mt-0.5">{t("est3.accion_sub")}</p>
-        </div>
-      </div>
-      <ol className="est3-recorrido" aria-label={t("est3.recorrido")}>
+    <section className="flex flex-col gap-4" data-estilo-enlace aria-label={t("est3.accion_titulo")}>
+      <ol className="pasos-fila" aria-label={t("est3.recorrido")}>
         {pasos.map((p, i) => (
-          <li key={p} aria-current={paso === i + 1 ? "step" : undefined} className={paso > i + 1 ? "hecho" : ""}>
-            <i aria-hidden="true">{paso > i + 1 ? <Check className="i14" /> : i + 1}</i>
-            {p}
-            {i < 2 && <ChevronRight className="i14 text-[var(--texto-3)]" aria-hidden="true" />}
+          <li key={p} aria-current={paso === i + 1 ? "step" : undefined} className={paso > i + 1 ? "hecho" : undefined}>
+            <span aria-hidden="true">{paso > i + 1 ? <Check className="i14" /> : i + 1}</span>
+            <span>{p}</span>
           </li>
         ))}
       </ol>
 
-      {paso === 1 && !previa && (
-        <fieldset className="fila !gap-2 mb-3" data-origen-estilo>
-          <legend className="et !mt-0">{t("v2.b2.origen")}</legend>
-          {(["enlace", "video"] as const).map((o) => (
-            <label key={o} className={`btn ${origen === o ? "btn-primario" : "btn-borde"}`}>
-              <input type="radio" name="origen-estilo" className="sr-only" value={o} checked={origen === o} onChange={() => { setOrigen(o); setFallo(null); }} />
-              {t(o === "enlace" ? "v2.b2.desde_enlace" : "v2.b2.desde_video")}
-            </label>
-          ))}
-        </fieldset>
-      )}
-
       {paso === 1 && origen === "video" && (
-        <form onSubmit={desdeVideo} className="flex flex-col" noValidate data-desde-video>
-          <div className="grid gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <form onSubmit={desdeVideo} className="caja pila l max-w-[640px]" noValidate data-desde-video>
             <div className="min-w-0">
               <label className="et !mt-0" htmlFor="local-video">{t("v2.b2.video")}</label>
-              <select id="local-video" value={brutoId} onChange={(e) => setBrutoId(e.target.value)} aria-describedby="local-video-ayuda" disabled={!brutos?.length}>
+              <select id="local-video" className="campo" value={brutoId} onChange={(e) => setBrutoId(e.target.value)} aria-describedby="local-video-ayuda" disabled={!brutos?.length}>
                 <option value="">{t("v2.b2.video_elige")}</option>
                 {brutos?.map((b) => (
                   <option key={b.id} value={b.id}>{b.nombre ?? b.id} · {b.creado_en.slice(0, 10)}</option>
                 ))}
               </select>
-              <p id="local-video-ayuda" className="sub mt-1">{brutos && !brutos.length ? t("v2.b2.sin_videos") : t("v2.b2.video_ayuda")}</p>
+              <p id="local-video-ayuda" className="ay">{brutos && !brutos.length ? t("v2.b2.sin_videos") : t("v2.b2.video_ayuda")}</p>
             </div>
             <div className="min-w-0">
               <label className="et !mt-0" htmlFor="local-nombre">{t("enl.nombre")}</label>
-              <input id="local-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
+              <input id="local-nombre" className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
             </div>
             {conCarpeta && (
               <div className="min-w-0">
                 <ElegirCarpeta id="local-carpeta" rutas={carpetas.rutas} valor={carpeta} alCambiar={setCarpeta} disabled={enviando} />
-                <p className="sub mt-1">{t("v2.f7.carpeta_ayuda")}</p>
+                <p className="ay">{t("v2.f7.carpeta_ayuda")}</p>
               </div>
             )}
-          </div>
-          <div className="fila mt-3">
-            <p className="sub">{t("v2.b2.coste_nota")}</p>
-            <span className="sp" />
+          <div>
+            <div className="fila">
             <button className="btn btn-primario" data-local-sacar disabled={enviando || !brutoId || !nombre.trim() || (conCarpeta && !carpetaLista)}>
               <Sparkles aria-hidden="true" />
               {enviando ? t("v2.b2.enviando") : t("v2.b2.sacar")}
             </button>
+            <button type="button" className="btn btn-texto" data-origen="enlace" disabled={enviando || preparando || !!previa} onClick={() => { setOrigen("enlace"); setFallo(null); }}>{t("d7.piezas.est_pegar_enlace")}</button>
+            </div>
+            <p className="ay">{t("v2.b2.coste_nota")}</p>
           </div>
         </form>
       )}
 
       {paso === 1 && origen === "enlace" && (
-        <form onSubmit={verCoste} className="flex flex-col" noValidate>
-          <div className="grid gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <form onSubmit={verCoste} className="caja pila l max-w-[640px]" noValidate>
             <div className="min-w-0">
               <label className="et !mt-0" htmlFor="enlace-url">{t("enl.url")}</label>
-              <input id="enlace-url" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" autoCapitalize="none" aria-describedby="enlace-url-ayuda" aria-invalid={urlMal || undefined} placeholder="https://www.instagram.com/reel/…" />
-              <p id="enlace-url-ayuda" className="sub mt-1">{urlMal ? t("enl.url_mal") : t("enl.url_ayuda")}</p>
+              <input id="enlace-url" className="campo" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" autoCapitalize="none" aria-describedby="enlace-url-ayuda" aria-invalid={urlMal || undefined} placeholder="https://www.instagram.com/reel/…" />
+              <p id="enlace-url-ayuda" className="ay">{urlMal ? t("enl.url_mal") : t("enl.url_ayuda")}</p>
             </div>
             <div className="min-w-0">
               <label className="et !mt-0" htmlFor="enlace-nombre">{t("enl.nombre")}</label>
-              <input id="enlace-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
+              <input id="enlace-nombre" className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
             </div>
             {conCarpeta && (
               <div className="min-w-0">
                 <ElegirCarpeta id="enlace-carpeta" rutas={carpetas.rutas} valor={carpeta} alCambiar={setCarpeta} disabled={preparando || enviando || !!previa} />
-                <p className="sub mt-1">{t("v2.f7.carpeta_ayuda")}</p>
+                <p className="ay">{t("v2.f7.carpeta_ayuda")}</p>
               </div>
             )}
-          </div>
-          <div className="fila mt-3">
-            <p className="sub">{t("est3.coste_nota")}</p>
-            <span className="sp" />
+          <div>
+            <div className="fila">
             <button ref={botonCopiar} className="btn btn-primario" data-enlace-coste disabled={preparando || enviando || !!previa || !url.trim() || urlMal || !nombre.trim() || (conCarpeta && !carpetaLista)}>
               <Sparkles aria-hidden="true" />
               {preparando ? t("enl.preparando") : t("est3.copiar")}
             </button>
+            <button type="button" className="btn btn-texto" data-origen="video" disabled={enviando || preparando || !!previa} onClick={() => { setOrigen("video"); setFallo(null); }}>{t("d7.piezas.est_video_mio")}</button>
+            </div>
+            <p className="ay">{t("est3.coste_nota")}</p>
           </div>
         </form>
       )}
 
-      {fallo && <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p>}
+      {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
 
       {previa && (
-        <div className="mt-4">
+        <div>
           <CConfirmarGasto
             titulo={t("est3.confirmar_titulo")}
             coste={previa.coste_creditos}
@@ -313,8 +300,8 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
       )}
 
       {paso === 2 && marcha && (
-        <div className="flex flex-col gap-3" data-analizando>
-          <p className="font-medium [overflow-wrap:anywhere]">{t("est3.analizando", { nombre: marcha.nombre })}</p>
+        <div className="caja flex flex-col gap-3" data-analizando>
+          <p className="font-semibold [overflow-wrap:anywhere]">{t("est3.analizando", { nombre: marcha.nombre })}</p>
           <ol className="pasos" aria-live="polite">
             {fases.map((f, i) => (
               <li key={f} className={`paso ${i < fase ? "hecho" : i === fase ? "va" : ""}`} aria-current={i === fase ? "step" : undefined}>
@@ -327,7 +314,11 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
       )}
 
       {paso === 3 && marcha && (
-        <div className="flex flex-col gap-3">
+        <div className="caja flex flex-col gap-4">
+          <div>
+            <h2>{t("d7.piezas.est_se_parece")}</h2>
+            <p className="s mt-1">{t("d7.piezas.est_se_parece_sub")}</p>
+          </div>
           {aviso && !(aviso.fallo && estilo?.estado === "validado") && <p role={aviso.fallo ? "alert" : "status"} className={`aviso-caja ${aviso.fallo ? "" : "info"} [overflow-wrap:anywhere]`}>{aviso.texto}</p>}
           {estilo ? (
             <EComparar

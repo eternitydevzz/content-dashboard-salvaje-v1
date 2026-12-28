@@ -69,7 +69,7 @@ async function pintar(publicaciones: Pub[], o: { responder?: (l: Llamada) => Res
 const listo = () => esperar(() => caja.querySelector("[data-dia]"), "el calendario");
 const dia = (k: string) => caja.querySelector<HTMLElement>(`[data-dia="${k}"]`)!;
 const ids = () => [...caja.querySelectorAll("[data-publicacion]")].map((e) => e.getAttribute("data-publicacion"));
-const boton = (texto: string, donde: ParentNode = document) => [...donde.querySelectorAll("button")].find((b) => b.textContent?.trim() === texto || b.getAttribute("aria-label") === texto) ?? null;
+const boton = (texto: string, donde: ParentNode = document) => [...donde.querySelectorAll("button")].find((b) => [b.textContent, b.lastElementChild?.textContent].some((x) => x?.trim() === texto) || b.getAttribute("aria-label") === texto) ?? null;
 const pulsar = async (b: Element | null) => {
   expect(b).not.toBeNull();
   await act(async () => (b as HTMLElement).click());
@@ -96,10 +96,9 @@ describe("Calendario · ver", () => {
     await pintar([pub("P1", new Date(2026, 11, 9, 9)), pub("P2", new Date(2026, 11, 9, 11), { cuenta_social_id: "A2" })]);
     await listo();
     expect(ids()).toEqual(["P1", "P2"]);
-    const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
-    const color = (id: string) => caja.querySelector<HTMLElement>(`[data-publicacion=${id}] time`)!.style.background;
-    expect([color("P1"), color("P2")]).toEqual([rgb(colorDeCuenta(0)), rgb(colorDeCuenta(1))]);
-    expect(boton("@dos")!.querySelector("i")!.style.background).toBe(color("P2")); // la leyenda
+    const color = (id: string) => caja.querySelector<HTMLElement>(`[data-publicacion=${id}]`)!.style.getPropertyValue("--c");
+    expect([color("P1"), color("P2")]).toEqual([colorDeCuenta(0), colorDeCuenta(1)]);
+    expect(boton("@dos")!.style.getPropertyValue("--c")).toBe(color("P2")); // la leyenda
     await pulsar(boton("@dos"));
     expect(ids()).toEqual(["P2"]);
     await pulsar(boton(ES("cal.todas")));

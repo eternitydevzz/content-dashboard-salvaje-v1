@@ -3,7 +3,7 @@
 // /api/carruseles/marca; fotos del personaje (máx. 2) y referencias de estilo (máx. 3) con POST/DELETE
 // /api/carruseles/marca/fotos. Con `completa: false` dice qué falta: sin eso Codex no puede generar.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, ImagePlus, Save, Trash2 } from "lucide-react";
+import { BadgeCheck, ChevronDown, ImagePlus, Palette, Save, Trash2 } from "lucide-react";
 import type { MarcaCarrusel } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { colorValido } from "@/lib/estilo-enlace-ui";
@@ -43,18 +43,33 @@ export function useMarcaCarrusel() {
 export function KMarcaCarrusel() {
   const { t } = useIdioma();
   const { estado, fallo, cargar } = useMarcaCarrusel();
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDetailsElement>(null);
+  // «Ir al kit de marca» (desde un carrusel) llega con #marca-carrusel: se abre y se enseña.
+  useEffect(() => {
+    if (window.location.hash !== `#${ANCLA_MARCA_CARRUSEL}`) return;
+    setAbierto(true);
+    caja.current?.scrollIntoView?.();
+  }, []);
   return (
-    <section id={ANCLA_MARCA_CARRUSEL} className="vidrio tarjeta scroll-mt-24" aria-labelledby="car-marca-titulo" data-car-marca>
-      <h2 id="car-marca-titulo" className="titulo-seccion flex items-center gap-2"><BadgeCheck aria-hidden="true" />{t("car.marca.titulo")}</h2>
-      <p className="sub mt-2">{t("car.marca.sub")}</p>
-      {fallo ? (
-        <div className="mt-3"><AvisoFallo tipo={fallo} reintentar={() => void cargar()} /></div>
-      ) : !estado ? (
-        <div className="mt-3"><Esqueleto filas={3} alto="h-12" /></div>
-      ) : (
-        <FormularioMarca estado={estado} alCambiar={cargar} />
-      )}
-    </section>
+    <details ref={caja} id={ANCLA_MARCA_CARRUSEL} className="mas scroll-mt-24" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)} data-car-marca>
+      <summary>
+        <Palette aria-hidden="true" />
+        <span>{t("d7.piezas.car_kit")} <small>{t("d7.piezas.car_kit_sub")}</small></span>
+        {estado && !estado.completa && <span className="chip aviso">{t("d7.piezas.car_kit_falta")}</span>}
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>
+        <p className="s">{t("car.marca.sub")}</p>
+        {fallo ? (
+          <div className="mt-3"><AvisoFallo tipo={fallo} reintentar={() => void cargar()} /></div>
+        ) : !estado ? (
+          <div className="mt-3"><Esqueleto filas={3} alto="h-12" /></div>
+        ) : (
+          <FormularioMarca estado={estado} alCambiar={cargar} />
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -97,7 +112,7 @@ export function FormularioMarca({ estado, alCambiar }: { estado: EstadoMarcaCarr
   }
 
   const ayuda = (id: string, clave: Parameters<typeof t>[0], mal?: Parameters<typeof t>[0] | false) => (
-    <p id={id} className="sub mt-1">{mal ? t(mal) : t(clave)}</p>
+    <p id={id} className="ay">{mal ? t(mal) : t(clave)}</p>
   );
 
   return (
@@ -111,41 +126,40 @@ export function FormularioMarca({ estado, alCambiar }: { estado: EstadoMarcaCarr
       {/* Tres tarjetas: Identidad (@, color, tope), Personaje (fotos, ángulo, ropa) y Referencias de estilo. Un solo
           formulario guarda los campos de las dos primeras; las fotos se suben al momento. */}
       <form onSubmit={guardar} className="flex flex-col gap-4" noValidate>
-        <fieldset className="rounded-[14px] border border-[var(--borde)] p-3" data-car-marca-tarjeta="identidad">
+        <fieldset className="rounded-[var(--r-fila)] border border-[var(--borde)] p-4" data-car-marca-tarjeta="identidad">
           <legend className="px-1 text-[14px] font-semibold">{t("car.marca.identidad")}</legend>
           <div className="grid gap-x-3 sm:grid-cols-2">
             <div className="min-w-0">
               <label className="et" htmlFor="car-m-handle">{t("car.marca.handle")}</label>
-              <input id="car-m-handle" value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} placeholder="@tucuenta" autoComplete="off" autoCapitalize="none" aria-describedby="car-m-handle-ayuda" aria-invalid={handleMal || undefined} />
+              <input id="car-m-handle" className="campo" value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} placeholder="@tucuenta" autoComplete="off" autoCapitalize="none" aria-describedby="car-m-handle-ayuda" aria-invalid={handleMal || undefined} />
               {ayuda("car-m-handle-ayuda", "car.marca.handle_ayuda", handleMal && "car.marca.handle_mal")}
             </div>
             <div className="min-w-0">
               <label className="et" htmlFor="car-m-azul">{t("car.marca.azul")}</label>
               <span className="flex items-center gap-2">
                 <input type="color" value={colorValido(f.azul) ? f.azul : "#000000"} onChange={(e) => setF({ ...f, azul: e.target.value.toUpperCase() })} className="!h-10 !w-12 flex-none cursor-pointer !p-1" aria-label={t("car.marca.azul")} />
-                <input id="car-m-azul" value={f.azul} onChange={(e) => setF({ ...f, azul: e.target.value.trim() })} className="!w-auto min-w-0 flex-1 font-mono" aria-invalid={azulMal || undefined} placeholder="#1F7AF5" />
+                <input id="car-m-azul" value={f.azul} onChange={(e) => setF({ ...f, azul: e.target.value.trim() })} className="campo !w-auto min-w-0 flex-1 font-mono" aria-invalid={azulMal || undefined} placeholder="#1F7AF5" />
               </span>
             </div>
           </div>
           <label className="et" htmlFor="car-m-tope">{t("car.marca.tope")}</label>
-          <input id="car-m-tope" type="number" min={1} step={1} inputMode="numeric" value={Number.isFinite(f.tope_imagenes_dia) ? f.tope_imagenes_dia : ""} onChange={(e) => setF({ ...f, tope_imagenes_dia: e.target.value === "" ? NaN : Number(e.target.value) })} aria-describedby="car-m-tope-ayuda" aria-invalid={topeMal || undefined} className="tabular-nums sm:!w-40" />
+          <input id="car-m-tope" type="number" min={1} step={1} inputMode="numeric" value={Number.isFinite(f.tope_imagenes_dia) ? f.tope_imagenes_dia : ""} onChange={(e) => setF({ ...f, tope_imagenes_dia: e.target.value === "" ? NaN : Number(e.target.value) })} aria-describedby="car-m-tope-ayuda" aria-invalid={topeMal || undefined} className="campo tabular-nums sm:!w-40" />
           {ayuda("car-m-tope-ayuda", "car.marca.tope_ayuda")}
         </fieldset>
 
-        <fieldset className="flex min-w-0 flex-col rounded-[14px] border border-[var(--borde)] p-3" data-car-marca-tarjeta="personaje">
+        <fieldset className="flex min-w-0 flex-col rounded-[var(--r-fila)] border border-[var(--borde)] p-4" data-car-marca-tarjeta="personaje">
           <legend className="px-1 text-[14px] font-semibold">{t("car.marca.personaje")}</legend>
           <Fotos tipo="foto" lista={estado.marca.fotos} alCambiar={alCambiar} />
           <label className="et" htmlFor="car-m-angulo">{t("car.marca.angulo")}</label>
-          <input id="car-m-angulo" value={f.angulo} onChange={(e) => setF({ ...f, angulo: e.target.value })} maxLength={200} aria-describedby="car-m-angulo-ayuda" />
+          <input id="car-m-angulo" className="campo" value={f.angulo} onChange={(e) => setF({ ...f, angulo: e.target.value })} maxLength={200} aria-describedby="car-m-angulo-ayuda" />
           {ayuda("car-m-angulo-ayuda", "car.marca.angulo_ayuda")}
           <label className="et" htmlFor="car-m-ropa">{t("car.marca.ropa")}</label>
-          <input id="car-m-ropa" value={f.ropa} onChange={(e) => setF({ ...f, ropa: e.target.value })} maxLength={200} aria-describedby="car-m-ropa-ayuda" />
+          <input id="car-m-ropa" className="campo" value={f.ropa} onChange={(e) => setF({ ...f, ropa: e.target.value })} maxLength={200} aria-describedby="car-m-ropa-ayuda" />
           {ayuda("car-m-ropa-ayuda", "car.marca.ropa_ayuda")}
         </fieldset>
 
         <div className="fila">
-          <span className="sp" />
-          <button className="btn btn-primario" data-car-marca-guardar disabled={guardando || !cambios || handleMal || azulMal || topeMal}>
+          <button className="btn btn-borde" data-car-marca-guardar disabled={guardando || !cambios || handleMal || azulMal || topeMal}>
             <Save aria-hidden="true" />
             {guardando ? t("car.guardando") : t("car.marca.guardar")}
           </button>
@@ -153,7 +167,7 @@ export function FormularioMarca({ estado, alCambiar }: { estado: EstadoMarcaCarr
         {aviso && <p role={aviso.ok ? "status" : "alert"} className={`aviso-caja [overflow-wrap:anywhere] ${aviso.ok ? "info" : ""}`}>{aviso.texto}</p>}
       </form>
 
-      <div className="rounded-[14px] border border-[var(--borde)] p-3" data-car-marca-tarjeta="estilos">
+      <div className="rounded-[var(--r-fila)] border border-[var(--borde)] p-4" data-car-marca-tarjeta="estilos">
         <Fotos tipo="estilo" lista={estado.marca.estilos} alCambiar={alCambiar} />
       </div>
     </div>
@@ -202,7 +216,7 @@ function Fotos({ tipo, lista, alCambiar }: { tipo: "foto" | "estilo"; lista: { n
   return (
     <div role="group" aria-labelledby={`${id}-titulo`} className="flex flex-col gap-2" data-car-fotos={tipo}>
       <div className="flex flex-wrap items-baseline gap-2">
-        <h3 id={`${id}-titulo`} className="text-[14px] font-semibold">{titulo}</h3>
+        <h3 id={`${id}-titulo`}>{titulo}</h3>
         <span className="chip gris tabular-nums">{lista.length}/{tipo === "foto" ? 2 : 3}</span>
       </div>
       <p className="sub">{t(tipo === "foto" ? "car.marca.fotos_ayuda" : "car.marca.estilos_ayuda")}</p>

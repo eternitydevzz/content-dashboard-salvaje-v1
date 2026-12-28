@@ -4,7 +4,7 @@
 // clases que ya existen (maqueta-v1). D9 (20-dic): al lado, la vista previa en vivo (<hyperframes-player>) con los ajustes
 // aún sin guardar; POST /api/estilos/:id/vista-previa la compone 400 ms después del último cambio.
 import { createElement, useEffect, useState } from "react";
-import { SlidersHorizontal, Save } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { traducirError } from "@/lib/errores-ui";
 import type { ClaveTexto } from "@/i18n/textos";
@@ -32,7 +32,7 @@ interface Ajustes {
   musica_desde: MusicaDesde;
 }
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !m-0";
 const ESPERA_VISTA_MS = 400;
 /** Navegador 21-dic (6): a partir de aquí, «Preparando…» dice que el equipo va cargado. */
 const AVISO_CARGADO_MS = 10_000;
@@ -139,7 +139,7 @@ export function EAjustesEstilo({ estiloId, fijo = false, refresco = 0, sinMuestr
     a && (
       <label className="flex min-w-0 flex-col gap-1.5">
         <span className={ET}>{t(etiqueta)}</span>
-        <input type="number" min={min} max={max} step={paso} value={a[campo]} disabled={desactivado} onChange={(e) => setA({ ...a, [campo]: Number(e.target.value) })} />
+        <input type="number" className="campo" min={min} max={max} step={paso} value={a[campo]} disabled={desactivado} onChange={(e) => setA({ ...a, [campo]: Number(e.target.value) })} />
       </label>
     );
 
@@ -147,7 +147,7 @@ export function EAjustesEstilo({ estiloId, fijo = false, refresco = 0, sinMuestr
     a && (
       <label className="flex min-w-0 flex-col gap-1.5">
         <span className={ET}>{t(etiqueta)}</span>
-        <select value={a[campo] ?? ""} disabled={desactivado} onChange={(e) => setA({ ...a, [campo]: e.target.value })} className="max-w-full">
+        <select value={a[campo] ?? ""} disabled={desactivado} onChange={(e) => setA({ ...a, [campo]: e.target.value })} className="campo max-w-full">
           {valores.map((x) => (
             <option key={x} value={x}>{t(`${prefijo}.${x}` as ClaveTexto)}</option>
           ))}
@@ -155,8 +155,17 @@ export function EAjustesEstilo({ estiloId, fijo = false, refresco = 0, sinMuestr
       </label>
     );
 
+  const interruptor = (campo: "graficos" | "broll" | "limpiar_audio" | "con_cierre" | "variar_transiciones", etiqueta: ClaveTexto) =>
+    a && (
+      <label className="interruptor min-h-11 justify-between !text-[15px] !text-[var(--texto)]">
+        <span className="crece">{t(etiqueta)}</span>
+        <input type="checkbox" checked={a[campo]} onChange={(e) => setA({ ...a, [campo]: e.target.checked })} />
+        <i aria-hidden="true" />
+      </label>
+    );
+
   return (
-    <div className="flex flex-col gap-2 text-[13px]" data-ajustes-estilo>
+    <div className="flex flex-col gap-2" data-ajustes-estilo>
       {!fijo && (
         <button type="button" className="btn btn-borde btn-peq self-start" aria-expanded={abierto} onClick={() => void abrir()}>
           <SlidersHorizontal aria-hidden="true" />
@@ -168,15 +177,26 @@ export function EAjustesEstilo({ estiloId, fijo = false, refresco = 0, sinMuestr
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
         <div className="flex min-w-0 flex-col gap-3">
           {numeroEn("tam_subtitulos", ...LIMITES.tam_subtitulos, 2, "aj.tam_subtitulos")}
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={a.graficos} onChange={(e) => setA({ ...a, graficos: e.target.checked })} />
-            <span>{t("aj.graficos")}</span>
+          {interruptor("graficos", "aj.graficos")}
+          {interruptor("broll", "aj.broll")}
+          {interruptor("limpiar_audio", "aj.limpiar_audio")}
+          <p className="ay -mt-2">{t("aj.limpiar_audio_ayuda")}</p>
+          <label className="flex flex-col gap-1">
+            <span className={ET}>{t("aj.efectos_cortes")}</span>
+            <select value={a.efectos_cortes} onChange={(e) => setA({ ...a, efectos_cortes: e.target.value as EfectosCortes })} className="campo max-w-full">
+              {EFECTOS_CORTES.map((x) => (
+                <option key={x} value={x}>{t(`aj.efectos_cortes.${x}` as ClaveTexto)}</option>
+              ))}
+            </select>
           </label>
+          <details className="mas">
+            <summary><span>{t("d7.piezas.est_mas_ajustes")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div className="flex flex-col gap-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {numeroEn("graficos_cada_s", 4, 15, 0.5, "aj.graficos_cada_s", !a.graficos)}
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className={ET}>{t("aj.destacar")}</span>
-              <select value={a.destacar ?? ""} disabled={!a.graficos} onChange={(e) => setA({ ...a, destacar: e.target.value || null })} className="max-w-full">
+              <select value={a.destacar ?? ""} disabled={!a.graficos} onChange={(e) => setA({ ...a, destacar: e.target.value || null })} className="campo max-w-full">
                 <option value="">{t("aj.destacar_ninguno")}</option>
                 {a.tipos.map((x) => (
                   <option key={x} value={x}>{t(`aj.tipo.${x}` as ClaveTexto)}</option>
@@ -184,69 +204,48 @@ export function EAjustesEstilo({ estiloId, fijo = false, refresco = 0, sinMuestr
               </select>
             </label>
           </div>
+          {numeroEn("broll_cada_s", 3, 20, 0.5, "aj.broll_cada_s", !a.broll)}
           <label className="flex flex-col gap-1">
             <span className={ET}>{t("aj.trazo")}</span>
-            <select value={a.trazo} onChange={(e) => setA({ ...a, trazo: e.target.value as Trazo })} className="max-w-full">
+            <select value={a.trazo} onChange={(e) => setA({ ...a, trazo: e.target.value as Trazo })} className="campo max-w-full">
               {TRAZOS.map((x) => (
                 <option key={x} value={x}>{t(`aj.trazo.${x}` as ClaveTexto)}</option>
               ))}
             </select>
           </label>
-          <p className="sub -mt-1">{t("aj.trazo_ayuda")}</p>
+          <p className="ay -mt-2">{t("aj.trazo_ayuda")}</p>
           {/* A4 (21-dic): piezas de HyperFrames que se ven en la vista previa de al lado */}
           <span className={ET}>{t("aj.piezas")}</span>
           {/* P6 (22-dic): cierre opcional (cta.activo) */}
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={a.con_cierre} onChange={(e) => setA({ ...a, con_cierre: e.target.checked })} />
-            <span>{t("aj.con_cierre")}</span>
-          </label>
+          {interruptor("con_cierre", "aj.con_cierre")}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {elegir("anim_subtitulo", ANIM_SUBTITULO, "aj.anim_subtitulo", "aj.anim")}
             {elegir("cierre", ESTILOS_CIERRE, "aj.cierre", "aj.cierre", !a.con_cierre)}
             {a.gancho === null ? <p className="sub self-end">{t("aj.gancho_sin")}</p> : elegir("gancho", GANCHOS, "aj.gancho", "aj.gancho")}
             {elegir("versus", VERSUS, "aj.versus", "aj.versus", !a.graficos)}
           </div>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={a.broll} onChange={(e) => setA({ ...a, broll: e.target.checked })} />
-            <span>{t("aj.broll")}</span>
-          </label>
-          {numeroEn("broll_cada_s", 3, 20, 0.5, "aj.broll_cada_s", !a.broll)}
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={a.limpiar_audio} onChange={(e) => setA({ ...a, limpiar_audio: e.target.checked })} />
-            <span>{t("aj.limpiar_audio")}</span>
-          </label>
-          <p className="sub -mt-1">{t("aj.limpiar_audio_ayuda")}</p>
           <label className="flex flex-col gap-1">
             <span className={ET}>{t("aj.musica_desde")}</span>
-            <select value={a.musica_desde} onChange={(e) => setA({ ...a, musica_desde: e.target.value as MusicaDesde })} className="max-w-full">
+            <select value={a.musica_desde} onChange={(e) => setA({ ...a, musica_desde: e.target.value as MusicaDesde })} className="campo max-w-full">
               {MUSICA_DESDE.map((x) => (
                 <option key={x} value={x}>{t(`aj.musica_desde.${x}` as ClaveTexto)}</option>
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={a.variar_transiciones} onChange={(e) => setA({ ...a, variar_transiciones: e.target.checked })} />
-            <span>{t("aj.variar_transiciones")}</span>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className={ET}>{t("aj.efectos_cortes")}</span>
-            <select value={a.efectos_cortes} onChange={(e) => setA({ ...a, efectos_cortes: e.target.value as EfectosCortes })} className="max-w-full">
-              {EFECTOS_CORTES.map((x) => (
-                <option key={x} value={x}>{t(`aj.efectos_cortes.${x}` as ClaveTexto)}</option>
-              ))}
-            </select>
-          </label>
+          {interruptor("variar_transiciones", "aj.variar_transiciones")}
           <label className="flex flex-col gap-1">
             <span className={ET}>{t("aj.adelanto_ms")}</span>
-            <select value={a.adelanto_ms} onChange={(e) => setA({ ...a, adelanto_ms: Number(e.target.value) })} className="max-w-full">
+            <select value={a.adelanto_ms} onChange={(e) => setA({ ...a, adelanto_ms: Number(e.target.value) })} className="campo max-w-full">
               {ADELANTOS_MS.map((x) => (
                 <option key={x} value={x}>{x} ms</option>
               ))}
             </select>
           </label>
-          <p className="sub -mt-1">{t("aj.montaje_ayuda")}</p>
-          <p className="sub">{t("aj.ayuda")}</p>
-          <button type="button" className="btn btn-primario self-start" disabled={ocupado} onClick={() => void guardar()}>
+          <p className="ay -mt-2">{t("aj.montaje_ayuda")}</p>
+            </div>
+          </details>
+          <p className="ay">{t("aj.ayuda")}</p>
+          <button type="button" className="btn btn-borde self-start" disabled={ocupado} onClick={() => void guardar()}>
             <Save aria-hidden="true" />
             {ocupado ? t("aj.guardando") : t("aj.guardar")}
           </button>
