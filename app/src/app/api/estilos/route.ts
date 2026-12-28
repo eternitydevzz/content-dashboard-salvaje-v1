@@ -4,7 +4,6 @@
 // 202 con el trabajo `transcribir` de la muestra (al terminar, su transcripcion.json va a la carpeta del estilo). No lo valida.
 import fs from "node:fs";
 import path from "node:path";
-import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, ErrorApiLocal } from "@/lib/api";
 import { crearEstilo, deshacerEstilo, gruposDeIncluidos, importarEstilosIncluidos, tieneMuestra, fotoGanchoOriginal, SPEC_MAXIMO_BYTES, MUESTRA_MAXIMA_BYTES, CAPTURAS_MAXIMAS, CAPTURA_MAXIMA_BYTES } from "@/lib/estilos";
 import { colaDeLaApp } from "@/lib/trabajos";
@@ -79,7 +78,6 @@ function tieneVideo(carpeta: string | null): boolean {
 }
 
 export const POST = conSesion("estilo.crear", async (req, ctx) => {
-  exigirCrearEstilos(ctx);
   if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) {
     throw new ErrorApiLocal("datos_invalidos", "Envía el estilo como formulario (multipart/form-data).", 400, { mensaje_en: "Send the style as a form (multipart/form-data)." });
   }

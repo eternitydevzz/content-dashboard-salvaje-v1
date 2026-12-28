@@ -3,7 +3,6 @@
 // o descarga un vídeo por enlace ({ url, aceptar_grande? }; los tres con guion_id? opcional, FR-016, trabajo largo: responde 202 con trabajo_id; al terminar, resultado.datos.bruto_id).
 // F7-37 · «preparar» (?preparar=1 con el archivo en el cuerpo; { preparar: true } con un enlace): el servidor encadena él
 // solo transcribir → recortar (lib/cadena-preparar.ts). Con el archivo, la respuesta trae también `trabajo_id`.
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { listarBrutos, subirBrutos, subirArchivo, urlHttpValida, guionDelCuerpo } from "@/lib/brutos";
 import { encolarPreparar, PREPARAR } from "@/lib/cadena-preparar";
@@ -15,7 +14,6 @@ export const dynamic = "force-dynamic";
 export const GET = conSesion("bruto.listar", async (_req, ctx) => ok({ brutos: listarBrutos(ctx.db, ctx.marca_id) }));
 
 export const POST = conSesion("bruto.subir", async (req, ctx) => {
-  exigirEditar(ctx);
   const tipo = req.headers.get("content-type") ?? "";
   if (tipo && !/^application\/json\b/i.test(tipo)) {
     const q = new URL(req.url).searchParams;
@@ -45,7 +43,7 @@ export const POST = conSesion("bruto.subir", async (req, ctx) => {
     if (guion_id) dominio.guion_id = guion_id;
     // F7-37: con «preparar», al acabar la descarga el servidor transcribe y recorta él solo.
     if (cuerpo.preparar === true) dominio.preparar = PREPARAR;
-    // «transcribir: false»: quien lo pide no quiere la transcripción automática (los encargos del central).
+    // «transcribir: false»: quien lo pide no quiere la transcripción automática.
     if (cuerpo.transcribir === false) dominio.transcribir = "no";
     const t = colaDeLaApp(ctx.db).encolar({ marca_id: ctx.marca_id, persona_id: ctx.persona_id, tipo: "descargar", entrada: { entradas: {}, opciones: dominio.aceptar_grande ? { url, aceptar_grande: true } : { url }, dominio } });
     return ok({ trabajo_id: t.id }, 202);

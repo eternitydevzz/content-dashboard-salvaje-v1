@@ -1,7 +1,6 @@
 // POST /api/videos-competencia/:id/contenido/vista-previa { accion: "texto" | "gancho" | "guion" } (diseño 2026-12-18 §7, §8):
 // paso 1 de 2. Dice cuánto gasta (1 crédito solo si falta la transcripción) y cuántas llamadas a Claude usa; no gasta nada.
 // Solo da token si gasta.
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson } from "@/lib/api";
 import { emitirToken } from "@/lib/confirmacion";
 import { estadoTope, exigirClaveScrapeCreators } from "@/lib/competencia";
@@ -30,7 +29,6 @@ function quePasara(v: VideoContenido, accion: AccionContenido): { que_pasara: st
 }
 
 export const POST = conSesion<{ id: string }>("video_competencia.contenido_vista_previa", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const accion = leerAccion((await leerJson(req)).accion);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);
   const coste = costeTexto(video);

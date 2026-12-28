@@ -1,7 +1,6 @@
 // POST /api/estilos/local { bruto_id, nombre, carpeta? } (B2 · CLIP-17, 21-dic): «Desde un vídeo mío». Saca el estilo de
 // un vídeo propio (subido o grabado) con el motor estilo_local: en local, sin ScrapeCreators ni Claude (0 créditos), así
 // que no hay vista previa ni token. Encola `estilo_enlace` con bruto_id (lib/estilo-enlace.ts). 202 { trabajo_id, estilo_id }.
-import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { pedidoVideoPropio } from "@/lib/estilo-enlace";
 import { CARPETA_NO_VALE, normalizarCarpeta } from "@/lib/estilos-carpetas";
@@ -13,7 +12,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion("estilo.local", async (req, ctx) => {
-  exigirCrearEstilos(ctx);
   const cuerpo = await leerJson(req);
   const { bruto_id, nombre } = pedidoVideoPropio(ctx.db, ctx.marca_id, cuerpo);
   let carpeta: string | null = null;

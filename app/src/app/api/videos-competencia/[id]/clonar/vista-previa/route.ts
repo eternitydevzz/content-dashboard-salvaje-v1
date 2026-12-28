@@ -1,7 +1,6 @@
 // POST /api/videos-competencia/:id/clonar/vista-previa (diseño 2026-12-18 competencia §7.4 paso 1, §8): paso 1 de 2 de
 // «Clonar edición». No gasta nada: dice el coste (1 crédito), el nombre libre «Edición de @usuario» y la carpeta Viral, y
 // da el token `clonar_competencia`. Ya clonado → 200 { ya_clonado: { estilo_id } }. 409 sin_branding / clon_en_curso.
-import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, ErrorApiLocal } from "@/lib/api";
 import { emitirToken } from "@/lib/confirmacion";
 import { estadoTope, exigirClaveScrapeCreators } from "@/lib/competencia";
@@ -14,7 +13,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion<{ id: string }>("video_competencia.clonar_vista_previa", async (_req, ctx, { id }) => {
-  exigirCrearEstilos(ctx);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);
   const clon = ctx.db.prepare("SELECT id FROM estilo WHERE marca_id = ? AND video_competencia_id = ? AND eliminado_en IS NULL LIMIT 1").get(ctx.marca_id, video.id) as { id: string } | undefined;
   if (clon) return ok({ ya_clonado: { estilo_id: clon.id } });

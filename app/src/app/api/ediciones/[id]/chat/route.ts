@@ -11,7 +11,6 @@
 import type Database from "better-sqlite3";
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal, type Contexto } from "@/lib/api";
 import { colaDeLaApp, leerTrabajo } from "@/lib/trabajos";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { pedirJsonAClaude } from "@/lib/ia";
 import { registrarActividad, registrarError } from "@/lib/registro";
 import {
@@ -124,7 +123,6 @@ async function conversar(ctx: Contexto, base: EdicionCargada, pedido: string, av
 
 // Tipo de actividad de una ruta vecina (editar un clip): el texto de un tipo nuevo va en i18n/textos.ts.
 export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const { texto } = await leerJson(req);
   if (typeof texto !== "string" || !texto.trim() || texto.trim().length > TOPE_PEDIDO) {
     throw new ErrorApiLocal("datos_invalidos", `Escribe qué quieres cambiar (de 1 a ${TOPE_PEDIDO} caracteres).`, 400, { mensaje_en: `Type what you want to change (1 to ${TOPE_PEDIDO} characters).`, campo: "texto" });

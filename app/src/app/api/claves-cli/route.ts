@@ -1,16 +1,14 @@
 // /api/claves-cli: claves de mclips y del MCP. Solo la persona con su sesión (una clave no crea otras).
-// Modo local (v1): claves mclips_ de este equipo. Modo central (v2, F6): claves mc_live_ del central (central.ts).
+// Claves mclips_ de este equipo.
 import { ok, fallo, conSesion, leerJson } from "@/lib/api";
 import { crearClaveCli, listarClavesCli, anularClaveCli } from "@/lib/claves-cli";
-import { hayCentral } from "@/lib/central/config";
-import * as central from "./central";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const getLocal = conSesion("clave_cli.listar", async (_req, ctx) => ok({ claves: listarClavesCli(ctx.db, ctx.marca_id) }), { soloPersona: true });
+export const GET = conSesion("clave_cli.listar", async (_req, ctx) => ok({ claves: listarClavesCli(ctx.db, ctx.marca_id) }), { soloPersona: true });
 
-const postLocal = conSesion(
+export const POST = conSesion(
   "clave_cli.crear",
   async (req, ctx) => {
     const { nombre } = await leerJson(req);
@@ -20,7 +18,7 @@ const postLocal = conSesion(
   { soloPersona: true },
 );
 
-const deleteLocal = conSesion(
+export const DELETE = conSesion(
   "clave_cli.anular",
   async (req, ctx) => {
     const id = new URL(req.url).searchParams.get("id") ?? "";
@@ -29,7 +27,3 @@ const deleteLocal = conSesion(
   },
   { soloPersona: true },
 );
-
-export const GET = (req: Request) => (hayCentral() ? central.GET(req) : getLocal(req));
-export const POST = (req: Request) => (hayCentral() ? central.POST(req) : postLocal(req));
-export const DELETE = (req: Request) => (hayCentral() ? central.DELETE(req) : deleteLocal(req));

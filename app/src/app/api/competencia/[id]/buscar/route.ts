@@ -1,7 +1,6 @@
 // POST /api/competencia/:id/buscar: paso 2 de 2 (diseño 2026-12-18 §8). Con confirmar:true y el token de la vista previa
 // encola el trabajo `competencia_buscar` → 202 { trabajo_id }. Si lo más que puede costar (3 + 36) alcanzaría o superaría
 // el tope mensual, además hace falta confirmar_tope:true. Antes de encolar: 409 sin_confirmacion, 400 sin_clave y 409 busqueda_en_curso.
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { consumirToken } from "@/lib/confirmacion";
 import { leerCompetencia, estadoTope, exigirClaveScrapeCreators, busquedaEnCurso, COSTE_MAX_BUSQUEDA } from "@/lib/competencia";
@@ -11,7 +10,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion<{ id: string }>("competencia.buscar", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const cuerpo = await leerJson(req);
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {
     throw new ErrorApiLocal("sin_confirmacion", "Esto gasta créditos: pide antes la vista previa y confirma con su token.", 409, { mensaje_en: "This spends credits: ask for the preview first and confirm with its token." });

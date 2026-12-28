@@ -1,6 +1,5 @@
 // POST /api/clips/:id/editar { estilo_id, spec?, paginas?, palabra? } (contrato, reglas 14, 46 y 48): edita el clip con reelkit y un estilo validado.
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { leerClip } from "@/lib/brutos";
 import { editarConEstilo, enCursoDelClip } from "@/lib/editar-con-estilo";
 
@@ -26,7 +25,6 @@ function respuestaEnCurso(trabajo_id: string): Response {
 const MAX_ESTILOS = 10;
 
 export const POST = conSesion<{ id: string }>("clip.editar", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const { estilo_id, spec: specPedido, paginas, palabra, estilos, vista_rapida: pideVista } = await leerJson(req);
   const vista_rapida = pideVista === true; // fase 5.4: montar para ver antes de renderizar
   // Mejoras 19-dic: { estilos: [id…] } lanza una edición con cada estilo (en cola, una tras otra) y devuelve { ediciones }.

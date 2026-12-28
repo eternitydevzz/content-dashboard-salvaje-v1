@@ -1,7 +1,6 @@
 // F8 · Fijados estilo YouTube (V2-FR-063): lo que hacen las rutas /api/fijados. Generar lanza el motor `fijado_youtube`
 // (frame + bloc de frases → una imagen 1080×1350 por frase) y guarda cada imagen en datos/fijados/<trabajo>/. Publicar
-// manda cada imagen suelta por Zernio (en simulación con MCLIPS_SIMULAR=1) y, en modo central, la encola en la bandeja
-// de la oleada 1 como `publicacion` con `tipo: 'fijado'`. Fijarla en el perfil se hace a mano (ver AVISO_FIJAR).
+// manda cada imagen suelta por Zernio (en simulación con MCLIPS_SIMULAR=1). Fijarla en el perfil se hace a mano (ver AVISO_FIJAR).
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
@@ -15,16 +14,13 @@ import { rutaEnDatos } from "@/lib/brutos";
 import { nuevoId } from "@/lib/ulid";
 import { ahoraIso } from "@/lib/fechas";
 import { leerSecreto, simulando } from "@/lib/conexiones";
-import { exigirClaveZernio, comprobarPublicarDirectoDePersona, publicarImagenSuelta, publicacionesDelEquipo, publicacionesEnVuelo, puedeReenviarse, MARCA_EN_DUDA } from "@/lib/publicaciones";
+import { exigirClaveZernio, publicarImagenSuelta, publicacionesEnVuelo, puedeReenviarse, MARCA_EN_DUDA } from "@/lib/publicaciones";
 import { registrarError } from "@/lib/registro";
 import { emitirToken, consumirToken } from "@/lib/confirmacion";
 import { API_ZERNIO, crearClienteZernio, horaPublicacion, type PostZernio } from "@/integraciones/zernio/cliente";
 import { ErrorIntegracion } from "@/integraciones/comun/http";
 import { recibioOtroEnvio } from "@/lib/errores-zernio";
-import { encolarCentral } from "@/lib/central/bandeja";
-import { hayCentral } from "@/lib/central/config";
-import { exigirEditar } from "@/lib/central/rol-edicion";
-import { horaParaSubir } from "@/lib/central/encargos";
+import { horaParaSubir } from "@/lib/hora-libre";
 import { traducir } from "@/i18n/textos";
 import { lineasDelBloc, problemaDelBloc } from "@/componentes/FijBloc";
 
@@ -81,15 +77,6 @@ function publico(f: FilaFijado): FijadoPublico {
   return { ...resto, url: `/api/fijados/${f.id}/imagen` };
 }
 
-/**
- * Publicar (B7): en modo central, un clipper solo tras el check (403 en_prueba, «Envíalo a revisión»), también con su
- * clave de CLI. `en_prueba` sale del central o de `sesion_central` (A1). Modo local: como la v1.
- */
-async function exigirPublicar(ctx: Contexto): Promise<void> {
-  if (ctx.rol_central === null && ctx.quien === "persona") return;
-  await comprobarPublicarDirectoDePersona(ctx.db, ctx.persona_id, ctx.marca_id, ctx.rol_central);
-}
-
 /** Mensajes en inglés de los errores del motor que puede ver la persona (regla 41). */
 const ERRORES_MOTOR_EN: Record<string, string> = {
   sin_frame: "The frame is missing: upload a photo or pick a frame from a video.",
@@ -119,7 +106,6 @@ const invalido = (es: string, en: string, campo: string) => new ErrorApiLocal("d
 
 /** POST /api/fijados (multipart): frases, canal, visualizaciones y dias (opcionales) y `archivo` (foto) o `bruto_id` + `segundo`. */
 export async function generarFijados(ctx: Contexto, form: FormData): Promise<{ trabajo_id: string; fijados: FijadoPublico[] }> {
-  exigirEditar(ctx);
   const { db, marca_id, persona_id } = ctx;
   const frasesCrudas = form.get("frases");
   const frases = lineasDelBloc(typeof frasesCrudas === "string" ? frasesCrudas : "");
@@ -260,7 +246,6 @@ function prepararPedido(db: Database.Database, marca_id: string, cuerpo: Record<
  * qué pasará y da un token de un solo uso (10 min) para publicar exactamente eso.
  */
 export async function vistaPreviaFijados(ctx: Contexto, cuerpo: Record<string, unknown>) {
-  await exigirPublicar(ctx);
   const { ids, cuenta } = prepararPedido(ctx.db, ctx.marca_id, cuerpo);
   const pedido: PedidoFijados = { ids, cuenta_social_id: cuenta.id };
   const { token, caduca_en } = emitirToken(ACCION_PUBLICAR, ctx.marca_id, pedido);
@@ -299,7 +284,6 @@ export async function vistaPreviaFijados(ctx: Contexto, cuerpo: Record<string, u
 
 /** POST /api/fijados/publicar { confirmar: true, token_confirmacion }: publica lo de la vista previa, cada fijado una imagen suelta. */
 export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unknown>): Promise<{ fijados: FijadoPublico[]; aviso_fijar: string; aviso_fijar_en: string }> {
-  await exigirPublicar(ctx);
   const { db, marca_id, persona_id } = ctx;
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {
     throw new ErrorApiLocal("sin_confirmacion", "Para publicar hace falta confirmar con el token de la vista previa. Pide antes la vista previa.", 400, {
@@ -313,8 +297,6 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
   const simular = simulando();
   exigirClaveZernio(db, marca_id, simular);
   const zernio = crearClienteZernio({ clave: () => leerSecreto(db, marca_id, "zernio"), simular });
-  // Regla 30–45 min (P4-3): lo de otros equipos en esa cuenta, como en las demás publicaciones.
-  const { externas } = await publicacionesDelEquipo(db, cuenta.id);
   const actualizar = db.prepare("UPDATE fijado SET estado = ?, cuenta_social_id = ?, zernio_post_id = ?, publicada_en = ?, error = ?, actualizado_en = ? WHERE id = ?");
 
   // Dos «Publicar» a la vez (doble clic, CLI, MCP) leerían los mismos «generado» y enviarían dos veces: los ids se apartan
@@ -343,7 +325,6 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
       };
       const guardar = (estado: "en_zernio" | "publicada", postId: string | null, cuando: string | null, nota: string | null = null, cuentaId = cuenta.id) => {
         actualizar.run(estado, cuentaId, postId, cuando, nota, ahoraIso(), f.id);
-        subirAlCentral(db, { id: f.id, marca_id, persona_id, cuenta_social_id: cuentaId }, estado, postId, cuando);
       };
       /** El post de Zernio que ya es este fijado: publicado → publicada; si no, en_zernio (con su hora si estaba programado). */
       const guardarHallado = (post: PostZernio, programada: string | null, cuentaId = cuenta.id) =>
@@ -370,7 +351,7 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
           db.prepare("UPDATE fijado SET error = ? WHERE id = ?").run(`${MARCA_EN_DUDA}${traducir("es", "h9.en_duda_otra_version")} / ${traducir("en", "h9.en_duda_otra_version")}`, f.id);
           continue;
         }
-        const hora = horaParaSubir(db, cuenta.id, externas);
+        const hora = horaParaSubir(db, cuenta.id);
         const programada = hora ? hora.toISOString() : null;
         const ruta = archivoFijado(db, marca_id, f.id);
         // L3: como publicar(), queda en duda con su cuenta y su hora antes de enviarlo; si la app se cierra a mitad, el
@@ -449,41 +430,13 @@ function deOtroFijado(db: Database.Database, id: string): (zernioId: string) => 
 }
 
 /**
- * Al central como `publicacion` con `tipo: 'fijado'` (version_id = id del fijado: no hay versión de vídeo). Publicado,
- * con su evento de siempre; programado (en Zernio con hora), como `pendiente` con su hora, igual que alQuedarProgramada,
- * para que las reglas de los otros equipos lo vean. Sin hora (6.2: acaba de enviarse y aún no ha salido), con la de ahora.
- */
-function subirAlCentral(
-  db: Database.Database,
-  f: { id: string; marca_id: string; persona_id: string; cuenta_social_id: string },
-  estado: "en_zernio" | "publicada" | "fallida",
-  zernio_post_id: string | null,
-  cuando: string | null,
-): void {
-  if (!hayCentral()) return;
-  encolarCentral(db, "publicacion", {
-    id: f.id,
-    cliente_id: f.marca_id,
-    cuenta_social_id: f.cuenta_social_id,
-    persona_id: f.persona_id,
-    version_id: f.id,
-    huella_dhash: "",
-    tipo: "fijado",
-    estado: estado === "en_zernio" ? "pendiente" : estado,
-    zernio_post_id,
-    publicada_en: estado === "fallida" ? null : (cuando ?? ahoraIso()),
-    eliminado_en: null,
-  });
-}
-
-/**
- * P4-3: al abrir Fijados, cada fijado `en_zernio` se mira en Zernio (solo GET, nunca envía): si ya salió, `publicada`
- * (y sube al central); si Zernio dice que falló, `fallida` sin id (se puede reenviar). Sin clave o sin red, nada cambia.
+ * P4-3: al abrir Fijados, cada fijado `en_zernio` se mira en Zernio (solo GET, nunca envía): si ya salió, `publicada`;
+ * si Zernio dice que falló, `fallida` sin id (se puede reenviar). Sin clave o sin red, nada cambia.
  */
 export async function actualizarFijadosEnZernio(db: Database.Database, marca_id: string, persona_id: string): Promise<void> {
   const filas = db
-    .prepare("SELECT id, cuenta_social_id, zernio_post_id, publicada_en FROM fijado WHERE marca_id = ? AND estado = 'en_zernio' AND zernio_post_id IS NOT NULL AND eliminado_en IS NULL")
-    .all(marca_id) as { id: string; cuenta_social_id: string; zernio_post_id: string; publicada_en: string | null }[];
+    .prepare("SELECT id, zernio_post_id FROM fijado WHERE marca_id = ? AND estado = 'en_zernio' AND zernio_post_id IS NOT NULL AND eliminado_en IS NULL")
+    .all(marca_id) as { id: string; zernio_post_id: string }[];
   if (!filas.length) return;
   const simular = simulando();
   try {
@@ -501,17 +454,12 @@ export async function actualizarFijadosEnZernio(db: Database.Database, marca_id:
       return;
     }
     const sigue = "id = ? AND estado = 'en_zernio' AND zernio_post_id = ?"; // y no se ha reenviado mientras se miraba
-    const ids = { id: f.id, marca_id, persona_id, cuenta_social_id: f.cuenta_social_id };
     if (post?.status === "published") {
       const cuando = horaPublicacion(post) ?? ahoraIso();
-      if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id, f.zernio_post_id).changes) {
-        subirAlCentral(db, ids, "publicada", f.zernio_post_id, cuando);
-      }
+      db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id, f.zernio_post_id);
     } else if (post?.status === "failed" || post?.status === "partial" || post?.status === "cancelled") {
       const motivo = (post.platforms ?? []).map((x) => x.error?.message).filter(Boolean).join("; ") || "Zernio no pudo publicarlo.";
-      if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id, f.zernio_post_id).changes) {
-        subirAlCentral(db, ids, "fallida", f.zernio_post_id, null); // estaba en el central como pendiente
-      }
+      db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id, f.zernio_post_id);
     }
   }
 }

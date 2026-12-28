@@ -1,6 +1,5 @@
 // «Sacar todo el jugo» (tanda 3 §16). POST /api/jugo { clip_id | bruto_id, partes? }: sin `confirmar`, la vista previa del
 // gasto (0 llamadas) y un token; con { confirmar: true, token_confirmacion }, 202 { jugo_id, trabajo_id }. GET: la lista.
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { emitirToken, consumirToken } from "@/lib/confirmacion";
 import { crearJugo, exigirSinJugoEnMarcha, listarJugos, prepararJugo } from "@/lib/jugo";
@@ -12,7 +11,6 @@ export const dynamic = "force-dynamic";
 export const GET = conSesion("jugo.listar", async (req, ctx) => ok({ jugos: listarJugos(ctx.db, ctx.marca_id, new URL(req.url).searchParams.get("clip_id")) }));
 
 const sacar = (tipo: string) => conSesion(tipo, async (req, ctx) => {
-  exigirEditar(ctx);
   const cuerpo = await leerJson(req);
   const p = await prepararJugo(ctx.db, ctx.marca_id, cuerpo);
   const clave = { clip_id: p.contenido.clip_id, bruto_id: p.contenido.bruto_id, partes: p.partes };

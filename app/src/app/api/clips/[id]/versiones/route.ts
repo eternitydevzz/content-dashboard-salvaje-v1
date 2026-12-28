@@ -4,7 +4,6 @@
 // POST /api/clips/:id/versiones { titulo? } (contrato, regla 16): encola las 5 versiones de un clip (cada una limpia de metadatos).
 // V2-FR-061: con la transcripción del clip, los tramos van en los límites de frase y, sin título, el gancho es la primera frase.
 import { ok, fallo, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { leerClip, rutaEnDatos } from "@/lib/brutos";
 import { colaDeLaApp } from "@/lib/trabajos";
 import { opcionesDeVersiones, origenDelGancho } from "@/lib/versiones-opciones";
@@ -15,7 +14,6 @@ export const dynamic = "force-dynamic";
 const MAX_TITULO = 120;
 
 export const POST = conSesion<{ id: string }>("clip.versiones", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const { titulo } = await leerJson(req);
   let tituloTexto: string | undefined;
   if (titulo !== undefined) {

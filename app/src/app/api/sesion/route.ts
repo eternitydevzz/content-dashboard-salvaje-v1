@@ -19,9 +19,6 @@ import {
 } from "@/lib/sesion";
 import { registrarActividad } from "@/lib/registro";
 import { bloqueado, anotarFallo, anotarAcierto, respuestaDemasiadosIntentos } from "@/lib/intentos";
-import { modoCentral, hayCentral } from "@/lib/central/config";
-import { entrarCentral, salirCentral, personaPublicaCentral, nombreCentralDe } from "@/lib/central/sesion-central";
-import { clienteActivoDe } from "@/lib/central/clientes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,16 +27,6 @@ export async function GET(req: Request): Promise<Response> {
   const noLocal = exigirPeticionLocal(req);
   if (noLocal) return noLocal;
   const db = obtenerBase();
-  if (hayCentral()) {
-    // Modo central (v2): la cuenta vive en Supabase; aquí no se crea ninguna.
-    const token = tokenDe(req);
-    const persona = token ? personaPublicaCentral(db, token) : null;
-    // Oleada 2 (Tarea 0): el rol en el cliente elegido, para que la barra lateral pinte menuDe(rol). null sin cliente elegido.
-    const rol = token && persona ? (clienteActivoDe(db, token)?.rol_activo ?? null) : null;
-    // D1: el nombre de la persona (saludo de la cabecera en Inicio).
-    const nombre = token && persona ? await nombreCentralDe(token) : null;
-    return ok({ modo: "central", hay_cuenta: true, sesion_abierta: !!persona, persona, rol, nombre });
-  }
   const id = leerSesion(tokenDe(req));
   const persona = id ? personaPublica(db, id) : null;
   return ok({ hay_cuenta: hayCuenta(db), sesion_abierta: !!persona, persona });
@@ -58,14 +45,6 @@ export async function POST(req: Request): Promise<Response> {
   const { email, contrasena } = cuerpo;
   if (!emailValido(email)) return fallo("datos_invalidos", "Escribe un email válido.");
   if (!contrasenaValida(contrasena)) return fallo("datos_invalidos", "La contraseña debe tener al menos 8 caracteres.");
-  let central;
-  try {
-    central = modoCentral();
-  } catch (e) {
-    const err = e as ErrorApiLocal;
-    return fallo(err.codigo, err.message, err.estado, {}, { mensaje_en: err.mensaje_en });
-  }
-  if (central) return entrarConCentral(email, contrasena);
   const db = obtenerBase();
 
   if (!hayCuenta(db)) {
@@ -101,30 +80,9 @@ export async function POST(req: Request): Promise<Response> {
   return ok({ creada: false, persona }, 200, { "set-cookie": cookieSesion(abrirSesion(persona.id)) });
 }
 
-/** Modo central (B2): entra con Supabase (o sin red, con el verificador local: V2-FR-006). Mismos textos y mismo límite de intentos (regla 40) que la v1. */
-async function entrarConCentral(email: string, contrasena: string): Promise<Response> {
-  const espera = bloqueado("entrar", email);
-  if (espera !== null) return respuestaDemasiadosIntentos(espera);
-  try {
-    const { token, persona, sin_red } = await entrarCentral(email, contrasena);
-    anotarAcierto(email);
-    // V2-FR-006: sin red entra con el verificador local; `sin_red` avisa de que lo del central espera a volver a entrar con red.
-    return ok(sin_red ? { creada: false, persona, sin_red } : { creada: false, persona }, 200, { "set-cookie": cookieSesion(token) });
-  } catch (e) {
-    if (!(e instanceof ErrorApiLocal)) throw e;
-    if (e.codigo === "credenciales") anotarFallo("entrar", email);
-    return fallo(e.codigo, e.message, e.estado, {}, { mensaje_en: e.mensaje_en });
-  }
-}
-
 export async function DELETE(req: Request): Promise<Response> {
   const noLocal = exigirPeticionLocal(req);
   if (noLocal) return noLocal;
-  if (hayCentral()) {
-    const token = tokenDe(req);
-    if (token) await salirCentral(token);
-    return ok({ ok: true }, 200, { "set-cookie": cookieBorrada() });
-  }
   const token = tokenDe(req);
   const persona_id = leerSesion(token);
   if (persona_id) {

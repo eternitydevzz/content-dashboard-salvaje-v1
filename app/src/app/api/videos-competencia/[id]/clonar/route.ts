@@ -2,7 +2,6 @@
 // competencia §7.4 paso 2, §8): paso 2 de 2 de «Clonar edición». Gasta el token `clonar_competencia` y encola
 // `estilo_enlace` con el reel (lib/estilo-enlace.ts analizarReel) → 202 { trabajo_id, estilo_id }. El crédito lo anota
 // el trabajo al pedir el reel.
-import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { consumirToken } from "@/lib/confirmacion";
 import { estadoTope } from "@/lib/competencia";
@@ -16,7 +15,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion<{ id: string }>("video_competencia.clonar", async (req, ctx, { id }) => {
-  exigirCrearEstilos(ctx);
   const cuerpo = await leerJson(req);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {

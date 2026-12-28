@@ -2,7 +2,6 @@
 // menciona en el clip (Claude con WebSearch, captura con el navegador sin ventana y comparación con lo dicho).
 // GET /api/clips/:id/paginas: lo encontrado la última vez ({ paginas: [], buscado_en: null } si nunca se buscó).
 import { ok, fallo, conSesion, ErrorApiLocal } from "@/lib/api";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { leerClip } from "@/lib/brutos";
 import { colaDeLaApp } from "@/lib/trabajos";
 import { comprobarAntesDeBuscar, leerPaginas } from "@/lib/paginas";
@@ -11,7 +10,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion<{ id: string }>("clip.paginas", async (_req, ctx, { id }) => {
-  exigirEditar(ctx);
   await comprobarAntesDeBuscar(ctx.db, ctx.marca_id, id);
   // D3-5: comprobado después del await y sin otro antes de encolar. Dos búsquedas del mismo clip se pisarían la carpeta.
   const enCurso = ctx.db

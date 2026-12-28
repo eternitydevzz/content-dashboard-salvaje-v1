@@ -5,7 +5,6 @@ import { ok, fallo, conSesion, ErrorApiLocal, exigirPeticionLocal, marcaActual }
 import { obtenerBase } from "@/lib/base";
 import { MAXIMO_LOGO_BYTES, fijarLogo, formatoLogo, guardarLogo, limpiarLogoAntiguo, logoDeLaMarca } from "@/lib/marca";
 import { limpiarLogo } from "@/lib/logo-limpio";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +14,6 @@ const invalido = (mensaje: string, mensaje_en: string) => new ErrorApiLocal("dat
 const GRANDE = ["El logo pasa de 2 MB. Usa una imagen más ligera.", "The logo is over 2 MB. Use a lighter image."] as const;
 
 export const POST = conSesion("marca.subir_logo", async (req, ctx) => {
-  exigirEditar(ctx); // como PUT /api/marca (diseño 2026-12-18 §2)
   let form: FormData;
   try {
     form = await req.formData();
@@ -57,6 +55,5 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export const DELETE = conSesion("marca.quitar_logo", async (_req, ctx) => {
-  exigirEditar(ctx);
   return ok(fijarLogo(ctx.db, ctx.marca_id, null));
 });

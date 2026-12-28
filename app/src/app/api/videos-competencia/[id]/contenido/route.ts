@@ -2,7 +2,6 @@
 // (diseño 2026-12-18 §7, §8): paso 2 de 2. Si gasta (falta la transcripción) pide el token de la vista previa.
 // texto → 200 { de } (sin Claude); gancho → 200 { gancho, tipo }; guion → 202 { trabajo_id } (trabajo competencia_guion).
 // Nunca baja el reel como bruto.
-import { exigirEditar } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { consumirToken } from "@/lib/confirmacion";
 import { estadoTope, exigirClaveScrapeCreators } from "@/lib/competencia";
@@ -18,7 +17,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion<{ id: string }>("video_competencia.contenido", async (req, ctx, { id }) => {
-  exigirEditar(ctx);
   const cuerpo = await leerJson(req);
   const accion = leerAccion(cuerpo.accion);
   const video = leerVideoContenido(ctx.db, ctx.marca_id, id);

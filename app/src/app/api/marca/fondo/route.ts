@@ -3,7 +3,6 @@
 import { ok, fallo, conSesion, ErrorApiLocal, exigirPeticionLocal } from "@/lib/api";
 import { obtenerBase } from "@/lib/base";
 import { MAXIMO_LOGO_BYTES, fondoDeLaMarca, formatoLogo, guardarFondo, quitarFondo } from "@/lib/marca";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +11,6 @@ const invalido = (mensaje: string, mensaje_en: string) => new ErrorApiLocal("dat
 const GRANDE = ["El fondo pasa de 2 MB. Usa una imagen más ligera.", "The background is over 2 MB. Use a lighter image."] as const;
 
 export const POST = conSesion("marca.subir_fondo", async (req, ctx) => {
-  exigirEditar(ctx);
   let form: FormData;
   try {
     form = await req.formData();
@@ -41,7 +39,6 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export const DELETE = conSesion("marca.quitar_fondo", async (_req, ctx) => {
-  exigirEditar(ctx);
   quitarFondo(ctx.marca_id);
   return ok({ fondo: null });
 });

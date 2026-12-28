@@ -6,7 +6,6 @@
 import { ok, fallo, conSesion } from "@/lib/api";
 import { cancelarEnEspera, leerTrabajo, SE_CANCELA_PREPARANDO } from "@/lib/trabajos";
 import { cancelarMotor, pedirCancelacion } from "@/lib/motores";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +13,6 @@ export const dynamic = "force-dynamic";
 export const POST = conSesion<{ id: string }>("trabajo.cancelar", async (_req, ctx, { id }) => {
   const t = leerTrabajo(ctx.db, ctx.marca_id, id);
   if (!t) return fallo("no_encontrado", "No existe ese trabajo.", 404);
-  exigirEditar(ctx);
   if (t.estado === "en_cola" && cancelarEnEspera(ctx.db, ctx.marca_id, id, t.tipo)) return ok({ cancelado: true, estaba: "en_cola" });
   if (t.estado === "en_curso" && SE_CANCELA_PREPARANDO.includes(t.tipo)) {
     pedirCancelacion(id); // para el motor si lo hay; si aún se está preparando, se para en el paso siguiente

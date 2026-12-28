@@ -3,7 +3,6 @@
 // un estilo guardado desde una edición). Como los ajustes, no cambia el estado del estilo.
 import fs from "node:fs";
 import path from "node:path";
-import { exigirCrearEstilos } from "@/lib/central/rol-edicion";
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { rutaEnDatos } from "@/lib/brutos";
 import { obtenerPista } from "@/lib/musica";
@@ -13,7 +12,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const PUT = conSesion<{ id: string }>("estilo.musica_elegir", async (req, ctx, { id }) => {
-  exigirCrearEstilos(ctx);
   const estilo = ctx.db.prepare("SELECT carpeta, origen FROM estilo WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, ctx.marca_id) as { carpeta: string | null; origen: string } | undefined;
   if (!estilo) throw new ErrorApiLocal("no_encontrado", "No existe ese estilo.", 404, { mensaje_en: "That style doesn't exist." });
   // L5: como /carpeta, el spec de un estilo bajado del central no se toca aquí.

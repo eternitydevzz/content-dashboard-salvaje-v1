@@ -2,21 +2,12 @@
 import { ok, conSesion, leerJson, ErrorApiLocal } from "@/lib/api";
 import { listarPublicaciones, ultimosTipos, LIMITE_PUBLICACIONES, LIMITE_PUBLICACIONES_MAX } from "@/lib/publicaciones";
 import { consumirToken } from "@/lib/confirmacion";
-import { prepararPublicacion, publicar, comprobarPublicarDirecto, type PedidoPublicar } from "@/lib/publicaciones";
-import { tokenDe } from "@/lib/sesion";
-import { hayCentral } from "@/lib/central/config";
-import { rolEnCentral } from "@/lib/central/rol-edicion";
-import { puede } from "@/lib/permisos";
-import { tokenCentralDe } from "@/lib/central/sesion-central";
+import { prepararPublicacion, publicar, type PedidoPublicar } from "@/lib/publicaciones";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = conSesion("publicacion.publicar", async (req, ctx) => {
-  // v2 (F4b): un clipper en prueba no publica directo (403 en_prueba); el encargo aprobado no pasa por esta ruta.
-  const local = tokenDe(req);
-  const tokenCentral = hayCentral() && local && ctx.quien === "persona" ? await tokenCentralDe(local) : null;
-  await comprobarPublicarDirecto(ctx, tokenCentral, local);
   const cuerpo = await leerJson(req);
   if (cuerpo.confirmar !== true || typeof cuerpo.token_confirmacion !== "string" || !cuerpo.token_confirmacion) {
     throw new ErrorApiLocal("sin_confirmacion", "Para publicar hace falta confirmar con el token de la vista previa. Pide antes la vista previa.");
@@ -25,7 +16,7 @@ export const POST = conSesion("publicacion.publicar", async (req, ctx) => {
   // Las reglas y el archivo se comprueban otra vez: ha podido pasar tiempo (o otra subida) desde la vista previa.
   const preparada = prepararPublicacion(ctx.db, ctx.marca_id, pedido as unknown as Record<string, unknown>);
   // Regla 37: los avisos (p. ej. un 409 de duplicado sin id) van al lado de la publicación, en español y en inglés.
-  const { avisos, avisos_en, ...publicacion } = await publicar(ctx.db, ctx, preparada, { tokenCentral });
+  const { avisos, avisos_en, ...publicacion } = await publicar(ctx.db, ctx, preparada);
   return ok({ publicacion, avisos, avisos_en }, 201);
 });
 
@@ -47,9 +38,7 @@ export const GET = conSesion("publicacion.listar", async (req, ctx) => {
     return new Date(v).toISOString();
   };
   const [desde, hasta] = [fecha("desde"), fecha("hasta")];
-  // En modo equipo, el calendario de quien no dirige no enseña lo que otra persona publicó en cuentas que no son suyas.
-  const persona = (desde || hasta) && hayCentral() && !puede(rolEnCentral(ctx), "revisar") ? ctx.persona_id : undefined;
-  const publicaciones = listarPublicaciones(ctx.db, ctx.marca_id, { limite, antes: q.get("antes") ?? undefined, desde, hasta, persona });
+  const publicaciones = listarPublicaciones(ctx.db, ctx.marca_id, { limite, antes: q.get("antes") ?? undefined, desde, hasta });
   // Mejoras 19-dic: con el último tipo de cada cuenta, Publicar propone Trial o normal sin otra petición.
   return ok({ publicaciones, siguiente: publicaciones.length === limite ? publicaciones[publicaciones.length - 1].id : null, ultimos_tipos: ultimosTipos(ctx.db, ctx.marca_id) });
 });

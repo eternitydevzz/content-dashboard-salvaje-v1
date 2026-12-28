@@ -3,7 +3,6 @@
 // mágicos, ≤ 30 MB y de 5 s a 15 min, a datos/marca/musica/<id>.<ext>. El nombre visible es el del archivo sin extensión.
 import { ok, conSesion, ErrorApiLocal } from "@/lib/api";
 import { guardarPista, listarPistasConBpm, MAXIMO_PISTA_BYTES } from "@/lib/musica";
-import { exigirEditar } from "@/lib/central/rol-edicion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +18,6 @@ const DEMASIADO_GRANDE = () =>
 const MARGEN_FORMULARIO = 1024 * 1024;
 
 export const POST = conSesion("marca.subir_musica", async (req, ctx) => {
-  exigirEditar(ctx);
   // Revisión del 14-dic: formData() lee el cuerpo entero; un cuerpo que ya dice ser enorme se rechaza antes.
   const largo = Number(req.headers.get("content-length"));
   if (Number.isFinite(largo) && largo > MAXIMO_PISTA_BYTES + MARGEN_FORMULARIO) throw DEMASIADO_GRANDE();
