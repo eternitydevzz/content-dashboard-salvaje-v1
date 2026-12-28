@@ -1256,6 +1256,14 @@ def banda(E, ctx):
     return arriba, arriba + alto
 
 
+def zoom_marco(cara, banda):
+    """F1-4: cuánto alejar el plano (≤ 1) para que la cara medida (`spec.cara`) quepa entera en la banda del marco. 1.0 sin
+    marco, sin cara o si ya cabe. La cara mide 1920 px como mucho: el vídeo alejado siempre tapa la banda en vertical."""
+    if not banda or not (isinstance(cara, list) and len(cara) == 2 and all(_es_num(v, 0, 1920) for v in cara)):
+        return 1.0
+    return min(1.0, (banda[1] - banda[0]) / max(1, cara[1] - cara[0]))
+
+
 def encuadre_y(E, ctx, z):
     """Desplazamiento vertical del vídeo a pantalla completa con zoom `z`. Con marco, el centro de la cara (la de
     `presenter.face` o, sin ella, la medida en `spec.cara`) va al centro de la banda, que el vídeo siempre tapa entera."""
@@ -1276,6 +1284,11 @@ def franjas(E):  # B3: z-index 9, encima del B-roll (8) y debajo de subtítulos 
             f'height:{a}px;{pie}',
             f'<div id="franja-b" data-layout-ignore aria-hidden="true" style="position:absolute;left:0;top:{b}px;'
             f'width:1080px;height:{1920 - b}px;{pie}']
+
+
+def fondo_marco(E):  # F1-4: debajo del vídeo (z-index 5); solo se ve a los lados con el plano alejado
+    return (f'<div id="marco-fondo" data-layout-ignore aria-hidden="true" style="position:absolute;inset:0;z-index:4;'
+            f'pointer-events:none;background:{E["marco"]["color"]}"></div>\n      ')
 
 
 def alto_rotulo(R):
