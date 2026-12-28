@@ -50,7 +50,7 @@ function simularFetch(respuesta: (url: string) => Response) {
 }
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status });
 
-async function pintar(props: { ruta: string; rol?: "director" | "clipper" }) {
+async function pintar(props: { ruta: string; rol?: "director" | "clipper"; errores?: number }) {
   const el = createElement(ProveedorIdioma, null, createElement("header", null, createElement(Campana, props)), createElement("p", { id: "fuera" }, "fuera"));
   if (!raiz) {
     caja = document.createElement("div");
@@ -68,6 +68,19 @@ describe("Campana (E2)", () => {
     simularFetch(() => json(AVISOS));
     await pintar({ ruta: "/" });
     expect(boton()).toBeNull();
+    expect(pedidas).toEqual([]);
+  });
+
+  it("D.7: modo local con los errores que leyó la cabecera: los enseña con su enlace, sin preguntar nada al central", async () => {
+    simularFetch(() => json(AVISOS));
+    await pintar({ ruta: "/", errores: 2 });
+    expect(boton()!.getAttribute("aria-label")).toBe("Avisos: 2");
+    await act(async () => boton()!.click());
+    expect([...panel()!.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/logs?pestana=errores"]);
+    await pintar({ ruta: "/videos", errores: 0 });
+    expect(boton()!.textContent).toBe("");
+    await act(async () => boton()!.click());
+    expect(panel()!.textContent).toContain("no hay avisos");
     expect(pedidas).toEqual([]);
   });
 

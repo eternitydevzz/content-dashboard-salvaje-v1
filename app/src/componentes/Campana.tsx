@@ -1,9 +1,9 @@
 "use client";
-// E2 · campana de avisos de la cabecera (docs/maqueta-v2.html: botón redondo con `bell` y el punto con el número). Solo en
-// modo central (con rol): en modo local no se pinta, porque los errores ya tienen su contador en «Errores» de la barra.
-// Lee GET /api/central/avisos al montarse, al cambiar de ruta, al marcar un error como arreglado y cada CADA_MS (solo con
+// E2 · campana de avisos de la cabecera (docs/maqueta-v2.html: botón redondo con `bell` y el número). En modo
+// local (sin rol) no pregunta nada: solo avisa de los `errores` sin arreglar que ya leyó la cabecera (D.7: «Errores» salió del menú).
+// Con rol, lee GET /api/central/avisos al montarse, al cambiar de ruta, al marcar un error como arreglado y cada CADA_MS (solo con
 // la pestaña a la vista). Al pulsar abre un panel desplegable con un enlace por aviso; Esc y un clic fuera lo cierran.
-// El panel va `fixed` (la cabecera recorta lo que sobresale con overflow: hidden) y en el DOM justo tras el botón, para
+// El panel va `fixed` (así no depende del ancho de la cabecera) y en el DOM justo tras el botón, para
 // que el Tab entre en él al abrirlo.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -60,9 +60,9 @@ function detalle(a: Aviso, t: T): string {
   return `${a.nombres.join(", ")}${a.n > a.nombres.length ? "…" : ""} · ${ir}`;
 }
 
-export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
+export function Campana({ ruta, rol, errores }: { ruta: string; rol?: Rol; errores?: number }) {
   const { t } = useIdioma();
-  const [datos, setDatos] = useState<Avisos | null>(null);
+  const [leidos, setDatos] = useState<Avisos | null>(null);
   const [fallo, setFallo] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [vuelta, setVuelta] = useState(0);
@@ -125,7 +125,8 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
     };
   }, [abierto]);
 
-  if (!rol) return null;
+  if (!rol && errores === undefined) return null;
+  const datos = rol ? leidos : normalizar({ avisos: errores ? [{ tipo: "errores", n: errores, href: "/logs?pestana=errores" }] : [] });
   const total = datos?.total ?? 0;
   const etiqueta = t("v2.e2.boton", { n: total });
 
@@ -134,7 +135,7 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
       <button
         ref={boton}
         type="button"
-        className="redondo relative"
+        className="redondo"
         aria-label={etiqueta}
         title={etiqueta}
         aria-expanded={abierto}
@@ -143,12 +144,7 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
       >
         <Bell aria-hidden="true" />
         {total > 0 && (
-          <span
-            aria-hidden="true"
-            className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-[9px] border-2 border-[#16307a] bg-[#e0364a] px-[3px] text-[10px] font-bold leading-none"
-          >
-            {total > 99 ? "99+" : total}
-          </span>
+          <span aria-hidden="true" className="num">{total > 99 ? "99+" : total}</span>
         )}
       </button>
       {abierto && (
@@ -156,7 +152,7 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
           id="campana-panel"
           aria-labelledby="campana-titulo"
           className="vidrio tarjeta fixed z-50 flex max-h-[min(70dvh,520px)] w-[min(360px,calc(100vw-20px))] flex-col gap-2 overflow-y-auto !p-3"
-          style={{ top: pos?.top ?? 0, right: pos?.right ?? 10, maxWidth: `calc(100vw - ${(pos?.right ?? 10) + 10}px)`, background: "var(--solido)", color: "var(--texto)", visibility: pos ? undefined : "hidden" }}
+          style={{ top: pos?.top ?? 0, right: pos?.right ?? 10, maxWidth: `calc(100vw - ${(pos?.right ?? 10) + 10}px)`, background: "var(--solido)", color: "var(--texto)", boxShadow: "var(--sombra)", visibility: pos ? undefined : "hidden" }}
         >
           <h2 id="campana-titulo" className="titulo-seccion flex items-center gap-2 px-1.5 pt-1">
             <Bell className="i14" aria-hidden="true" />
@@ -177,7 +173,7 @@ export function Campana({ ruta, rol }: { ruta: string; rol?: Rol }) {
                     <Link
                       href={a.href}
                       onClick={() => setAbierto(false)}
-                      className="flex items-start gap-2.5 rounded-xl px-2 py-2 hover:bg-[rgb(43_89_209/.1)]"
+                      className="flex items-start gap-2.5 rounded-xl px-2 py-2 hover:bg-[var(--sobre)]"
                     >
                       <Icono className="i14 mt-[3px] flex-none text-[var(--enfasis)]" aria-hidden="true" />
                       <span className="min-w-0 flex-1">

@@ -217,6 +217,24 @@ describe("paleta de órdenes", () => {
     expect(pedidas).not.toContain("/api/central/clippers");
   });
 
+  it("D.7: encuentra también las pantallas que no salen en el menú, en los dos modos; y no las que el rol no puede abrir", async () => {
+    await pintar({ ...base, rol: "clipper" });
+    await act(async () => boton().click());
+    for (const [q, texto] of [["cuentas", "Mis cuentas"], ["editar", "Editar"]]) {
+      await escribir(q);
+      expect(opciones()[0].textContent).toContain(texto);
+    }
+    await escribir("logs");
+    expect(opciones()).toEqual([]);
+    await act(async () => raiz!.unmount());
+    raiz = null;
+    caja.remove();
+    await pintar(base);
+    await act(async () => boton().click());
+    const hrefs = async (q: string) => (await escribir(q), opciones().map((o) => o.querySelector("b")!.textContent));
+    for (const nombre of ["Editar", "Reels", "Cuentas", "Mi marca", "Claude CLI y MCP", "Logs", "Errores"]) expect(await hrefs(nombre), nombre).toContain(nombre);
+  });
+
   it("modo local: solo las pantallas de la v1, sin llamadas al central", async () => {
     await pintar(base);
     await act(async () => boton().click());

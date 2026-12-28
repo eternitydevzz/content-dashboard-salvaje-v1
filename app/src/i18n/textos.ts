@@ -47,6 +47,10 @@ import { es as es_b5c, en as en_b5c } from "./v2/b5c"; // B5 (C) · medir con la
 import { es as es_onbc, en as en_onbc } from "./v2/onboarding-app"; // onboarding de la app
 import { es as es_sonidos, en as en_sonidos } from "./v2/sonidos"; // 5B.7 · sonidos
 import { es as es_cal, en as en_cal } from "./v2/calendario"; // D · Calendario
+import { es as es_d7_inicio, en as en_d7_inicio } from "./v2/d7-inicio"; // D.7 · Inicio y vídeos
+import { es as es_d7_piezas, en as en_d7_piezas } from "./v2/d7-piezas"; // D.7 · Estilos y piezas
+import { es as es_d7_publicar, en as en_d7_publicar } from "./v2/d7-publicar"; // D.7 · Publicar, métricas e ideas
+import { es as es_d7_ajustes, en as en_d7_ajustes } from "./v2/d7-ajustes"; // D.7 · Ajustes, entrada y equipo
 export type IdiomaInterfaz = "es" | "en";
 
 const es = {
@@ -63,6 +67,11 @@ const es = {
   "nav.bienvenida": "Inicio",
   "nav.grupo_crear": "Crear",
   "nav.grupo_publicar": "Publicar",
+  "nav.grupo_equipo": "Equipo",
+  "nav.personas": "Personas",
+  "nav.fijados": "Fijados",
+  "nav.mis_videos": "Mis vídeos",
+  "nav.lo_publicado": "Lo publicado",
   "nav.competencia": "Competencia",
   "nav.versiones": "Editar",
   "nav.publicar": "Publicar",
@@ -1265,18 +1274,16 @@ const es = {
   // ── Fin zona F0 ──
   // ── Zona F1 (barra lateral y cabecera) ──
   "f1.grupo_ideas": "Ideas",
-  "f1.grupo_sistema": "Sistema",
   "f1.guiones": "Guiones",
   "f1.videos": "Vídeos",
-  "f1.estilos": "Estilos de edición",
+  "f1.estilos": "Estilos",
   "f1.trial_reels": "Trial Reels",
   "f1.claude_mcp": "Claude CLI y MCP",
   "f1.errores": "Errores",
-  "f1.errores_contador": "{n} sin arreglar",
-  "f1.subtitulo": "Tu estudio de contenido",
   "d.saltar": "Saltar al contenido",
   "f1.abrir_menu": "Abrir el menú",
   "f1.cerrar_menu": "Cerrar el menú",
+  "f1.ver_recorrido": "Ver el recorrido guiado",
   // ── Fin zona F1 ──
   // ── Zona F2 (entrada y onboarding) ──
   "f2.capa_antes": "Bienvenida a",
@@ -2188,6 +2195,10 @@ const es = {
   ...es_onbc, // onboarding de la app
   ...es_sonidos, // 5B.7 · sonidos
   ...es_cal, // D · Calendario
+  ...es_d7_inicio, // D.7 · Inicio y vídeos
+  ...es_d7_piezas, // D.7 · Estilos y piezas
+  ...es_d7_publicar, // D.7 · Publicar, métricas e ideas
+  ...es_d7_ajustes, // D.7 · Ajustes, entrada y equipo
 };
 
 type Claves = keyof typeof es;
@@ -2206,6 +2217,11 @@ const en: Record<Claves, string> = {
   "nav.bienvenida": "Home",
   "nav.grupo_crear": "Create",
   "nav.grupo_publicar": "Publish",
+  "nav.grupo_equipo": "Team",
+  "nav.personas": "People",
+  "nav.fijados": "Pinned posts",
+  "nav.mis_videos": "My videos",
+  "nav.lo_publicado": "Published",
   "nav.competencia": "Competitors",
   "nav.versiones": "Edit",
   "nav.publicar": "Publish",
@@ -3404,18 +3420,16 @@ const en: Record<Claves, string> = {
   // ── Fin zona F0 ──
   // ── Zona F1 (barra lateral y cabecera) ──
   "f1.grupo_ideas": "Ideas",
-  "f1.grupo_sistema": "System",
   "f1.guiones": "Scripts",
   "f1.videos": "Videos",
-  "f1.estilos": "Editing styles",
+  "f1.estilos": "Styles",
   "f1.trial_reels": "Trial Reels",
   "f1.claude_mcp": "Claude CLI and MCP",
   "f1.errores": "Errors",
-  "f1.errores_contador": "{n} not fixed",
-  "f1.subtitulo": "Your content studio",
   "d.saltar": "Skip to content",
   "f1.abrir_menu": "Open menu",
   "f1.cerrar_menu": "Close menu",
+  "f1.ver_recorrido": "See the guided tour",
   // ── Fin zona F1 ──
   // ── Zona F2 (entrada y onboarding) ──
   "f2.capa_antes": "Welcome to",
@@ -4326,6 +4340,10 @@ const en: Record<Claves, string> = {
   ...en_onbc, // onboarding de la app
   ...en_sonidos, // 5B.7 · sonidos
   ...en_cal, // D · Calendario
+  ...en_d7_inicio, // D.7 · Inicio y vídeos
+  ...en_d7_piezas, // D.7 · Estilos y piezas
+  ...en_d7_publicar, // D.7 · Publicar, métricas e ideas
+  ...en_d7_ajustes, // D.7 · Ajustes, entrada y equipo
 };
 
 export type ClaveTexto = Claves;

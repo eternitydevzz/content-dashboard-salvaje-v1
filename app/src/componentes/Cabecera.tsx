@@ -1,18 +1,18 @@
 "use client";
-// Marco de la app (F1, como docs/maqueta-v1.html): con sesión, menú lateral flotante (5B.4) + cabecera azul marino; por debajo
-// de 1024 px el menú va en un cajón que abre ☰. Sin sesión, solo una barra con el logo, el idioma y el tema.
+// Marco de la app (D.7, como docs/maqueta-nueva.html): con sesión, menú lateral flotante (5B.4) + barra de arriba
+// (buscador, tema, avisos y ayuda); por debajo de 1024 px el menú va en un cajón que abre ☰. Sin sesión, solo una barra con el logo, el idioma y el tema.
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LogOut, Menu, Settings, X } from "lucide-react";
+import { CircleHelp, LogOut, Menu, Settings, X } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { ZONA_APP } from "@/lib/fechas";
 import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
 import { SelectorIdioma, useIdioma } from "./Idioma";
 import { BotonTema } from "./Tema";
 import { Campana } from "./Campana";
-import { GRUPOS_NAVEGACION, NAVEGACION, SUELTOS, claveTitulo, enlaceActivo, tituloDocumento, type EnlaceNav } from "./navegacion";
-import { enlacesDe, menuDe, sinMontar, type ItemMenu } from "./navegacion-v2";
+import { AJUSTES, GRUPOS_NAVEGACION, NAVEGACION, SUELTOS, entradaDelMenu, enlaceActivo, tituloDocumento, type EnlaceNav, type GrupoNav } from "./navegacion";
+import { menuDe, pantallasDe, sinMontar } from "./navegacion-v2";
 import { OnboardingV2 } from "./OnboardingV2";
 import { Buscador } from "./Buscador";
 import { SelectorCliente } from "./EqClientes";
@@ -25,8 +25,10 @@ export const EVENTO_LOGO = "mclips:logo";
 const LOGO_MAESTRIA = "/maestria-m.png";
 /** Aviso del onboarding a la cabecera al entrar o recuperar el acceso: vuelve a leer la sesión y el nombre sin cambiar de pantalla. */
 export const EVENTO_SESION = "mclips:sesion";
-/** H21 (FR-038): aviso de Logs al marcar un error como arreglado, para que el contador de «Errores» baje sin cambiar de pantalla. */
+/** H21 (FR-038): aviso de Logs al marcar un error como arreglado, para que el número de la campana baje sin cambiar de pantalla. */
 export const EVENTO_ERRORES = "mclips:errores";
+/** D.6: el botón de ayuda pide abrir el recorrido guiado. Quien lo escuche pone `data-recorrido` en <html>: sin él, el botón no se ve (globals.css). */
+export const EVENTO_RECORRIDO = "mclips:recorrido";
 export function avisarSesion(): void {
   window.dispatchEvent(new Event(EVENTO_SESION));
 }
@@ -212,14 +214,14 @@ export function LogoPropio({ src, className = "", alt = "", onError }: { src: st
   );
 }
 
-/** Lo que el marco necesita saber: si hay sesión (barra lateral y «Salir»), el nombre de la marca (FR-006), el email y los errores. */
+/** Lo que el marco necesita saber: si hay sesión (barra lateral y «Salir»), el nombre de la marca (FR-006), el email y los errores (campana). */
 export interface EstadoCabecera {
   sesion: boolean;
   /** `marca.nombre` de GET /api/marca (o de GET /api/marca/publica sin sesión, regla 39); null sin cuenta o si falla: se enseña el nombre de la app. */
   nombre: string | null;
   /** `persona.email` de GET /api/sesion (tarjeta de abajo de la barra lateral); null sin sesión. */
   email: string | null;
-  /** Errores sin arreglar (GET /api/errores?estado=pendientes), para el contador de «Errores» (P4); 0 si falla. */
+  /** Errores sin arreglar (GET /api/errores?estado=pendientes); en modo local los enseña la campana; 0 si falla. */
   errores: number;
   /** Modo central (v2): el rol en el cliente elegido (GET /api/sesion); con él la barra pinta menuDe(rol). Sin él, la de la v1. */
   rol?: Rol;
@@ -341,45 +343,46 @@ function TarjetaYo({ estado, nombreMarca }: { estado: EstadoCabecera; nombreMarc
   );
 }
 
-/** Menú de la v2 por rol: enlaces sueltos arriba y, tras cada cabecera, su grupo (role="group", como el de la v1). */
-function MenuPorRol({ menu, activo, errores }: { menu: ItemMenu[]; activo: string | null; errores: number }) {
-  const { t } = useIdioma();
-  const bloques: { grupo: ClaveTexto | null; enlaces: EnlaceNav[] }[] = [{ grupo: null, enlaces: [] }];
-  for (const i of menu) {
-    if ("grupo" in i) bloques.push({ grupo: i.grupo, enlaces: [] });
-    else bloques[bloques.length - 1].enlaces.push(i);
+/** El menú por bloques: lo suelto de arriba y los grupos (Ajustes va aparte, al final). Sin rol (modo local), el de navegacion.ts. */
+function bloquesDe(rol: Rol | undefined): { sueltos: EnlaceNav[]; grupos: GrupoNav[] } {
+  if (!rol) return { sueltos: SUELTOS, grupos: GRUPOS_NAVEGACION };
+  const sueltos: EnlaceNav[] = [];
+  const grupos: GrupoNav[] = [];
+  for (const i of menuDe(rol)) {
+    if ("grupo" in i) grupos.push({ clave: i.grupo, enlaces: [] });
+    else if (i.href !== AJUSTES.href) (grupos.at(-1)?.enlaces ?? sueltos).push(i);
   }
-  return bloques.map((b, n) => {
-    const enlaces = b.enlaces.map((e) => <EnlaceLateral key={e.href} e={e} activo={activo === e.href} errores={errores} />);
-    if (!b.grupo) return enlaces;
-    return (
-      <div key={b.grupo} role="group" aria-labelledby={`grupo-v2-${n}`}>
-        <p id={`grupo-v2-${n}`} className="grupo">{t(b.grupo)}</p>
-        {enlaces}
-      </div>
-    );
-  });
+  return { sueltos, grupos };
 }
 
-/**
- * Un enlace de la barra lateral, con su icono y, en «Errores», el contador (P4). Con el menú cerrado (5B.4) solo se ve el icono y
- * el contador es un punto; aria-label lleva siempre el nombre y el contador.
- */
-function EnlaceLateral({ e, activo, errores }: { e: EnlaceNav; activo: boolean; errores: number }) {
+function MenuLateral({ rol, activo }: { rol?: Rol; activo: string | null }) {
+  const { t } = useIdioma();
+  const { sueltos, grupos } = bloquesDe(rol);
+  const enlace = (e: EnlaceNav) => <EnlaceLateral key={e.href} e={e} activo={activo === e.href} />;
+  return (
+    <>
+      {sueltos.map(enlace)}
+      {grupos.map((g) => (
+        <div key={g.clave} role="group" aria-labelledby={`grupo-${g.clave}`}>
+          <p id={`grupo-${g.clave}`} className="grupo">{t(g.clave)}</p>
+          {g.enlaces.map(enlace)}
+        </div>
+      ))}
+      <div className="m-pie" aria-hidden="true" />
+      {enlace(AJUSTES)}
+    </>
+  );
+}
+
+/** Un enlace del menú lateral. Con el menú cerrado (5B.4) solo se ve el icono; aria-label lleva siempre el nombre. */
+function EnlaceLateral({ e, activo }: { e: EnlaceNav; activo: boolean }) {
   const { t } = useIdioma();
   const Icono = e.icono;
-  const n = e.contador === "errores" ? errores : 0;
   const nombre = t(e.clave);
   return (
-    <Link
-      href={e.href}
-      aria-current={activo ? "page" : undefined}
-      className={activo ? "on" : undefined}
-      aria-label={n > 0 ? `${nombre} · ${t("f1.errores_contador", { n })}` : nombre}
-    >
+    <Link href={e.href} aria-current={activo ? "page" : undefined} className={activo ? "on" : undefined} aria-label={nombre}>
       <Icono />
       <span className="txt">{nombre}</span>
-      {n > 0 && <span className="num" aria-hidden="true">{n}</span>}
     </Link>
   );
 }
@@ -436,19 +439,16 @@ export function CabeceraVista({
   // La bienvenida va a pantalla completa, también cuando la sesión se abre a mitad del onboarding.
   const conMarco = ruta !== "/bienvenida" && (estado?.sesion ?? true);
   const nombre = estado?.nombre ? marcaApp({ nombre: estado.nombre, tiene_logo: false, color: null }).nombre : t("app.nombre");
-  // v2: con rol (modo central) el menú es el del rol; si no, el de la v1.
-  const menuRol: ItemMenu[] | null = estado?.rol ? menuDe(estado.rol) : null;
-  const enlaces = menuRol ? enlacesDe(menuRol) : NAVEGACION;
-  const activo = enlaceActivo(ruta, pestana, enlaces);
+  // Todo lo que se puede abrir (con rol, lo de su rol), salga o no en el menú: para el título, el buscador y la entrada que se marca.
+  const enlaces = estado?.rol ? pantallasDe(estado.rol) : NAVEGACION;
   const menu = useRef<HTMLElement>(null);
   const hayMenu = !!(sesion && estado);
-  const conMenuRol = !!menuRol;
+  const conMenuRol = !!estado?.rol;
   const bloqueo = sinMontar(estado, ruta);
+  const activo = bloqueo ? null : entradaDelMenu(enlaceActivo(ruta, pestana, enlaces));
   useEffect(() => colocarMenu(menu.current, conMenuRol), [ruta, activo, hayMenu, conMenuRol]);
-  // Inicio: el saludo (F6, como la maqueta); la entrada: «Bienvenida»; el resto: el nombre de su entrada del menú.
-  const titulo = t(ruta === "/" ? saludo : ruta === "/bienvenida" ? "f6.titulo_bienvenida" : (claveTitulo(ruta, pestana, enlaces) ?? "app.nombre"));
-  // D1: en modo central, el saludo lleva el nombre de la persona, como la maqueta v2 (no antes de saber la hora).
-  const conQuien = ruta === "/" && saludo !== "nav.bienvenida" && estado?.quien ? t("v2.d1.saludo_nombre", { saludo: titulo, nombre: estado.quien }) : titulo;
+  // D1: en modo central, el saludo de Inicio lleva el nombre de la persona (no antes de saber la hora).
+  const conQuien = saludo !== "nav.bienvenida" && estado?.quien ? t("v2.d1.saludo_nombre", { saludo: t(saludo), nombre: estado.quien }) : t(saludo);
 
   // La fecha y el saludo solo en el navegador: en el servidor saldrían los del momento de compilar.
   useEffect(() => {
@@ -489,10 +489,7 @@ export function CabeceraVista({
           <div className="marca">
             <Link href="/" className="flex min-w-0 flex-1 items-center gap-[11px]" aria-label={nombre} data-de-marca>
               <LogoMarca ruta={ruta} />
-              <span className="txt min-w-0">
-                <b className="block truncate">{nombre}</b>
-                <small>{t("f1.subtitulo")}</small>
-              </span>
+              <b className="txt line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{nombre}</b>
             </Link>
             <button type="button" className="ic cerrar-cajon" aria-label={t("f1.cerrar_menu")} onClick={cerrarCajon}>
               <X />
@@ -507,23 +504,11 @@ export function CabeceraVista({
                 </div>
               )}
               <nav ref={menu} className="nav" aria-label={t("a3.nav_principal")}>
-                {menuRol ? (
-                  <MenuPorRol menu={menuRol} activo={activo} errores={estado.errores} />
-                ) : (
-                  SUELTOS.map((e) => <EnlaceLateral key={e.href} e={e} activo={activo === e.href} errores={estado.errores} />)
-                )}
-                {!menuRol && GRUPOS_NAVEGACION.map((g) => (
-                  <div key={g.id} role="group" aria-labelledby={`grupo-${g.id}`}>
-                    <p id={`grupo-${g.id}`} className="grupo">{t(g.clave)}</p>
-                    {g.enlaces.map((e) => (
-                      <EnlaceLateral key={e.href} e={e} activo={activo === e.href} errores={estado.errores} />
-                    ))}
-                  </div>
-                ))}
+                <MenuLateral rol={estado.rol} activo={activo} />
               </nav>
               <TarjetaYo estado={estado} nombreMarca={nombre} />
               {/* F9: en modo central, el onboarding de la v2 se abre solo hasta acabarlo o pulsar «Luego» (A12). */}
-              {menuRol && <OnboardingV2 automatico />}
+              {estado.rol && <OnboardingV2 automatico />}
             </>
           )}
           <p className="firma">{FIRMA}</p>
@@ -532,13 +517,12 @@ export function CabeceraVista({
       {abierto ? <div className="fondo-cajon" aria-hidden="true" onClick={cerrarCajon} /> : null}
       <div className="principal" inert={abierto || undefined}>
         {conMarco ? (
-          // D1: por debajo de 600 px los botones en una fila (☰ a la izquierda) y la fecha y el saludo debajo a todo el ancho;
-          // en una sola fila el texto quedaba en ~100 px y la fecha y el saludo salían en 3 líneas cada uno.
-          <header className="cabecera max-[599px]:flex-wrap">
+          // El título de cada pantalla lo pinta la propia pantalla (Pantalla.tsx): aquí solo van los botones, en una fila en cualquier ancho.
+          <header className="cabecera">
             <button
               ref={botonMenu}
               type="button"
-              className="redondo boton-menu max-[599px]:mr-auto"
+              className="redondo boton-menu"
               aria-label={t("f1.abrir_menu")}
               aria-expanded={abierto}
               aria-controls="lateral"
@@ -546,15 +530,15 @@ export function CabeceraVista({
             >
               <Menu />
             </button>
-            <div className="min-w-0 flex-1 max-[599px]:order-last max-[599px]:basis-full">
-              <p className="fecha truncate">{fecha}</p>
-              {/* El título de la pantalla para lectores de pantalla es el <h1> de cada pantalla. */}
-              <p className="titulo" aria-hidden="true">{conQuien}</p>
-            </div>
-            {/* E1: el buscador de la maqueta v2 (paleta de órdenes, ⌘K); luego el tema y, junto a él, la campana de avisos. */}
+            {/* E1: el buscador (paleta de órdenes, ⌘K); luego el tema y, junto a él, la campana de avisos y la ayuda. */}
             {hayMenu && <Buscador rol={estado?.rol} enlaces={enlaces} />}
             <BotonTema />
-            <Campana ruta={ruta} rol={estado?.rol} />
+            <Campana ruta={ruta} rol={estado?.rol} errores={hayMenu ? estado?.errores : undefined} />
+            {hayMenu && (
+              <button type="button" className="redondo boton-ayuda" aria-label={t("f1.ver_recorrido")} title={t("f1.ver_recorrido")} onClick={() => window.dispatchEvent(new Event(EVENTO_RECORRIDO))}>
+                <CircleHelp />
+              </button>
+            )}
           </header>
         ) : (
           <header className="barra-entrada">
@@ -568,6 +552,13 @@ export function CabeceraVista({
           </header>
         )}
         {sesion && estado && <AvisoEntradaSinRed />}
+        {conMarco && ruta === "/" && (
+          <div className="saludo">
+            {/* Para lectores de pantalla, el título es el <h1> de Inicio. */}
+            <p className="titulo" aria-hidden="true">{conQuien}</p>
+            <p className="fecha">{fecha}</p>
+          </div>
+        )}
         {/* §6.3 y L17: una pantalla de otro rol (o solo del central, en modo local) escrita a mano no se monta: su API daría
             403 o 404. Mientras no se sabe el rol, las de la tabla v2 esperan. */}
         {bloqueo ? (

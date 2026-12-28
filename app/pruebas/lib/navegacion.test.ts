@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { NAVEGACION, SUELTOS, GRUPOS_NAVEGACION, enlaceActivo, rutaDe, tituloDocumento } from "@/componentes/navegacion";
+import { ENLACES_MENU, FUERA_DEL_MENU, GRUPOS_NAVEGACION, NAVEGACION, SUELTOS, enlaceActivo, entradaDelMenu, rutaDe, tituloDocumento } from "@/componentes/navegacion";
 import { TEXTOS, traducir } from "@/i18n/textos";
 
 const APP = path.resolve(__dirname, "../../src/app");
@@ -34,28 +34,27 @@ describe("navegación principal", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it("F1: Inicio suelto y los grupos Ideas, Crear, Publicar y Sistema; Mi marca al fondo de Sistema (diseño 2026-12-19)", () => {
-    expect(SUELTOS.map((e) => e.href)).toEqual(["/"]);
-    expect(GRUPOS_NAVEGACION.map((g) => g.id)).toEqual(["ideas", "crear", "publicar", "sistema"]);
-    expect(GRUPOS_NAVEGACION.map((g) => g.enlaces.map((e) => e.href))).toEqual([
-      ["/competencia", "/guiones"],
-      ["/videos", "/versiones", "/estilos", "/carruseles", "/fijados", "/calendario"], // D.2: Calendario; fase 5.3: Fijados entra en Crear, detrás de Carruseles
-      ["/publicar", "/trials", "/cuentas", "/metricas", "/reels"],
-      ["/sistema", "/logs", "/logs?pestana=errores", "/ajustes", "/marca"],
+  it("D.7: el menú en el orden que decidió Cristian (Métricas debajo de Calendario) y Ajustes al final", () => {
+    expect(SUELTOS.map((e) => e.href)).toEqual(["/", "/calendario", "/metricas"]);
+    expect(GRUPOS_NAVEGACION.map((g) => [g.id, ...g.enlaces.map((e) => e.href)])).toEqual([
+      ["ideas", "/competencia", "/guiones"],
+      ["crear", "/videos", "/estilos", "/carruseles", "/fijados"],
+      ["publicar", "/publicar", "/trials"],
     ]);
-    const todas = [...SUELTOS, ...GRUPOS_NAVEGACION.flatMap((g) => g.enlaces)].map((e) => e.href);
-    expect([...todas].sort()).toEqual(NAVEGACION.map((n) => n.href).sort());
+    expect(ENLACES_MENU.map((e) => TEXTOS.es[e.clave])).toEqual(["Inicio", "Calendario", "Métricas", "Competencia", "Guiones", "Vídeos", "Estilos", "Carruseles", "Fijados", "Publicar", "Trial Reels", "Ajustes"]);
     for (const g of GRUPOS_NAVEGACION) {
       expect(TEXTOS.es[g.clave], `es.${g.clave}`).toBeTruthy();
       expect(TEXTOS.en[g.clave], `en.${g.clave}`).toBeTruthy();
     }
   });
 
-  it("F1 (P4): «Errores» abre Logs › Errores y lleva el contador", () => {
-    const errores = NAVEGACION.find((n) => n.href === "/logs?pestana=errores");
-    expect(errores?.contador).toBe("errores");
-    expect(TEXTOS.es[errores!.clave]).toBe("Errores");
-    expect(NAVEGACION.filter((n) => n.contador)).toHaveLength(1);
+  it("D.7: lo que sale del menú sigue en NAVEGACION (buscador y títulos) y marca una entrada que sí está en el menú", () => {
+    expect(FUERA_DEL_MENU.map((e) => e.href)).toEqual(["/versiones", "/reels", "/cuentas", "/marca", "/sistema", "/logs", "/logs?pestana=errores"]);
+    expect(NAVEGACION).toEqual([...ENLACES_MENU, ...FUERA_DEL_MENU]);
+    const menu = ENLACES_MENU.map((e) => e.href);
+    expect(FUERA_DEL_MENU.map((e) => entradaDelMenu(e.href))).toEqual(["/videos", "/metricas", "/ajustes", "/ajustes", "/ajustes", "/ajustes", "/ajustes"]);
+    for (const e of NAVEGACION) expect(menu, e.href).toContain(entradaDelMenu(e.href));
+    expect(entradaDelMenu(null)).toBeNull();
   });
 
   it("F1: enlaceActivo dice qué enlace marcar con aria-current", () => {

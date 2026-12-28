@@ -33,6 +33,8 @@
 .bandera { position: absolute; z-index: -1; top: 0; right: 0; width: 68vw; height: 78vh; max-height: 100%; pointer-events: none; opacity: var(--bandera-op); mix-blend-mode: soft-light; background: var(--bandera) right top / cover no-repeat; filter: grayscale(1) brightness(1.6) contrast(1.1);
   -webkit-mask-image: radial-gradient(ellipse at 80% 20%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 80% 20%, #000 0%, transparent 72%); }
 html:not(.dark) .fondo { background: radial-gradient(800px 640px at 10% 0%, rgb(0 112 248 / .275), transparent 62%), radial-gradient(760px 600px at 100% 12%, rgb(77 163 255 / .26), transparent 62%), radial-gradient(900px 700px at 55% 105%, rgb(0 112 248 / .21), transparent 60%), radial-gradient(500px 400px at 40% 45%, rgb(140 198 255 / .2), transparent 70%); }
+/* Con el cartel de Inicio a la vista, el águila ya va dentro de él. */
+body:has(.cartel) > .bandera { display: none; }
 html:not(.dark) .fondo > i, html:not(.dark) .fondo::after { display: none; }
 html:not(.dark) .bandera { left: 0; width: auto; height: 960px; mix-blend-mode: normal; filter: none; background: linear-gradient(rgb(200 218 246 / .9) 0 0), var(--bandera) 50% 20% / cover no-repeat; -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
 

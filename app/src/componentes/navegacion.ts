@@ -1,4 +1,4 @@
-// Enlaces de la barra lateral (F1, como docs/maqueta-v1.html). Cada ruta tiene su carpeta en src/app/<ruta>/page.tsx
+// Enlaces del menú lateral en modo local (D.7, como docs/maqueta-nueva.html). Cada ruta tiene su carpeta en src/app/<ruta>/page.tsx
 // (lo comprueba pruebas/lib/navegacion.test.ts). Fuera de v1 no hay entrada aunque la maqueta la tenga (roles, clientes, pagos…).
 import {
   BadgeCheck,
@@ -24,16 +24,22 @@ import {
 } from "lucide-react";
 import type { ClaveTexto } from "@/i18n/textos";
 
-/** `contador`: la barra lateral enseña al lado un número (solo «Errores», P4). */
-export type EnlaceNav = { href: string; clave: ClaveTexto; icono: LucideIcon; contador?: "errores" };
-export type IdGrupoNav = "ideas" | "crear" | "publicar" | "sistema";
+export type EnlaceNav = { href: string; clave: ClaveTexto; icono: LucideIcon };
+export type IdGrupoNav = "ideas" | "crear" | "publicar";
+export type GrupoNav = { clave: ClaveTexto; enlaces: EnlaceNav[] };
 
 export const INICIO: EnlaceNav = { href: "/", clave: "nav.bienvenida", icono: LayoutDashboard };
+/** Al final del menú, aparte, en los dos modos. Dentro están Cuentas, Mi marca, Sistema y Logs. */
+export const AJUSTES: EnlaceNav = { href: "/ajustes", clave: "nav.ajustes", icono: Settings };
 
-/** Arriba, sin grupo: Inicio (Mi marca va al fondo, en Sistema: diseño 2026-12-19-mejoras-plataforma). */
-export const SUELTOS: EnlaceNav[] = [INICIO];
+/** Arriba, sin grupo (D.7, orden decidido por Cristian el 28-dic: Métricas, justo debajo de Calendario). */
+export const SUELTOS: EnlaceNav[] = [
+  INICIO,
+  { href: "/calendario", clave: "nav.calendario", icono: CalendarDays },
+  { href: "/metricas", clave: "nav.metricas", icono: ChartLine },
+];
 
-export const GRUPOS_NAVEGACION: { id: IdGrupoNav; clave: ClaveTexto; enlaces: EnlaceNav[] }[] = [
+export const GRUPOS_NAVEGACION: (GrupoNav & { id: IdGrupoNav })[] = [
   {
     id: "ideas",
     clave: "f1.grupo_ideas",
@@ -48,13 +54,9 @@ export const GRUPOS_NAVEGACION: { id: IdGrupoNav; clave: ClaveTexto; enlaces: En
     clave: "nav.grupo_crear",
     enlaces: [
       { href: "/videos", clave: "f1.videos", icono: Video },
-      { href: "/versiones", clave: "nav.versiones", icono: Clapperboard },
       { href: "/estilos", clave: "f1.estilos", icono: Palette },
-      // C5 (decisión del dueño del 14-dic): los carruseles vuelven a la v1; icono de la maqueta v2.
       { href: "/carruseles", clave: "nav.carruseles", icono: GalleryHorizontal },
-      // Fase 5.3: Fijados (imágenes estilo YouTube para fijar en el perfil) entra en el menú.
-      { href: "/fijados", clave: "v2.nav.fijados", icono: Pin },
-      { href: "/calendario", clave: "nav.calendario", icono: CalendarDays },
+      { href: "/fijados", clave: "nav.fijados", icono: Pin },
       // «Sacar todo el jugo» (tanda 3 §16) fuera del menú por decisión del dueño (22-dic); /jugo sigue existiendo.
     ],
   },
@@ -62,30 +64,43 @@ export const GRUPOS_NAVEGACION: { id: IdGrupoNav; clave: ClaveTexto; enlaces: En
     id: "publicar",
     clave: "nav.grupo_publicar",
     enlaces: [
-      // Diseño 2026-12-19: «Publicar» (publicar y programar), «Trial Reels» (los activos y pasarlos al feed) y «Reels» (análisis).
       { href: "/publicar", clave: "nav.publicar", icono: Send },
       { href: "/trials", clave: "f1.trial_reels", icono: FlaskConical },
-      { href: "/cuentas", clave: "nav.cuentas", icono: Link2 },
-      { href: "/metricas", clave: "nav.metricas", icono: ChartLine },
-      // Diseño 2026-12-14-pantalla-reels: análisis de los reels publicados (inspirado en Arko).
-      { href: "/reels", clave: "nav.reels", icono: Film },
-    ],
-  },
-  {
-    id: "sistema",
-    clave: "f1.grupo_sistema",
-    enlaces: [
-      { href: "/sistema", clave: "f1.claude_mcp", icono: KeyRound },
-      { href: "/logs", clave: "nav.logs", icono: ScrollText },
-      { href: "/logs?pestana=errores", clave: "f1.errores", icono: TriangleAlert, contador: "errores" },
-      { href: "/ajustes", clave: "nav.ajustes", icono: Settings },
-      { href: "/marca", clave: "nav.marca", icono: BadgeCheck },
     ],
   },
 ];
 
-/** Todas las entradas, en el orden en que se ven. */
-export const NAVEGACION: EnlaceNav[] = [...SUELTOS, ...GRUPOS_NAVEGACION.flatMap((g) => g.enlaces)];
+/** Lo que se ve en el menú, en orden. */
+export const ENLACES_MENU: EnlaceNav[] = [...SUELTOS, ...GRUPOS_NAVEGACION.flatMap((g) => g.enlaces), AJUSTES];
+
+/** Pantallas que existen y se abren, pero no salen en el menú (D.7): las encuentra el buscador. */
+export const FUERA_DEL_MENU: EnlaceNav[] = [
+  { href: "/versiones", clave: "nav.versiones", icono: Clapperboard },
+  { href: "/reels", clave: "nav.reels", icono: Film },
+  { href: "/cuentas", clave: "nav.cuentas", icono: Link2 },
+  { href: "/marca", clave: "nav.marca", icono: BadgeCheck },
+  { href: "/sistema", clave: "f1.claude_mcp", icono: KeyRound },
+  { href: "/logs", clave: "nav.logs", icono: ScrollText },
+  { href: "/logs?pestana=errores", clave: "f1.errores", icono: TriangleAlert },
+];
+
+/** Todas las pantallas: las del menú y las que no salen en él. */
+export const NAVEGACION: EnlaceNav[] = [...ENLACES_MENU, ...FUERA_DEL_MENU];
+
+/** La entrada del menú que se marca cuando la pantalla abierta no tiene la suya. */
+const DENTRO_DE: Record<string, string> = {
+  "/versiones": "/videos",
+  "/reels": "/metricas",
+  "/cuentas": "/ajustes",
+  "/marca": "/ajustes",
+  "/sistema": "/ajustes",
+  "/logs": "/ajustes",
+};
+
+/** De la pantalla abierta (enlaceActivo) a la entrada del menú que se marca. */
+export function entradaDelMenu(activo: string | null): string | null {
+  return activo && (DENTRO_DE[rutaDe(activo)] ?? activo);
+}
 
 /** La ruta de la página de un enlace, sin `?pestana=` ni `#ancla`. */
 export function rutaDe(href: string): string {
@@ -94,7 +109,7 @@ export function rutaDe(href: string): string {
 
 /**
  * El enlace que se marca con aria-current: el de la ruta, salvo Logs con la pestaña Errores (P4), que marca «Errores».
- * `enlaces`: el menú en uso (v2: el del rol).
+ * `enlaces`: las pantallas en uso (v2: las que puede abrir el rol).
  */
 export function enlaceActivo(ruta: string, pestana: string | null, enlaces: EnlaceNav[] = NAVEGACION): string | null {
   if (ruta === "/logs" && pestana === "errores") return "/logs?pestana=errores";

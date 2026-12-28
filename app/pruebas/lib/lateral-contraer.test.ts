@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, type EstadoCabecera } from "@/componentes/Cabecera";
-import { NAVEGACION, type EnlaceNav } from "@/componentes/navegacion";
+import { ENLACES_MENU, type EnlaceNav } from "@/componentes/navegacion";
 import { enlacesDe, menuDe } from "@/componentes/navegacion-v2";
 import { ROLES } from "@/lib/central/tipos";
 import { TEXTOS } from "@/i18n/textos";
@@ -30,14 +30,13 @@ describe("menú flotante · enlaces", () => {
     expect(pintados.map((a) => a.match(/href="([^"]*)"/)![1].replaceAll("&amp;", "&"))).toEqual(enlaces.map((e) => e.href));
     enlaces.forEach((e, i) => expect(pintados[i]).toContain(`aria-label="${TEXTOS.es[e.clave]}`));
   };
-  it("modo local: todos los de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), NAVEGACION));
+  it("modo local: todos los del menú de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), ENLACES_MENU));
   it.each(ROLES)("modo central, %s: todos los de su menú, con su nombre", (rol) => conNombre(pintar({ ...estado, rol, quien: "Ana" }), enlacesDe(menuDe(rol))));
 
-  it("el logo lleva el nombre de la marca y el contador de Errores va entero en el aria-label", () => {
+  it("el logo lleva el nombre de la marca y, en el pie, «by Maestria» (D.7: el contador de Errores pasa a la campana)", () => {
     const html = pintar();
     expect(html.slice(html.indexOf('class="marca"'), html.indexOf("<nav"))).toMatch(/<a [^>]*aria-label="Marca"/);
-    expect(menu(html)).toMatch(/<a [^>]*aria-label="Errores · 3 sin arreglar"/);
-    expect(menu(html)).toMatch(/<span class="num" aria-hidden="true">3<\/span>/);
+    expect(html.slice(html.indexOf("</nav>"), html.indexOf("</aside>"))).toContain('<p class="firma">by Maestria</p>');
   });
 });
 
@@ -70,8 +69,8 @@ describe("menú flotante · globals.css", () => {
     expect(css).toMatch(/@media \(max-width: 1023px\) \{\s*\.lateral \{ position: fixed;/);
     expect(leer("src/componentes/Cabecera.tsx")).toContain('matchMedia("(min-width: 1024px)")');
   });
-  it("la cabecera es una píldora pegada arriba, y lo que se enfoca no queda debajo de ella", () => {
-    expect(css).toMatch(/\n\.cabecera \{ border-radius: 99px;[^}]*position: sticky; top: 12px;/);
+  it("la cabecera va pegada arriba, y lo que se enfoca no queda debajo de ella", () => {
+    expect(css).toMatch(/\n\.cabecera \{[^}]*position: sticky; top: 0;/);
     expect(css).toMatch(/\nhtml \{ scroll-padding-top: /);
   });
 });

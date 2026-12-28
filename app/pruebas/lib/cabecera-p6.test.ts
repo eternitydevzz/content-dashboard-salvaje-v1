@@ -111,17 +111,18 @@ describe("CabeceraVista", () => {
     expect(pintar({ sesion: true, nombre: null })).toContain("Content Dashboard Maestria");
   });
 
-  it("F1: la ruta activa lleva aria-current y su nombre sale de título en la cabecera azul", () => {
+  it("F1: la ruta activa lleva aria-current y su nombre sale en el título de la pestaña", () => {
     const html = pintar({ sesion: true, nombre: null }, "/estilos");
     expect(html).toMatch(/<a(?=[^>]*href="\/estilos")(?=[^>]*aria-current="page")/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<header class="cabecera[^"]*"[\s\S]*Estilos de edición[\s\S]*<\/header>/);
+    expect(html).toContain("<title>Estilos · Content Dashboard Maestria</title>");
   });
 
-  it("Front fácil: /versiones se llama «Editar» en el menú, la cabecera y la pestaña (en: «Edit»)", () => {
+  it("Front fácil: /versiones se llama «Editar» en la pestaña (en: «Edit»); D.7: sin entrada en el menú, marca «Vídeos»", () => {
     const html = pintar({ sesion: true, nombre: null }, "/versiones");
-    expect(html).toMatch(/<a(?=[^>]*href="\/versiones")(?=[^>]*aria-current="page")[^>]*>[\s\S]*?Editar[\s\S]*?<\/a>/);
-    expect(html).toMatch(/<header class="cabecera[^"]*"[\s\S]*Editar[\s\S]*<\/header>/);
+    expect(html).not.toContain('href="/versiones"');
+    expect(html).toMatch(/<a(?=[^>]*href="\/videos")(?=[^>]*aria-current="page")/);
+    expect(html).toContain("<title>Editar · ");
     expect(html).not.toMatch(/>Versiones</);
     expect(tituloDocumento("/versiones", null, (c) => traducir("es", c))).toBe("Editar · Content Dashboard Maestria");
     expect(tituloDocumento("/versiones", null, (c) => traducir("en", c))).toBe("Edit · Content Dashboard Maestria");
@@ -139,10 +140,13 @@ describe("CabeceraVista", () => {
     expect(pintar({ sesion: true, nombre: null }, "/videos")).not.toMatch(/<a(?=[^>]*href="\/guiones")(?=[^>]*aria-current="page")/);
   });
 
-  it("F1 (P4): Logs › Errores marca «Errores», no «Logs», y enseña el contador si hay errores", () => {
+  it("D.7: Logs y Logs › Errores marcan «Ajustes»; los errores sin arreglar los cuenta la campana, también en modo local", () => {
     const html = pintar({ sesion: true, nombre: null, errores: 3 }, "/logs", "errores");
-    expect(html).toMatch(/<a(?=[^>]*href="\/logs\?pestana=errores")(?=[^>]*aria-current="page")/);
-    expect(html).not.toMatch(/<a(?=[^>]*href="\/logs")(?=[^>]*aria-current="page")/);
+    for (const h of [html, pintar({ sesion: true, nombre: null }, "/logs")]) {
+      expect(h).toMatch(/<a(?=[^>]*href="\/ajustes")(?=[^>]*aria-current="page")/);
+      expect(h.match(/aria-current="page"/g)).toHaveLength(1);
+    }
+    expect(html).toContain('aria-label="Avisos: 3"');
     expect(html).toMatch(/class="num"[^>]*>3</);
     expect(pintar({ sesion: true, nombre: null, errores: 0 }, "/logs")).not.toContain('class="num"');
   });
@@ -155,7 +159,7 @@ describe("CabeceraVista", () => {
     expect(html).toMatch(/aria-label="Salir"/);
   });
 
-  it("F1: cabecera azul con el botón de tema y, para pantallas estrechas, el botón ☰ que abre el cajón", () => {
+  it("F1: cabecera con el botón de tema y, para pantallas estrechas, el botón ☰ que abre el cajón", () => {
     const html = pintar({ sesion: true, nombre: null }, "/videos");
     expect(html).toMatch(/aria-label="Tema: Oscuro/);
     expect(html).toMatch(/<button[^>]*aria-label="Abrir el menú"[^>]*aria-expanded="false"[^>]*aria-controls="lateral"/);
