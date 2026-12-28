@@ -18,6 +18,12 @@ import { guardarClave } from "@/lib/conexiones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import type Database from "better-sqlite3";
 
+// 6.3: la versión de la API de Zernio que usa la app, para probar «v2» sin cambiar la constante.
+const version_api = vi.hoisted(() => ({ actual: "v1" as "v1" | "v2" }));
+vi.mock("@/integraciones/zernio/cliente", async (importOriginal) =>
+  Object.defineProperty({ ...(await importOriginal<object>()) }, "API_ZERNIO", { get: () => version_api.actual, enumerable: true }),
+);
+
 const CLAVE = "zk_clave_de_prueba_reintento_1234";
 const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
 
@@ -95,6 +101,7 @@ async function fallidaPorLaRuta(): Promise<string> {
 }
 
 beforeEach(async () => {
+  version_api.actual = "v1";
   ({ db, datos } = prepararApp());
   olvidarTokens();
   reiniciarLimites();
@@ -225,5 +232,83 @@ describe("reintentar una publicación fallida por la ruta (FR-028b)", () => {
       expect(j.token_confirmacion).toBeUndefined();
     }
     expect(f.llamadas).toHaveLength(0);
+  });
+});
+
+describe("6.3: una publicación dudosa de v1 nunca se reenvía por v2", () => {
+  const api = (id: string) => (db.prepare("SELECT zernio_api FROM publicacion WHERE id = ?").get(id) as { zernio_api: string }).zernio_api;
+
+  /** Envío sin respuesta clara (500): queda pendiente, sin id y con su error. */
+  async function dudosaPorLaRuta(): Promise<string> {
+    const token = await tokenDe(await vistaPrevia({ version_id: version, cuenta_social_id: cuenta, tipo: "trial" }));
+    const r = await sinSimular(zernio(grabada(500, {})), () => confirmar(token));
+    expect((await r.json()).error.codigo).toBe("publicacion_incierta");
+    const l = await lista();
+    expect(l[0]).toMatchObject({ estado: "pendiente", reintentable: true });
+    return l[0].id;
+  }
+
+  /** «Reintentar» entero, como la pantalla: vista previa y, si da token, confirmar. Devuelve los envíos que llegaron a Zernio. */
+  async function reintentar(id: string, f = zernio(PUBLICADO)) {
+    const v = await sinSimular(zernio(PUBLICADO), () => vistaPrevia({ reintentar_id: id }));
+    const j = await v.json();
+    if (j.token_confirmacion) await sinSimular(f, () => confirmar(j.token_confirmacion));
+    return { envios: envios(f).length, status: v.status, error: j.error };
+  }
+
+  it("dudosa de v1 con la app en v2: 0 envíos, sin botón, y dice que se cree una publicación nueva", async () => {
+    const id = await dudosaPorLaRuta();
+    version_api.actual = "v2";
+    const r = await reintentar(id);
+    expect(r.envios).toBe(0);
+    expect(r.status).toBe(409);
+    expect(r.error).toMatchObject({ codigo: "en_duda_otra_version", mensaje: expect.stringMatching(/crea una publicación nueva/), mensaje_en: expect.stringMatching(/create a new post/) });
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente", reintentable: false });
+  });
+
+  it("un token de antes del cambio de versión tampoco la envía", async () => {
+    const id = await dudosaPorLaRuta();
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    version_api.actual = "v2";
+    const f = zernio(PUBLICADO);
+    expect((await sinSimular(f, () => confirmar(token))).status).toBe(409);
+    expect(envios(f)).toHaveLength(0);
+  });
+
+  it.each([
+    ["Zernio rechaza el reintento (429)", () => zernio(grabada(429, { error: "rate limit" }))],
+    ["no hay red al subir el vídeo", () => fetchFalso((metodo, url) => {
+      if (metodo === "GET" && url.pathname.endsWith("/v1/posts")) return grabada(200, { posts: [], pagination: { page: 1, pages: 1 } });
+      throw new TypeError("fetch failed");
+    })],
+  ])("la duda no se pierde: dudosa de v1 → reintento en v1 que falla (%s) → fallida → en v2, 0 envíos", async (_caso, falso) => {
+    const id = await dudosaPorLaRuta();
+    await reintentar(id, falso());
+    expect((await lista())[0]).toMatchObject({ id, estado: "fallida", reintentable: true });
+    await reintentar(id, falso()); // otra vez: la marca se conserva
+    version_api.actual = "v2";
+    expect((await reintentar(id)).envios).toBe(0);
+    expect((await lista())[0]).toMatchObject({ id, estado: "fallida", reintentable: false });
+  });
+
+  it.each(["sin_conexion: No hay red.", "duplicado (409): ya estaba"])("una fallida antigua de v1 con el error «%s» cuenta como dudosa", async (texto) => {
+    const id = await fallidaPorLaRuta();
+    db.prepare("UPDATE error_app SET texto = ? WHERE id = (SELECT error_id FROM publicacion WHERE id = ?)").run(texto, id);
+    version_api.actual = "v2";
+    expect((await reintentar(id)).envios).toBe(0);
+  });
+
+  it("un fallo claro de v1 (Zernio dijo que no) sí se reintenta en v2, una sola vez, y queda apuntada la v2", async () => {
+    const id = await fallidaPorLaRuta();
+    expect(api(id)).toBe("v1");
+    version_api.actual = "v2";
+    expect((await reintentar(id)).envios).toBe(1);
+    expect(api(id)).toBe("v2");
+    expect((await lista())[0]).toMatchObject({ id, estado: "publicada" });
+  });
+
+  it("con la misma versión, una dudosa se sigue pudiendo reintentar", async () => {
+    const id = await dudosaPorLaRuta();
+    expect((await reintentar(id)).envios).toBe(1);
   });
 });

@@ -20,6 +20,8 @@ import mejoresHorasGrabada from './grabadas/mejores-horas.json';
 import panelAnaliticasGrabada from './grabadas/panel-analiticas.json';
 
 export const BASE_ZERNIO = 'https://zernio.com/api';
+/** 6.3: la versión de la API con la que envía la app; se apunta en cada envío (publicacion.zernio_api, fijado.zernio_api). */
+export const API_ZERNIO: 'v1' | 'v2' = 'v1';
 /** FR-028b: margen para relojes desfasados al exigir que el duplicado sea posterior a la publicación. */
 export const MARGEN_DUPLICADO_MS = 2 * 60_000;
 /** Id del post de la grabada crear-post-programada.json (modo simulado, H43). */
