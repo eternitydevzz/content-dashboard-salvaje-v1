@@ -822,7 +822,7 @@ export function CPublicar() {
         </div>
       )}
 
-      {recientes.carga.fallo ? (
+      {!recientes.carga.cargando && recientes.carga.fallo ? (
         <AvisoFallo tipo={recientes.carga.fallo} reintentar={recientes.recargar} />
       ) : (
         <details className="mas mt">
