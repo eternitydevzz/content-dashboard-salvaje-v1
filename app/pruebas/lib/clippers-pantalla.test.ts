@@ -147,9 +147,9 @@ describe("ClipFichaCuerpo (verClipper)", () => {
 });
 
 describe("pantalla /clippers", () => {
-  it("ya no es la reserva: h1 solo para lectores, subtítulo y esqueleto mientras carga", () => {
+  it("ya no es la reserva: h1 a la vista (D.7), subtítulo y esqueleto mientras carga", () => {
     const h = renderToStaticMarkup(createElement(PaginaClippers));
-    expect(h).toMatch(new RegExp(`<h1[^>]*class="sr-only"[^>]*>${t("v2.nav.clippers")}</h1>`));
+    expect(h).toMatch(new RegExp(`<h1 id="titulo-pantalla">${t("v2.nav.clippers")}</h1>`));
     expect(h).toContain(`<p class="sub">${t("v2.f3b.sub")}</p>`);
     expect(h).not.toContain(t("pantalla.en_construccion"));
     expect(h).toMatch(/class="esqueleto/);

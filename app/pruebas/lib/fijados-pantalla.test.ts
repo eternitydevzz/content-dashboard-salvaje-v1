@@ -64,7 +64,7 @@ describe("bloc de frases", () => {
 describe("pantalla", () => {
   it("la página pinta la pantalla de fijados (ya no la reserva «en preparación»)", () => {
     const html = pintar(createElement(PaginaFijados));
-    expect(html).toContain(`<h1 id="titulo-pantalla" class="sr-only">${esc(es("v2.nav.fijados"))}</h1>`);
+    expect(html).toContain(`<h1 id="titulo-pantalla">${esc(es("v2.nav.fijados"))}</h1>`);
     expect(html).not.toContain(esc(es("pantalla.en_construccion")));
   });
 

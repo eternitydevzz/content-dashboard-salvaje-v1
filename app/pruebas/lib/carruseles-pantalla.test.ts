@@ -52,7 +52,7 @@ const detalle = (c: CarruselPublico) => pintar(createElement(DetalleCarrusel, { 
 describe("lista", () => {
   it("la pantalla tiene su título para lectores, el subtítulo, «Nuevo carrusel», el kit de marca y la lista cargando", () => {
     const html = pintar(createElement(KCarruseles));
-    expect(html).toContain(`<h1 id="titulo-pantalla" class="sr-only">${es("car.titulo")}</h1>`);
+    expect(html).toContain(`<h1 id="titulo-pantalla">${es("car.titulo")}</h1>`);
     expect(html).toContain(esc(es("car.sub")));
     expect(html).toContain(es("car.nuevo"));
     expect(html).toContain(es("car.marca.titulo"));
