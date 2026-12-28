@@ -82,29 +82,25 @@ export function KFichaCarrusel({
       <div key={k} className="min-w-0">
         <label className="et !mt-2.5" htmlFor={id}>{etiquetaCasilla(k, idioma)}</label>
         {k === "personaje" ? (
-          <select id={id} value={valor.trim().toLowerCase() === "no" ? "no" : "si"} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))}>
+          <select className="campo" id={id} value={valor.trim().toLowerCase() === "no" ? "no" : "si"} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))}>
             <option value="si">{t("car.si")}</option>
             <option value="no">{t("car.no")}</option>
           </select>
         ) : def?.larga ? (
-          <textarea id={id} rows={2} value={valor} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))} aria-describedby={def?.ayuda ? `${id}-ayuda` : undefined} />
+          <textarea className="campo !min-h-0" id={id} rows={2} value={valor} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))} aria-describedby={def?.ayuda ? `${id}-ayuda` : undefined} />
         ) : (
-          <input id={id} value={valor} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))} aria-describedby={def?.ayuda ? `${id}-ayuda` : undefined} />
+          <input className="campo" id={id} value={valor} onChange={(e) => cambiar(cambiarSlide(ficha, i, k, e.target.value))} aria-describedby={def?.ayuda ? `${id}-ayuda` : undefined} />
         )}
-        {def?.ayuda && <p id={`${id}-ayuda`} className="sub mt-1 text-[12px]">{t(def.ayuda)}</p>}
+        {def?.ayuda && <p id={`${id}-ayuda`} className="ay">{t(def.ayuda)}</p>}
       </div>
     );
   };
 
   return (
-    <section className="vidrio tarjeta flex min-w-0 flex-col gap-3" aria-labelledby="car-ficha-titulo" data-car-ficha>
-      <div className="fila">
-        <h2 id="car-ficha-titulo" className="text-lg font-semibold">{t("car.ficha")}</h2>
-        <span className="sp" />
-        {sucia && <span className="chip aviso">{t("car.sin_guardar")}</span>}
-      </div>
-      <p className="sub">{t("car.ficha_sub")}</p>
-      <p className="sub">{t("car.reglas_laminas")}</p>
+    <section className="flex min-w-0 flex-col gap-3" aria-label={t("car.ficha")} data-car-ficha>
+      <p className="s">{t("car.ficha_sub")}</p>
+      <p className="xs">{t("car.reglas_laminas")}</p>
+      {sucia && <p className="chip aviso self-start">{t("car.sin_guardar")}</p>}
 
       {carrusel.avisos_ficha.length > 0 ? (
         <div role="status" className="aviso-caja flex flex-col gap-1" data-car-avisos>
@@ -122,19 +118,19 @@ export function KFichaCarrusel({
 
       <form onSubmit={guardar} noValidate className="flex flex-col gap-3">
         <fieldset disabled={!editable || guardando} className="flex min-w-0 flex-col gap-3">
-          <fieldset className="rounded-[14px] border border-[var(--borde)] p-3">
+          <fieldset className="rounded-[var(--r-fila)] border border-[var(--borde)] p-4">
             <legend className="px-1 text-[13px] font-semibold">{t("car.cabecera")}</legend>
             <div className="grid gap-x-3 sm:grid-cols-2">
               {camposCabecera(ficha.cabecera).map((k) => (
                 <div key={k} className="min-w-0">
                   <label className="et !mt-1.5" htmlFor={`car-cab-${k}`}>{etiquetaCasilla(k, idioma)}</label>
                   {k === "fondo" ? (
-                    <select id="car-cab-fondo" value={fondo === "claro" ? "claro" : "oscuro"} onChange={(e) => cambiar(cambiarCabecera(ficha, "fondo", e.target.value))}>
+                    <select className="campo" id="car-cab-fondo" value={fondo === "claro" ? "claro" : "oscuro"} onChange={(e) => cambiar(cambiarCabecera(ficha, "fondo", e.target.value))}>
                       <option value="oscuro">{t("car.fondo_oscuro")}</option>
                       <option value="claro">{t("car.fondo_claro")}</option>
                     </select>
                   ) : (
-                    <input id={`car-cab-${k}`} value={ficha.cabecera[k] ?? ""} onChange={(e) => cambiar(cambiarCabecera(ficha, k, e.target.value))} />
+                    <input className="campo" id={`car-cab-${k}`} value={ficha.cabecera[k] ?? ""} onChange={(e) => cambiar(cambiarCabecera(ficha, k, e.target.value))} />
                   )}
                 </div>
               ))}
@@ -145,7 +141,7 @@ export function KFichaCarrusel({
             const o = original(i + 1);
             const { principales, mas } = casillasVisibles(s);
             return (
-              <fieldset key={i} className="rounded-[14px] border border-[var(--borde)] p-3" data-car-slide-ficha={i + 1}>
+              <fieldset key={i} className="rounded-[var(--r-fila)] border border-[var(--borde)] p-4" data-car-slide-ficha={i + 1}>
                 <legend className="px-1 text-[13px] font-semibold">{t("car.slide_n", { n: i + 1 })}</legend>
                 <div className={`grid gap-3 ${o ? "sm:grid-cols-[minmax(0,1fr)_104px]" : ""}`}>
                   <div className="min-w-0">
@@ -185,14 +181,13 @@ export function KFichaCarrusel({
 
         {editable && (
           <div className="fila">
-            <button type="button" className="btn btn-borde" disabled={guardando || ficha.slides.length >= MAX_LAMINAS} onClick={() => cambiar(anadirSlide(ficha))}>
-              <Plus aria-hidden="true" />
-              {t("car.anadir_slide")}
-            </button>
-            <span className="sp" />
-            <button className="btn btn-primario" data-car-guardar disabled={guardando || !sucia}>
+            <button className="btn btn-borde" data-car-guardar disabled={guardando || !sucia}>
               <Save aria-hidden="true" />
               {guardando ? t("car.guardando") : t("car.guardar")}
+            </button>
+            <button type="button" className="btn btn-texto" disabled={guardando || ficha.slides.length >= MAX_LAMINAS} onClick={() => cambiar(anadirSlide(ficha))}>
+              <Plus aria-hidden="true" />
+              {t("car.anadir_slide")}
             </button>
           </div>
         )}
