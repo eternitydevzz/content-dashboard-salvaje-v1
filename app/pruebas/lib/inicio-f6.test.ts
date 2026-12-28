@@ -144,7 +144,7 @@ describe("InicioVista", () => {
     const h = pintar(datos());
     expect(h).toContain("Lo que toca hoy");
     expect(h).toMatch(/<h1 class="sr-only">Inicio<\/h1>/);
-    expect(h).toMatch(/<details class="mas-datos[^"]*"><summary[^>]*>Más datos<\/summary>.*aria-labelledby="inicio-rendimiento"/);
+    expect(h).toMatch(/<details class="mas mas-datos"><summary[^>]*>.*Más datos.*<\/summary>.*aria-labelledby="inicio-rendimiento"/);
     expect(h).not.toContain("Vídeos subidos");
     expect(h).not.toContain('class="tarjeta vidrio kpi"');
     expect(h).not.toContain("inicio-competencia");
@@ -171,7 +171,7 @@ describe("InicioVista", () => {
   });
 
   it("sin nada que hacer ni trabajos: lo dice", () => {
-    const h = pintar(datos({ clips: [], galeria: [], trabajos: [] }));
+    const h = pintar(datos({ brutos: [{ id: "B1" }], clips: [], galeria: [galeriaDe(["publicado"])], trabajos: [] }));
     expect(h).toContain("Todo al día");
   });
 });

@@ -57,7 +57,7 @@ afterEach(() => {
 describe("Inicio local nuevo", () => {
   it("el trabajo en curso dice de qué vídeo es y lleva a él", () => {
     const d = pintar(datos());
-    const enlace = d.querySelector('section[aria-labelledby="inicio-hoy"] li a')!;
+    const enlace = d.querySelector('section[aria-labelledby="inicio-marcha"] li a')!;
     expect(enlace.textContent).toBe(ES("ini.hoy_trabajo_de", { trabajo: ES("f6.trabajo_reelkit"), video: "entrevista.mp4" }));
     expect(enlace.getAttribute("href")).toBe("/versiones?clip=K1");
     expect(d.querySelector('[role="progressbar"]')?.getAttribute("aria-label")).toBe(enlace.textContent);
@@ -68,10 +68,13 @@ describe("Inicio local nuevo", () => {
     expect(a?.getAttribute("href")).toBe("/versiones?clip=K2");
   });
 
-  it("orden: lo que toca hoy, Toca publicar, Objetivos de hoy y Más datos (plegado)", () => {
+  it("orden (D.7): el cartel, el camino, Objetivos de hoy, lo que está en marcha, lo pendiente y Más datos (plegado)", () => {
     const d = pintar(datos());
     const orden = [...d.querySelectorAll("section[aria-labelledby], details.mas-datos")].map((s) => s.getAttribute("aria-labelledby") ?? "mas-datos");
-    expect(orden.slice(0, 4)).toEqual(["inicio-hoy", "inicio-toca", "inicio-objetivos", "mas-datos"]);
+    expect(orden.slice(0, 6)).toEqual(["inicio-hoy", "inicio-camino", "inicio-objetivos", "inicio-marcha", "inicio-toca", "mas-datos"]);
+    // Un solo botón azul en toda la pantalla: el del cartel.
+    expect(d.querySelectorAll(".btn-primario")).toHaveLength(1);
+    expect(d.querySelectorAll(".cartel .btn")).toHaveLength(1);
     expect(d.querySelector("details.mas-datos")?.hasAttribute("open")).toBe(false);
     expect(d.querySelector('details.mas-datos [aria-labelledby="inicio-metas"]')).not.toBeNull();
   });
@@ -88,7 +91,8 @@ describe("Inicio local nuevo", () => {
 
   it("todas las metas cumplidas: «Metas de hoy cumplidas»", () => {
     const d = pintar(datos({ cuentas: [{ id: "CB", usuario: "cuenta.b", meta_trials_dia: 1 }] }));
-    expect(d.querySelector('section[aria-labelledby="inicio-toca"]')?.textContent).toContain(ES("ini.hoy_cumplidas"));
+    expect(d.querySelector('section[aria-labelledby="inicio-objetivos"]')?.textContent).toContain(ES("ini.hoy_cumplidas"));
+    expect(d.querySelector('section[aria-labelledby="inicio-toca"]')).toBeNull();
   });
 
   it("Objetivos de hoy: una fila por cuenta, tachada al cumplir, con desplegable de lo publicado y lo que falta", () => {
@@ -109,6 +113,58 @@ describe("Inicio local nuevo", () => {
     expect(s.textContent).toContain(ES("ini.hoy_obj_vacio"));
     expect(s.querySelector("a")?.getAttribute("href")).toBe("/cuentas");
     expect(d.querySelector('section[aria-labelledby="inicio-toca"]')).toBeNull();
+  });
+});
+
+describe("Inicio · el cartel y el camino (D.7)", () => {
+  const clip = (id: string, estado: string, primera_frase: string | null = null) => ({ id, estado, ediciones: 0, primera_frase });
+  const con = (clips: ReturnType<typeof clip>[], parcial: Partial<DatosInicio> = {}) =>
+    resumenInicio(datos({ trabajos: [], cuentas: [], galeria: [{ id: "B1", nombre: "entrevista.mp4", creado_en: "2026-12-18T10:00:00Z", clips }], ...parcial }), AHORA);
+
+  it("primero publicar, luego editar, luego lo ya editado y luego cortar; sin nada, todo al día", () => {
+    const de = (r: ReturnType<typeof con>) => [r.cartel?.tipo, r.cartel?.href];
+    expect(de(con([clip("K1", "sin_editar"), clip("K2", "versiones", "Sube el precio")]))).toEqual(["publicar", "/publicar?clip=K2"]);
+    expect(de(con([clip("K3", "editado"), clip("K1", "sin_editar")]))).toEqual(["editar", "/versiones?clip=K1"]);
+    expect(de(con([clip("K3", "editado")]))).toEqual(["editado", "/versiones?clip=K3"]);
+    expect(de(con([]))).toEqual(["cortar", "/videos?bruto=B1"]);
+    expect(de(con([clip("K4", "publicado")]))).toEqual(["al_dia", "/videos"]);
+  });
+
+  it("con metas, publica en la cuenta a la que le falta; con las metas cumplidas pasa a lo siguiente", () => {
+    const clips = [clip("K1", "sin_editar"), clip("K2", "versiones")];
+    expect(con(clips, { cuentas: datos().cuentas }).cartel?.href).toBe("/publicar?cuenta=CA&tipo=trial&clip=K2");
+    expect(con(clips, { cuentas: [{ id: "CB", usuario: "cuenta.b", meta_trials_dia: 1 }] }).cartel?.tipo).toBe("editar");
+  });
+
+  it("si no se pudo leer un dato no inventa el cartel ni los números", () => {
+    const r = con([], { galeria: null, publicaciones: null });
+    expect(r.cartel).toBeNull();
+    expect(r.camino).toEqual({ cortar: null, editar: null, publicar: null, programados: null, publicados: null });
+  });
+
+  it("el camino cuenta lo que espera en cada paso; lo que se está preparando no espera", () => {
+    const pub = (id: string, estado: string, publicada_en: string | null, extra = {}) => ({ id, estado, publicada_en, ...extra });
+    const r = con([clip("K1", "sin_editar"), clip("K2", "editado"), clip("K3", "versiones"), clip("K4", "editando")], {
+      brutos: [{ id: "B1" }, { id: "B2" }, { id: "B3" }],
+      trabajos: [{ id: "T1", tipo: "recortar", estado: "en_curso", progreso: 0.1, dominio: { bruto_id: "B3" } }],
+      publicaciones: [
+        pub("P1", "publicada", hoyIso(9)),
+        pub("P2", "publicada", "2026-11-20T10:00:00Z"),
+        pub("P3", "pendiente", "2026-12-21T10:00:00Z"),
+        pub("P4", "pendiente", "2027-01-21T10:00:00Z"),
+        pub("P5", "pendiente", "2026-12-21T10:00:00Z", { error: "dudosa" }),
+      ],
+    });
+    expect(r.camino).toEqual({ cortar: 1, editar: 2, publicar: 1, programados: 1, publicados: 1 });
+  });
+
+  it("primer día: subir el primer vídeo y lo que falta por conectar, sin camino ni cifras a cero", () => {
+    const d = pintar(datos({ brutos: [], clips: [], galeria: [], trabajos: [], cuentas: [], publicaciones: [], competencia: [] }));
+    expect(d.querySelector(".cartel a")?.getAttribute("href")).toBe("/videos");
+    expect(d.querySelector('[aria-labelledby="inicio-camino"]')).toBeNull();
+    expect(d.querySelector('[aria-labelledby="inicio-objetivos"]')).toBeNull();
+    const cosas = [...d.querySelectorAll('[aria-labelledby="inicio-listo"] li')];
+    expect(cosas.map((li) => li.querySelector("a")?.getAttribute("href") ?? null)).toEqual([null, "/cuentas", "/competencia"]);
   });
 });
 

@@ -158,8 +158,8 @@ export function GraficoVistasDia({ dias }: { dias: VistasDia[] }) {
         <BarChart data={dias} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="14%">
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4da3ff" />
-              <stop offset="100%" stopColor="#006ae9" />
+              <stop offset="0%" stopColor="var(--enfasis)" />
+              <stop offset="100%" stopColor="var(--primario)" />
             </linearGradient>
           </defs>
           <XAxis dataKey="dia" tickFormatter={(d: string) => String(Number(d.slice(8)))} axisLine={false} tickLine={false} tick={EJE} interval={0} />
@@ -194,8 +194,8 @@ export function PodioClippers({ top }: { top: { clave: string; nombre: string; v
           <li key={p.clave} className="min-w-0 max-w-24 flex-1" aria-label={t("v2.c1.top_aria", { p: i + 1, nombre: p.nombre, n: vistas })}>
             <div className="podio-col text-center text-xs" aria-hidden="true"><b className="block truncate text-[13px]">{p.nombre}</b><span className="sub block truncate">{t("v2.c1.top_vistas", { n: vistas })}</span>
               <div
-                className="mt-1.5 grid place-items-center rounded-[14px_14px_4px_4px] text-[22px] font-extrabold text-white"
-                style={{ height: ALTURA_PODIO[i], background: "linear-gradient(180deg,#006ae9,#004ba8)" }}
+                className="mt-1.5 grid place-items-center rounded-[14px_14px_4px_4px] text-[22px] font-extrabold text-[var(--sobre-primario,#fff)]"
+                style={{ height: ALTURA_PODIO[i], background: "var(--primario)" }}
               >
                 {i + 1}
               </div>
@@ -225,7 +225,7 @@ export function TablaClippersHoy({ filas, metas }: { filas: FilaClipperHoy[]; me
   const { t } = useIdioma();
   return (
     <div className="overflow-x-auto">
-      <table>
+      <table className="tabla">
         <thead>
           <tr>
             <th scope="col">{t("v2.f5a.col_clipper")}</th>
@@ -244,10 +244,10 @@ export function TablaClippersHoy({ filas, metas }: { filas: FilaClipperHoy[]; me
                   <b>{c.nombre}</b>
                 </div>
               </td>
-              <td>{c.cuentas}</td>
-              <td><Meta hecho={c.clips_hoy} meta={metas.clips} /></td>
-              <td><Meta hecho={c.trials_hoy} meta={metas.trials} /></td>
-              <td>{c.en_prueba ? <span className="chip aviso">{t("v2.c1.en_prueba")}</span> : <span className="chip ok">{t("v2.c1.con_check")}</span>}</td>
+              <td data-t={t("v2.c1.col_cuentas")}>{c.cuentas}</td>
+              <td data-t={t("v2.c1.col_clips_hoy")}><Meta hecho={c.clips_hoy} meta={metas.clips} /></td>
+              <td data-t={t("v2.c1.col_trials_hoy")}><Meta hecho={c.trials_hoy} meta={metas.trials} /></td>
+              <td data-t={t("v2.c1.col_estado")}>{c.en_prueba ? <span className="chip aviso">{t("v2.c1.en_prueba")}</span> : <span className="chip ok">{t("v2.c1.con_check")}</span>}</td>
             </tr>
           ))}
         </tbody>

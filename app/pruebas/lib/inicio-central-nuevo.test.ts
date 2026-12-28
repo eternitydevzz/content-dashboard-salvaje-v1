@@ -58,7 +58,7 @@ describe("HoyClipper e InicioEquipo: el Inicio nuevo arriba", () => {
     raiz = null;
   });
 
-  async function montar(componente: () => unknown) {
+  async function montar(componente: unknown, panel?: unknown, cola: unknown[] = []) {
     const urls: string[] = [];
     const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined });
@@ -77,6 +77,9 @@ describe("HoyClipper e InicioEquipo: el Inicio nuevo arriba", () => {
             sin_conexion: false,
           });
         if (url === "/api/trabajos") return json({ trabajos: [] });
+        if (url === "/api/brutos" || url === "/api/galeria") return json({ brutos: [] });
+        if (url === "/api/central/revision") return json({ cola });
+        if (url.startsWith("/api/central/panel") && panel) return json(panel);
         if (/^\/api\/central\/(hoy|panel)/.test(url)) return new Response(JSON.stringify({ error: { codigo: "sin_conexion", mensaje: "sin red" } }), { status: 503, headers: { "content-type": "application/json" } });
         return json({});
       }),
@@ -103,7 +106,12 @@ describe("HoyClipper e InicioEquipo: el Inicio nuevo arriba", () => {
   });
 
   it("el resto de roles: los bloques arriba y el panel de siempre dentro de «Más datos», plegado", async () => {
-    const { caja } = await montar(InicioEquipo);
+    const kpis = { subidos: 1, editados: 0, pegando: 0, vistas: 10, likes: 0, comentarios: 0, compartidos: 0, cuentas_activas: 1 };
+    const { caja } = await montar(InicioEquipo, {
+      rol: null, desde: "2026-12-19T00:00:00Z", hasta: "2026-12-19T15:00:00Z", kpis, umbral_pegando: 10000, por_red: [], por_clipper: [], por_cuenta: [], por_cliente: [], pegando: [],
+      objetivos: { clips_hoy: 0, trials_hoy: 0, meta_clips_dia: 1, meta_trials_dia: 1 }, periodo: "hoy", todos: false, solo_trial: false, kpis_antes: null, vistas_dia: [], top_clippers: [], clippers_hoy: null, actualizado_en: null,
+    });
+    for (let i = 0; i < 50 && !caja.querySelector("details.mas-datos"); i++) await act(async () => new Promise((r) => setTimeout(r, 5)));
     expect(caja.firstElementChild?.tagName).toBe("H1");
     expect(caja.querySelectorAll("h1")).toHaveLength(1);
     expect(caja.firstElementChild?.nextElementSibling?.getAttribute("aria-labelledby")).toBe("inicio-hoy");
@@ -112,6 +120,21 @@ describe("HoyClipper e InicioEquipo: el Inicio nuevo arriba", () => {
     expect(mas.querySelector("summary")?.textContent).toBe(ES("ini.hoy_mas_datos"));
     expect(caja.querySelector('[aria-labelledby="inicio-objetivos"]')!.compareDocumentPosition(mas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     caja.remove();
+  });
+
+  it("D.7 · quien dirige: el cartel es el envío que más espera; el cliente, compartir un vídeo y sin nada de publicar", async () => {
+    const envio = (id: string, nombre: string, creado_en: string) => ({ id, clipper: { id, nombre, en_prueba: true }, version_ids: ["V1", "V2"], creado_en });
+    const cola = [envio("E2", "Sara", "2026-12-19T14:00:00Z"), envio("E1", "Leo", "2026-12-19T09:00:00Z")];
+    const dirige = await montar(() => createElement(InicioEquipo, { rol: "director" }), undefined, cola);
+    for (let i = 0; i < 50 && !dirige.caja.querySelector(".cartel"); i++) await act(async () => new Promise((r) => setTimeout(r, 5)));
+    expect(dirige.caja.querySelector(".cartel h2")?.textContent).toContain("Leo");
+    expect(dirige.caja.querySelector(".cartel a")?.getAttribute("href")).toBe("/revision");
+    dirige.caja.remove();
+    const cliente = await montar(() => createElement(InicioEquipo, { rol: "usuario" }), undefined, cola);
+    expect(cliente.caja.querySelector(".cartel a")?.getAttribute("href")).toBe("/brutos");
+    expect(cliente.caja.querySelector('a[href^="/publicar"]')).toBeNull();
+    expect(cliente.urls.some((u) => u === "/api/central/revision")).toBe(false);
+    cliente.caja.remove();
   });
 });
 

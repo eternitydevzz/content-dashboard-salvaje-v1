@@ -28,7 +28,7 @@ const VACIAS: Record<string, unknown> = {
   "/api/competencia": { competencia: [{ id: "K1", usuario: "rival" }] },
   "/api/conexiones": { conexiones: [{ servicio: "claude", configurada: true }] },
   "/api/cuentas": { cuentas: [], versiones_listas: {} },
-  "/api/galeria": { brutos: [] },
+  "/api/galeria": { brutos: [{ id: "B1", nombre: null, creado_en: "2026-12-01T10:00:00Z", clips: [{ id: "C1", estado: "publicado", ediciones: 0 }] }] },
 };
 
 let raiz: Root | null = null;

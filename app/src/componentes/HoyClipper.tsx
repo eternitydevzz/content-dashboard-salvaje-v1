@@ -1,21 +1,20 @@
 "use client";
 // C2 · «Hoy» del clipper en modo central, como hoyClipper() de docs/maqueta-v2.html: aviso de lo que falta para la meta,
 // clips y Trial Reels de hoy, vistas y lo que cobra este mes, su estado (en prueba o con check) y sus últimos clips.
+// D.7 («inicio-clipper» de docs/maqueta-nueva.html): meta, cobro y pasos hasta publicar sin revisión, en una fila; debajo, lo último.
 // Los datos, de GET /api/central/hoy. Los demás roles siguen en InicioEquipo; el modo local, en Inicio.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Clapperboard, Eye, TriangleAlert, Wallet } from "lucide-react";
+import { Check, Clapperboard, TriangleAlert } from "lucide-react";
 import type { DatosHoyClipper, EstadoClip } from "@/app/api/central/hoy/datos";
 import type { ClaveTexto } from "@/i18n/textos";
 import { llamar } from "@/lib/llamar";
 import type { ErrorApi } from "@/lib/errores-ui";
 import { dinero, numero } from "@/lib/pagos-ui";
-import { Kpi } from "./CMetricas";
 import { BotonReintentar, useFalloRed } from "./Conexion";
 import { useIdioma } from "./Idioma";
-import { InicioHoyCentral } from "./Inicio";
-import { PubVideo } from "./PubVideo";
+import { Foto, InicioHoyCentral } from "./Inicio";
 
 const RED: Record<string, [string, string]> = { instagram: ["ig", "IG"], tiktok: ["tt", "TT"], youtube: ["yt", "YT"], facebook: ["fb", "FB"] };
 const NOMBRE_RED: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", facebook: "Facebook" };
@@ -49,14 +48,19 @@ function ConNegritas({ plantilla, partes }: { plantilla: string; partes: Record<
 function Meta({ rotulo, hecho, meta }: { rotulo: string; hecho: number; meta: number }) {
   const pct = meta > 0 ? Math.min(100, Math.round((hecho / meta) * 100)) : 100;
   return (
-    <div className="tarjeta vidrio kpi">
-      <div className="titulo-seccion">{rotulo}</div>
-      <b>
-        {hecho} / {meta}
-      </b>
-      <div className={`prog ${pct < 100 ? "aviso" : "ok"}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={rotulo}>
-        <i style={{ width: `${pct}%` }} />
-      </div>
+    <div className="fila mt !flex-nowrap">
+      <span
+        className="aro"
+        style={{ "--v": pct, ...(pct < 100 ? {} : { "--ca": "var(--ok)" }) } as React.CSSProperties}
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={rotulo}
+      >
+        {hecho}/{meta}
+      </span>
+      <b>{rotulo}</b>
     </div>
   );
 }
@@ -96,76 +100,70 @@ export function HoyClipperVista({ datos }: { datos: DatosHoyClipper }) {
   return (
     <>
       {(faltanClips > 0 || faltanTrials > 0) && (
-        <div className="alerta flex-wrap" role="status">
-          <TriangleAlert aria-hidden="true" className="size-5 flex-none" />
-          <span className="min-w-0 flex-1">
+        <div className="aviso-fila av" role="status">
+          <TriangleAlert aria-hidden="true" />
+          <span className="crece">
             {faltanClips > 0 && faltanTrials > 0 ? (
               <ConNegritas plantilla={t("v2.c2.faltan_los_dos")} partes={{ clips, trials }} />
             ) : (
               <ConNegritas plantilla={t("v2.c2.faltan_solo")} partes={{ que: faltanClips > 0 ? clips : trials }} />
             )}
           </span>
-          <Link href="/versiones" className="btn btn-primario btn-peq">
+          <Link href="/versiones" className="btn btn-borde btn-peq">
             <Clapperboard aria-hidden="true" />
             {t("v2.c2.editar_ahora")}
           </Link>
         </div>
       )}
-      <div className="rejilla g4">
-        <Meta rotulo={t("v2.c2.clips_hoy", { n: metas.meta_clips })} hecho={metas.clips} meta={metas.meta_clips} />
-        <Meta rotulo={t("v2.c2.trials_hoy", { n: metas.meta_trials })} hecho={metas.trials} meta={metas.meta_trials} />
-        <Kpi
-          icono={Eye}
-          rotulo={t("v2.c2.vistas_mes")}
-          valor={numero(mes.vistas, idioma)}
-          nota={variacion === null ? t("v2.c2.sin_mes_pasado") : t("v2.c2.vs_mes_pasado", { signo: variacion > 0 ? "+" : variacion < 0 ? "−" : "", n: Math.abs(variacion) })}
-          tono={variacion === null ? undefined : variacion < 0 ? "mal" : "ok"}
-        />
-        <Kpi icono={Wallet} rotulo={t("v2.c2.cobrar_mes")} valor={dinero(mes.importe, idioma)} nota={t("v2.c2.tarifa", { dinero: dinero(mes.tarifa, idioma) })} />
-      </div>
-      <div className="rejilla g2">
-        <section className="tarjeta vidrio" aria-labelledby="hoy-estado">
-          <h3 id="hoy-estado">{t("v2.c2.tu_estado")}</h3>
-          <p className="sub mb-3.5 mt-1">
+      <div className="tres">
+        <section className="caja" aria-labelledby="hoy-meta">
+          <h2 id="hoy-meta">{t("d7.inicio.meta_hoy")}</h2>
+          <Meta rotulo={t("v2.c2.clips_hoy", { n: metas.meta_clips })} hecho={metas.clips} meta={metas.meta_clips} />
+          <Meta rotulo={t("v2.c2.trials_hoy", { n: metas.meta_trials })} hecho={metas.trials} meta={metas.meta_trials} />
+        </section>
+        <section className="caja" aria-labelledby="hoy-cobrar">
+          <h2 id="hoy-cobrar">{t("d7.inicio.cobrar")}</h2>
+          <p className="cifra mt">{dinero(mes.importe, idioma)}</p>
+          <p className="xs mt-3">
+            {t("d7.inicio.cobrar_vistas", { n: numero(mes.vistas, idioma) })} {t("v2.c2.tarifa", { dinero: dinero(mes.tarifa, idioma) })}.
+          </p>
+          <p className="xs">{variacion === null ? t("v2.c2.sin_mes_pasado") : t("v2.c2.vs_mes_pasado", { signo: variacion > 0 ? "+" : variacion < 0 ? "−" : "", n: Math.abs(variacion) })}</p>
+          <Link className="btn btn-texto btn-peq -ml-3 mt-2" href="/pagos">{t("d7.inicio.ver_pagos")}</Link>
+        </section>
+        <section className="caja" aria-labelledby="hoy-estado">
+          <h2 id="hoy-estado">{t("d7.inicio.sin_revision")}</h2>
+          <p className="s mb-3 mt-2 text-[13px]">
             <span className={`chip ${conCheck ? "ok" : "aviso"}`}>{t(conCheck ? "v2.c2.con_check" : "v2.c2.en_prueba")}</span>{" "}
             {t(conCheck ? "v2.c2.con_check_sub" : "v2.c2.en_prueba_sub")}
           </p>
           <Pasos pasos={pasos} etiqueta={t("v2.c2.pasos")} />
         </section>
-        <section className="tarjeta vidrio" aria-labelledby="hoy-ultimos">
-          <h3 id="hoy-ultimos">{t("v2.c2.ultimos")}</h3>
-          {datos.clips.length === 0 ? (
-            <p className="sub mt-1.5">{t("v2.c2.ultimos_vacio")}</p>
-          ) : (
-            // Front fácil: la foto del gancho de cada clip (sin versión en este equipo, el color con la frase).
-            <ul className="pub3-galeria mt-3">
-              {datos.clips.map((c) => {
-                const nombre = c.titulo ?? (c.cuenta ? `@${c.cuenta}` : "—");
-                return (
-                  <li key={c.id}>
-                    <PubVideo
-                      id={c.id}
-                      poster={c.version_id ? `/api/versiones/${encodeURIComponent(c.version_id)}/poster` : null}
-                      frase={nombre}
-                      insignia={c.vistas === null ? undefined : numero(c.vistas, idioma)}
-                      esquina={<span className={ESTADO[c.estado].chip}>{t(ESTADO[c.estado].clave)}</span>}
-                      pie={
-                        <>
-                          <b title={nombre}>{nombre}</b>
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <Red red={c.red} />
-                            {c.cuenta && <span className="truncate">@{c.cuenta}</span>}
-                          </span>
-                        </>
-                      }
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
       </div>
+      <section className="caja" aria-labelledby="hoy-ultimos">
+        <h2 id="hoy-ultimos">{t("v2.c2.ultimos")}</h2>
+        {datos.clips.length === 0 ? (
+          <p className="s mt-2">{t("v2.c2.ultimos_vacio")}</p>
+        ) : (
+          <ul className="lista mt-2">
+            {datos.clips.map((c) => (
+              <li key={c.id}>
+                <span className="w-11 flex-none" aria-hidden="true">
+                  <Foto src={c.version_id ? `/api/versiones/${encodeURIComponent(c.version_id)}/poster` : null} />
+                </span>
+                <div className="crece">
+                  <b className="[overflow-wrap:anywhere]">{c.titulo ?? (c.cuenta ? `@${c.cuenta}` : "—")}</b>
+                  <p className="xs fila !gap-1.5">
+                    <Red red={c.red} />
+                    {c.cuenta && <span className="[overflow-wrap:anywhere]">@{c.cuenta}</span>}
+                    {c.vistas !== null && <span>· {t("v2.c1.top_vistas", { n: numero(c.vistas, idioma) })}</span>}
+                  </p>
+                </div>
+                <span className={ESTADO[c.estado].chip}>{t(ESTADO[c.estado].clave)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

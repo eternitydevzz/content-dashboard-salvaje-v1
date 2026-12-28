@@ -70,7 +70,7 @@ describe("Inicio tras la prueba real del 20-dic", () => {
     const clips = [{ id: "K1", estado: "sin_versiones", bruto_id: "B1" }] as DatosInicio["clips"];
     const r = resumenInicio(datos({ trabajos, clips }), AHORA);
     expect(r.trabajos.map((t) => t.id)).toEqual(["T1", "T5", "T4"]);
-    const filas = [...pintar(datos({ trabajos, clips })).querySelectorAll('section[aria-labelledby="inicio-hoy"] li .fila > :first-child')].map((x) => x.textContent);
+    const filas = [...pintar(datos({ trabajos, clips })).querySelectorAll('section[aria-labelledby="inicio-marcha"] li .fila > :first-child')].map((x) => x.textContent);
     expect(filas).toEqual(["Editando · IMG_3282.MOV · prueba reel", "Editando · IMG_3282.MOV · Albert explosivo", "Editando · IMG_3282.MOV · Reel cartas"]);
   });
 

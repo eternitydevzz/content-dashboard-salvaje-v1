@@ -14,5 +14,5 @@ export async function InicioCentral() {
   // Sin sesión, a la entrada desde el servidor: así no se pide el panel para recibir un 401.
   if (!leerSesion(token)) redirect("/bienvenida");
   const rol = clienteActivoDe(obtenerBase(), token!)?.rol_activo ?? null;
-  return rol === "clipper" ? <HoyClipper /> : <InicioEquipo />;
+  return rol === "clipper" ? <HoyClipper /> : <InicioEquipo rol={rol} />;
 }
