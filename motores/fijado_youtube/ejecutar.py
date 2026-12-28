@@ -14,7 +14,6 @@ Salida: `salida/fijado-01.jpg` … y `datos.fijados = [{n, frase, ruta}]`.
 """
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import sys

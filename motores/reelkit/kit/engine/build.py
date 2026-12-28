@@ -1,8 +1,8 @@
 """ReelKit build: spec.json -> HyperFrames project (index.html + compositions/*.html)."""
-import html, json, os, re, sys
+import html, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import Ctx, W, H, scene_html, pop, shake, html_limitado, logo_cierre, luminancia, cara_en_pantalla, desplazar
+from core import Ctx, W, H, scene_html, shake, html_limitado, logo_cierre, luminancia, cara_en_pantalla, desplazar
 from layers import LAYERS, CARD_TYPES, cursor_path
 import bg as bgmod
 import estilo  # PARCHE Maestria Clips: vocabulario de réplica (2026-12-14)

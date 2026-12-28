@@ -5,8 +5,8 @@ and returns (inner_html, js, css). Times inside L are ORIGINAL-clock seconds; lo
 them scene-local. The scene builder wraps each layer in <div class="layer" id=lid> and
 switches it on at L["in"] and off at L["out"].
 """
-import html, json, math, os, struct
-from core import W, SEL, HANDLES, CURSOR_SVG, pop, counter, shake, html_limitado
+import html, json, math, struct
+from core import SEL, HANDLES, CURSOR_SVG, pop, counter, shake, html_limitado
 
 
 def _t(v):
