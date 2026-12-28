@@ -83,9 +83,6 @@ export const es = {
   "v2.f2.pide_activa": "Ya tenías una invitación: tu cuenta está lista. Entra con tu email y tu contraseña.",
   // DECISIONES 3.8 (el cliente va en el enlace) y 2.3 (invitación por email pendiente)
   "v2.f2.pide_sin_enlace": "Para pedir acceso necesitas el enlace que te comparte un administrador o un director de tu equipo: así tu solicitud llega a quien lleva tu cliente. Pídeselo y ábrelo en esta app.",
-  "v2.f2.pide_inv_pendiente": "Ya tienes una invitación: abre el enlace del email que te enviamos.",
-  "v2.f2.pide_reenviar": "Reenviar el email",
-  "v2.f2.pide_reenviado": "Te hemos enviado otro email con el enlace para elegir tu contraseña. Mira también en spam.",
   "v2.f2.enlace_acceso": "Copiar enlace para pedir acceso",
   "v2.f2.enlace_acceso_copiado": "Enlace copiado. Compártelo con quien quieras que pida acceso a este cliente:",
   // Unirme a un servidor (R3, V2-FR-094)
@@ -204,9 +201,6 @@ export const en: typeof es = {
   "v2.f2.pide_enviada": "Request sent: an administrator will approve it. You will be told when you can sign in.",
   "v2.f2.pide_activa": "You already had an invitation: your account is ready. Sign in with your email and password.",
   "v2.f2.pide_sin_enlace": "To request access you need the link an administrator or director of your team shares with you: that way your request reaches whoever runs your client. Ask them for it and open it in this app.",
-  "v2.f2.pide_inv_pendiente": "You already have an invitation: open the link in the email we sent you.",
-  "v2.f2.pide_reenviar": "Resend the email",
-  "v2.f2.pide_reenviado": "We have sent you another email with the link to choose your password. Check your spam folder too.",
   "v2.f2.enlace_acceso": "Copy request-access link",
   "v2.f2.enlace_acceso_copiado": "Link copied. Share it with whoever you want to request access to this client:",
   "v2.f2.unirme_pregunta": "Have you been invited to a team?",
