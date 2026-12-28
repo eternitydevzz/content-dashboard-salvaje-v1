@@ -29,7 +29,7 @@
 --primario: #006ae9; --primario-2: #0070f8; --enfasis: #004ba8; --primario-suave: #e6f0fd; --marino: #0d1b46;
 --oro: #c98a12; --oro-suave: #fdf3dc; --ok: #06613c; --ok-suave: #e4f0eb; --mal: #a71c28; --mal-suave: #f8e9ea;
 --aviso: #774d00; --aviso-suave: #f6ecd9; --morado: #7847d8; --morado-suave: #efe8fc;
---sobre: rgb(13 50 120 / .1); --activo: #0d1b46; --activo-tx: #fff; --menu: rgb(255 255 255 / .86); --velo: rgb(11 26 51 / .5);
+--sobre: rgb(13 50 120 / .1); --activo: #0d1b46; --activo-tx: #fff; --velo: rgb(11 26 51 / .5);
 --c1: #0062d6; --c2: #6d3fd1; --c3: #b8286f; --c4: #a34a00;
 --sombra: 0 24px 60px -28px rgb(10 40 90 / .5); --desenfoque: 30px; --radio: 20px;
 --t-12: 12px; --t-13: 13px; --t-15: 15px; --t-18: 18px; --t-24: 24px; --t-34: 34px; --t-46: 46px;
@@ -43,7 +43,7 @@ color-scheme: light;
 --texto: #eef2f8; --texto-2: #b9c5e0; --texto-3: #9aa8ca; --primario: #006ae9; --primario-2: #0070f8; --enfasis: #4da3ff; --primario-suave: #142641;
 --oro: #e5ac35; --oro-suave: #2a2210; --ok: #3ddc97; --ok-suave: #112b2f; --mal: #ff8595; --mal-suave: #2c1d2e; --aviso: #f5b942; --aviso-suave: #292624;
 --morado: #a07cf5; --morado-suave: #221634;
---sobre: rgb(150 180 255 / .13); --activo: #fff; --activo-tx: #06142e; --menu: rgb(6 10 21 / .92); --velo: rgb(2 4 10 / .72);
+--sobre: rgb(150 180 255 / .13); --activo: #fff; --activo-tx: #06142e; --velo: rgb(2 4 10 / .72);
 --c1: #4da3ff; --c2: #b794ff; --c3: #ff8fc0; --c4: #ffa05c;
 --sombra: 0 24px 60px -24px rgb(0 0 0 / .8);
 color-scheme: dark;
@@ -153,19 +153,17 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 6px 16px -6px rgb(13 27 70 / 
 .logo-propio > img { width: 82%; height: 82%; object-fit: contain; display: block; }
 .logo-propio[data-tono="fondo"] > img { width: 94%; height: 94%; }
 
-/* estructura (F1, D.7): menú lateral fijo con los nombres a la vista desde 1024 px; por debajo va en un cajón (☰). */
+/* estructura (F1): menú lateral. Flota desde 1024 px (bloque 5B.4); por debajo va en un cajón (☰). */
 .app { display: flex; gap: 16px; padding: 12px; min-height: 100dvh; }
 .app.app-sin-sesion { display: block; max-width: 1200px; margin: 0 auto; }
-.lateral { display: flex; flex-direction: column; padding: 14px 10px 12px; border-radius: 24px; border: 1px solid var(--borde); background: var(--solido); }
-.marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 14px; line-height: 1.15; }
+.lateral { display: flex; flex-direction: column; padding: 18px 12px 12px; border-radius: 26px; border: 1px solid var(--borde); background: var(--solido); }
+.marca { display: flex; align-items: center; gap: 11px; padding: 2px 8px 14px; }
 .marca b { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-.nav { flex: 1; min-height: 0; overflow: auto; padding: 2px; scrollbar-width: none; }
-.nav .grupo { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 10px 10px 4px; font-size: 13px; font-weight: 600; text-align: left; color: var(--texto-3); }
-.nav .grupo svg.lucide { width: 16px; height: 16px; transition: transform .2s var(--curva); }
-.nav .grupo[aria-expanded="false"] svg.lucide { transform: rotate(-90deg); }
-.nav .grupo:hover { color: var(--texto); }
-.nav .m-pie { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--borde); }
-.nav a { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border-radius: 12px; color: var(--texto-2); font-weight: 500; transition: background .2s, color .2s; }
+.nav { flex: 1; overflow: auto; padding-right: 2px; scrollbar-width: none; }
+.nav .grupo { font-size: 13px; font-weight: 600; color: var(--texto-3); margin: 14px 12px 6px; }
+/* Ajustes, aparte al final, con su raya. */
+.nav .m-pie { margin: 8px 12px 0; height: 9px; background: linear-gradient(var(--borde-fuerte) 0 0) 0 0 / 100% 1px no-repeat; }
+.nav a { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 12px; color: var(--texto-2); font-weight: 500; transition: background .2s, color .2s; }
 .nav a:hover { background: var(--sobre); color: var(--texto); }
 .nav a.on { background: var(--activo); color: var(--activo-tx); font-weight: 600; }
 .nav :focus-visible { outline-offset: -2px; }
@@ -175,7 +173,7 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 6px 16px -6px rgb(13 27 70 / 
 .yo > .basis-full { height: 0; }
 .yo small { display: block; color: var(--texto-3); font-size: 12px; }
 /* 5B.9 · «by Maestria», fijo: pie del menú y carga. */
-.firma { margin-top: 8px; font: 500 12px var(--sans); letter-spacing: 0; text-transform: none; text-indent: 0; text-align: center; color: var(--texto-3); }
+.firma { margin-top: 8px; font: 500 10.5px var(--sans); letter-spacing: 0; text-transform: none; text-indent: 0; text-align: center; color: var(--texto-3); }
 .ava { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex: none; background: var(--primario-suave); color: var(--enfasis); }
 .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--texto-2); flex: none; }
 .ic:hover:not(:disabled) { background: var(--sobre); color: var(--texto); }
@@ -233,9 +231,24 @@ transform: translateX(calc(-100% - 20px)); visibility: hidden; transition: trans
 .paleta-pie > [aria-hidden="true"] { display: none; }
 }
 
-/* D.7 · Menú fijo: 236 px con los nombres siempre a la vista. Va en la fila de .app, así el contenido deja su hueco solo. */
+/* 5B.4 · Menú flotante (el «dock» de la marca): 72 px con solo los iconos y 240 px con el ratón encima o con el foco del teclado
+   dentro, por encima del contenido. Lo de dentro mide siempre lo mismo y el menú lo recorta: al abrir nada cambia de sitio. */
 @media (min-width: 1024px) {
-.lateral { position: sticky; top: 12px; z-index: 40; flex: none; align-self: flex-start; width: 236px; height: calc(100dvh - 24px); background: var(--menu); }
+.app:not(.app-sin-sesion) { padding-left: 100px; }
+.lateral { position: fixed; top: 12px; bottom: 12px; left: 12px; z-index: 40; width: 72px; overflow: clip; transition: width .3s cubic-bezier(.22, 1, .36, 1); }
+.lateral:is(:hover, :has(:focus-visible)) { width: 240px; }
+.lateral > * { width: 214px; }
+.lateral .marca { padding-inline: 3px 8px; }
+/* Cabe entera también con el menú cerrado. */
+.lateral .firma { width: 70px; margin-left: -12px; margin-top: auto; padding-top: 8px; white-space: nowrap; }
+.lateral .nav a { min-height: 40px; padding-inline: 14px 12px; white-space: nowrap; transition: width .3s cubic-bezier(.22, 1, .36, 1), background .2s, color .2s; }
+.lateral .yo { padding-inline: 4px 8px; }
+.lateral :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { transition: opacity .2s; }
+.lateral:not(:hover):not(:has(:focus-visible)) :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { opacity: 0; }
+.lateral:not(:hover):not(:has(:focus-visible)) .yo { background: none; border-color: transparent; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav .grupo { color: transparent; background: linear-gradient(var(--borde-fuerte) 0 0) 0 50% / 22px 1px no-repeat; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav .m-pie { background-size: 22px 1px; }
+.lateral:not(:hover):not(:has(:focus-visible)) .nav a { position: relative; width: 46px; }
 }
 
 /* datos */
@@ -339,8 +352,8 @@ background: radial-gradient(1100px 640px at 82% -10%, color-mix(in srgb, var(--p
 
 /* Accesibilidad: reducir transparencia y movimiento (FR-042). */
 @media (prefers-reduced-transparency: reduce) {
-:root { --panel: #fff; --panel-2: #f7f9fd; --solido: #fff; --menu: #fff; }
-:root.dark { --panel: #101a38; --panel-2: #16224a; --solido: #14203f; --menu: #101a38; }
+:root { --panel: #fff; --panel-2: #f7f9fd; --solido: #fff; }
+:root.dark { --panel: #101a38; --panel-2: #16224a; --solido: #14203f; }
 .vidrio { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cabecera::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--fondo); }
 .capa { -webkit-backdrop-filter: none; backdrop-filter: none; }

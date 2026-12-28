@@ -1,10 +1,10 @@
 "use client";
-// Marco de la app (D.7, como docs/maqueta-nueva.html): con sesión, menú lateral fijo con los nombres a la vista + barra de arriba
+// Marco de la app (D.7, como docs/maqueta-nueva.html): con sesión, menú lateral flotante (5B.4) + barra de arriba
 // (buscador, tema, avisos y ayuda); por debajo de 1024 px el menú va en un cajón que abre ☰. Sin sesión, solo una barra con el logo, el idioma y el tema.
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, CircleHelp, LogOut, Menu, Settings, X } from "lucide-react";
+import { CircleHelp, LogOut, Menu, Settings, X } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { ZONA_APP } from "@/lib/fechas";
 import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
@@ -116,8 +116,8 @@ function LogoMarca({ ruta }: { ruta: string }) {
     };
   }, [ruta, aviso, ponerMarca]);
   // El de Maestria (F0): la M blanca sobre el cuadro azul de la maqueta (clase logo-maestria en globals.css).
-  if (marca.logo === MARCA_MAESTRIA.logo) return <LogoMaestria className="h-9 w-9" />;
-  return <LogoPropio src={marca.logo} className="h-9 w-9" onError={() => ponerMarca({ ...marca, logo: MARCA_MAESTRIA.logo }, false)} />;
+  if (marca.logo === MARCA_MAESTRIA.logo) return <LogoMaestria className="h-10 w-10" />;
+  return <LogoPropio src={marca.logo} className="h-10 w-10" onError={() => ponerMarca({ ...marca, logo: MARCA_MAESTRIA.logo }, false)} />;
 }
 
 /** Logo por defecto de Maestria (F0): la M blanca sobre el cuadro azul degradado de docs/maqueta-v1.html (clase logo-maestria). */
@@ -355,52 +355,34 @@ function bloquesDe(rol: Rol | undefined): { sueltos: EnlaceNav[]; grupos: GrupoN
   return { sueltos, grupos };
 }
 
-/** Quien dirige tiene muchas entradas: sus grupos empiezan cerrados, como en la maqueta (menos el de la pantalla abierta). */
-const CON_GRUPOS_CERRADOS: readonly Rol[] = ["superadmin", "admin", "director"];
-
 function MenuLateral({ rol, activo }: { rol?: Rol; activo: string | null }) {
+  const { t } = useIdioma();
   const { sueltos, grupos } = bloquesDe(rol);
   const enlace = (e: EnlaceNav) => <EnlaceLateral key={e.href} e={e} activo={activo === e.href} />;
   return (
     <>
       {sueltos.map(enlace)}
       {grupos.map((g) => (
-        <GrupoLateral key={`${rol}-${g.clave}`} clave={g.clave} abiertoAlEmpezar={!rol || !CON_GRUPOS_CERRADOS.includes(rol)} tieneActivo={g.enlaces.some((e) => e.href === activo)}>
+        <div key={g.clave} role="group" aria-labelledby={`grupo-${g.clave}`}>
+          <p id={`grupo-${g.clave}`} className="grupo">{t(g.clave)}</p>
           {g.enlaces.map(enlace)}
-        </GrupoLateral>
+        </div>
       ))}
-      <div className="m-pie">{enlace(AJUSTES)}</div>
+      <div className="m-pie" aria-hidden="true" />
+      {enlace(AJUSTES)}
     </>
   );
 }
 
-/** Un grupo del menú, que se abre y se cierra. Al entrar en una de sus pantallas se abre solo. */
-function GrupoLateral({ clave, abiertoAlEmpezar, tieneActivo, children }: { clave: ClaveTexto; abiertoAlEmpezar: boolean; tieneActivo: boolean; children: React.ReactNode }) {
-  const { t } = useIdioma();
-  const [abierto, setAbierto] = useState(abiertoAlEmpezar || tieneActivo);
-  useEffect(() => {
-    if (tieneActivo) setAbierto(true);
-  }, [tieneActivo]);
-  const id = `grupo-${clave}`;
-  return (
-    <div role="group" aria-labelledby={id}>
-      <button type="button" id={id} className="grupo" aria-expanded={abierto} aria-controls={`${id}-lista`} onClick={() => setAbierto(!abierto)}>
-        {t(clave)}
-        <ChevronDown aria-hidden="true" />
-      </button>
-      <div id={`${id}-lista`} hidden={!abierto}>{children}</div>
-    </div>
-  );
-}
-
-/** Un enlace del menú lateral, con su icono y su nombre. */
+/** Un enlace del menú lateral. Con el menú cerrado (5B.4) solo se ve el icono; aria-label lleva siempre el nombre. */
 function EnlaceLateral({ e, activo }: { e: EnlaceNav; activo: boolean }) {
   const { t } = useIdioma();
   const Icono = e.icono;
+  const nombre = t(e.clave);
   return (
-    <Link href={e.href} aria-current={activo ? "page" : undefined} className={activo ? "on" : undefined}>
-      <Icono aria-hidden="true" />
-      <span className="txt">{t(e.clave)}</span>
+    <Link href={e.href} aria-current={activo ? "page" : undefined} className={activo ? "on" : undefined} aria-label={nombre}>
+      <Icono />
+      <span className="txt">{nombre}</span>
     </Link>
   );
 }
@@ -505,7 +487,7 @@ export function CabeceraVista({
       {conMarco ? (
         <aside id="lateral" ref={lateral} className={`lateral vidrio${abierto ? " abierta" : ""}`}>
           <div className="marca">
-            <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5" aria-label={nombre} data-de-marca>
+            <Link href="/" className="flex min-w-0 flex-1 items-center gap-[11px]" aria-label={nombre} data-de-marca>
               <LogoMarca ruta={ruta} />
               <b className="txt line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{nombre}</b>
             </Link>

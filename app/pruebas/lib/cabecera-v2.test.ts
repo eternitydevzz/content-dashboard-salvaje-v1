@@ -80,14 +80,6 @@ describe("barra lateral por rol", () => {
     }
   });
 
-  it("D.7: los grupos de quien dirige empiezan cerrados, menos el de la pantalla abierta; los demás, abiertos", () => {
-    const grupos = (html: string) => [...html.matchAll(/class="grupo" aria-expanded="(\w+)"/g)].map((m) => m[1]);
-    expect(grupos(pintar({ ...base, rol: "director" }))).toEqual(["false", "false", "false", "false"]);
-    expect(grupos(pintar({ ...base, rol: "director" }, "/versiones"))).toEqual(["false", "true", "false", "false"]);
-    expect(grupos(pintar({ ...base, rol: "clipper" }))).toEqual(["true", "true", "true", "true"]);
-    expect(grupos(pintar(base))).toEqual(["true", "true", "true"]);
-  });
-
   it("§6.3: una pantalla fuera del menú del rol dice «Tu rol no tiene esta pantalla» con enlace a Inicio, sin montar la pantalla", () => {
     const html = pintar({ ...base, rol: "clipper" }, "/clientes");
     expect(html).toContain("Tu rol no tiene esta pantalla");

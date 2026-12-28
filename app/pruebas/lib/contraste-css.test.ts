@@ -122,8 +122,8 @@ describe.each([
       mide(de("--texto-3"), de(s), `--texto-3 sobre ${s}`);
     }
   });
-  it("menú: nombres y grupos sobre --menu; lo elegido, --activo-tx sobre --activo", () => {
-    const menu = alfa(modo, "--menu", fondo);
+  it("menú: nombres y grupos sobre --solido; lo elegido, --activo-tx sobre --activo", () => {
+    const menu = de("--solido");
     for (const v of ["--texto-2", "--texto-3"]) mide(de(v), menu, v);
     mide(de("--texto"), alfa(modo, "--sobre", menu), "al pasar el ratón");
     const [activo, letra] = modo === CLARO ? ["#0d1b46", "#ffffff"] : ["#ffffff", "#06142e"];
