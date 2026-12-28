@@ -9,6 +9,8 @@ export interface MarcaApp {
 }
 
 export const MARCA_MAESTRIA: MarcaApp = { nombre: "Content Dashboard Maestria", logo: "/marca/logo.png", color: "#0070f8", propia: false };
+/** 5B.9 · Firma fija, igual en los dos idiomas: ni es un texto de i18n ni la cambia la marca del cliente. */
+export const FIRMA = "by Maestria";
 /** El nombre con el que se crea la marca de una cuenta nueva (sesion): no lo ha puesto el cliente. */
 const NOMBRE_DE_SERIE = "Maestria";
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -16,7 +16,7 @@ import { enlacesDe, menuDe, sinMontar, type ItemMenu } from "./navegacion-v2";
 import { OnboardingV2 } from "./OnboardingV2";
 import { Buscador } from "./Buscador";
 import { SelectorCliente } from "./EqClientes";
-import { MARCA_MAESTRIA, marcaApp, type MarcaApp } from "@/lib/marca-app";
+import { FIRMA, MARCA_MAESTRIA, marcaApp, type MarcaApp } from "@/lib/marca-app";
 import { ROLES, type Rol } from "@/lib/central/tipos";
 import { puede } from "@/lib/permisos";
 
@@ -526,6 +526,7 @@ export function CabeceraVista({
               {menuRol && <OnboardingV2 automatico />}
             </>
           )}
+          <p className="firma">{FIRMA}</p>
         </aside>
       ) : null}
       {abierto ? <div className="fondo-cajon" aria-hidden="true" onClick={cerrarCajon} /> : null}

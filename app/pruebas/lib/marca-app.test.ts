@@ -6,7 +6,7 @@ import path from "node:path";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TEXTOS, traducir } from "@/i18n/textos";
-import { CLAVE_MARCA, MARCA_MAESTRIA, SCRIPT_MARCA, aplicarMarca, guardarMarcaApp, leerMarcaApp, luzDe, marcaApp, textoSobre } from "@/lib/marca-app";
+import { CLAVE_MARCA, FIRMA, MARCA_MAESTRIA, SCRIPT_MARCA, aplicarMarca, guardarMarcaApp, leerMarcaApp, luzDe, marcaApp, textoSobre } from "@/lib/marca-app";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, replace() {} }) }));
 const { ProveedorIdioma } = await import("@/componentes/Idioma");
@@ -149,6 +149,10 @@ describe("la marca en la app", () => {
     expect(raizHtml.style.getPropertyValue("--sobre-primario")).toBe("#000000");
     expect(caja.querySelector(".fondo")).not.toBeNull();
     expect(caja.querySelector(".bandera")).toBeNull();
+    // 5B.9: la firma es fija, también con marca propia completa: pie del menú y carga.
+    expect(FIRMA).toBe("by Maestria");
+    expect(caja.querySelector("aside > .firma:last-child")!.textContent).toBe(FIRMA);
+    expect(caja.querySelector(".carga.entera .firma")!.textContent).toBe(FIRMA);
     expect(leerMarcaApp(localStorage)).toMatchObject({ nombre: "Estudio Ana", propia: true });
   });
 
