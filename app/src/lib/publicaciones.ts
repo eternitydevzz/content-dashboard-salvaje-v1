@@ -12,7 +12,7 @@ import { leerSecreto, simulando } from "./conexiones";
 import { registrarError } from "./registro";
 import { nuevoId } from "./ulid";
 import { ahoraIso, fechaHoraLocal } from "./fechas";
-import { crearClienteZernio, horaPublicacion, type PostZernio, type ResultadoPublicacion } from "@/integraciones/zernio/cliente";
+import { API_ZERNIO, crearClienteZernio, horaPublicacion, type PostZernio, type ResultadoPublicacion } from "@/integraciones/zernio/cliente";
 import { seguirPublicacion } from "./estado-publicacion";
 import { traducirErrorZernio, accionDeCodigoZernio } from "./errores-zernio";
 import { ErrorIntegracion, type Fetch } from "@/integraciones/comun/http";
@@ -29,6 +29,7 @@ import { huella as huellaSesion } from "./sesion";
 import { descripcionPorRed, type RedSocial } from "./descripciones";
 import { textoDelJugoParaVersion } from "./jugo";
 import type { Rol } from "./central/tipos";
+import { traducir } from "@/i18n/textos";
 
 const MIN = 60_000;
 const DIAS_ENTRE_REPETICIONES = 4;
@@ -316,13 +317,16 @@ export function prepararPublicacion(
   const reintentar_id = texto(cuerpo.reintentar_id) ?? null;
   if (reintentar_id) {
     const previa = db
-      .prepare("SELECT version_id, carrusel_id, cuenta_social_id, tipo, estado, zernio_post_id, error_id, publicada_en FROM publicacion WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL")
-      .get(reintentar_id, marca_id) as { version_id: string | null; carrusel_id: string | null; cuenta_social_id: string; tipo: string; estado: string; zernio_post_id: string | null; error_id: string | null; publicada_en: string | null } | undefined;
+      .prepare("SELECT version_id, carrusel_id, cuenta_social_id, tipo, estado, zernio_post_id, zernio_api, error_id, (SELECT texto FROM error_app WHERE id = error_id) AS error, publicada_en FROM publicacion WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL")
+      .get(reintentar_id, marca_id) as { version_id: string | null; carrusel_id: string | null; cuenta_social_id: string; tipo: string; estado: string; zernio_post_id: string | null; zernio_api: string | null; error_id: string | null; error: string | null; publicada_en: string | null } | undefined;
     if (!previa) throw new ErrorApiLocal("no_encontrado", "No existe esa publicación.", 404, { mensaje_en: "That post does not exist." });
     if (!reintentable(previa)) {
       throw new ErrorApiLocal("no_reintentable", "Solo se pueden reintentar las publicaciones fallidas o las que quedaron dudosas.", 409, {
         mensaje_en: "Only failed posts or posts left in doubt can be retried.",
       });
+    }
+    if (!puedeReenviarse({ zernio_api: previa.zernio_api, dudosa: esDudosa(previa) }, API_ZERNIO)) {
+      throw new ErrorApiLocal("en_duda_otra_version", traducir("es", "h9.en_duda_otra_version"), 409, { mensaje_en: traducir("en", "h9.en_duda_otra_version") });
     }
     if (enVuelo.has(reintentar_id)) throw new ErrorApiLocal("en_envio", "Esa publicación se está enviando ahora mismo. Espera a que termine.", 409, { mensaje_en: EN_ENVIO_EN });
     // Un reintento repite exactamente lo que se intentó.
@@ -611,6 +615,23 @@ export function reintentable(p: { estado: string; zernio_post_id: string | null;
   return p.estado === "fallida" || (p.estado === "pendiente" && p.zernio_post_id === null && p.error_id !== null);
 }
 
+/** 6.3: va delante del error (que se recorta por el final) cuando un reintento falla y un envío anterior quedó en duda. */
+export const MARCA_EN_DUDA = "[Envío anterior en duda / Earlier send in doubt] ";
+
+/**
+ * 6.3: ¿pudo llegar a Zernio sin que lo sepamos? Pendiente sin id, o fallida que no apareció en 24 h o lleva la marca.
+ * `sin_conexion` y `duplicado`: así quedaban, antes de la marca, los reintentos fallidos que podían tapar una duda.
+ */
+function esDudosa(p: { estado: string; zernio_post_id: string | null; error: string | null }): boolean {
+  if (p.estado === "pendiente") return p.zernio_post_id === null;
+  return p.estado === "fallida" && !!p.error && (p.error === ERROR_DUDOSA_NO_APARECE || p.error.startsWith(MARCA_EN_DUDA) || /^(sin_conexion|duplicado)\b/.test(p.error));
+}
+
+/** 6.3: la clave contra duplicados no vale de una versión de la API a otra: lo dudoso solo se reenvía con la suya. */
+export function puedeReenviarse(fila: { zernio_api: string | null; dudosa: boolean }, api: "v1" | "v2"): boolean {
+  return !fila.dudosa || fila.zernio_api === api;
+}
+
 /** Reglas FR-031 contra lo ya publicado o pendiente en esa cuenta. Devuelve avisos (y en inglés, regla 36); si se incumple, lanza. */
 function comprobarReglas(
   db: Database.Database,
@@ -846,7 +867,8 @@ async function publicarEnZernio(
   const reintento = p.pedido.reintentar_id;
   const id = reintento ?? nuevoId();
   // T4: cómo estaba antes del reintento (si estaba en el central como programada, al fallar sube como fallida).
-  const antes = reintento ? (db.prepare("SELECT estado, publicada_en FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null } | undefined) : undefined;
+  const antes = reintento ? (db.prepare("SELECT estado, publicada_en, zernio_post_id, (SELECT texto FROM error_app WHERE id = error_id) AS error FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null; zernio_post_id: string | null; error: string | null } | undefined) : undefined;
+  const marca = antes && esDudosa(antes) ? MARCA_EN_DUDA : ""; // 6.3: que este fallo no tape la duda del envío anterior
   if (enVuelo.has(id)) throw new ErrorApiLocal("en_envio", "Esa publicación se está enviando ahora mismo.", 409, { mensaje_en: EN_ENVIO_EN });
   enVuelo.add(id);
   let archivo = p.ruta_absoluta;
@@ -886,14 +908,14 @@ async function publicarEnZernio(
       if (hallada) return guardarHallada(hallada);
       volverAComprobarReglas(db, p, opciones.externas);
       // actualizado_en = el último envío: desde ahí cuentan los plazos de resolverDudosas.
-      db.prepare("UPDATE publicacion SET estado = 'pendiente', error_id = NULL, publicada_en = ?, texto = ?, actualizado_en = ? WHERE id = ?").run(p.pedido.programada_para, p.pedido.texto, ahoraIso(), id);
+      db.prepare("UPDATE publicacion SET estado = 'pendiente', error_id = NULL, publicada_en = ?, texto = ?, zernio_api = ?, actualizado_en = ? WHERE id = ?").run(p.pedido.programada_para, p.pedido.texto, API_ZERNIO, ahoraIso(), id);
     } else {
       volverAComprobarReglas(db, p, opciones.externas);
       const ahora = ahoraIso();
       db.prepare(
-        `INSERT INTO publicacion (id, marca_id, persona_id, version_id, carrusel_id, cuenta_social_id, tipo, estado, publicada_en, texto, creado_en, actualizado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?, ?, ?)`,
-      ).run(id, ids.marca_id, ids.persona_id, p.pedido.version_id, p.pedido.carrusel_id, p.pedido.cuenta_social_id, p.pedido.tipo, p.pedido.programada_para, p.pedido.texto, ahora, ahora);
+        `INSERT INTO publicacion (id, marca_id, persona_id, version_id, carrusel_id, cuenta_social_id, tipo, estado, publicada_en, texto, zernio_api, creado_en, actualizado_en)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?, ?, ?, ?)`,
+      ).run(id, ids.marca_id, ids.persona_id, p.pedido.version_id, p.pedido.carrusel_id, p.pedido.cuenta_social_id, p.pedido.tipo, p.pedido.programada_para, p.pedido.texto, API_ZERNIO, ahora, ahora);
     }
 
     const anotarError = (detalle: string): string => {
@@ -903,7 +925,7 @@ async function publicarEnZernio(
     };
     /** A2: `accion` (y su `mensaje_en`) cuando Zernio dio un código conocido: la pantalla ofrece qué hacer. */
     const fallar = (mensaje: string, detalle: string, conocido?: { accion: string; mensaje_en?: string }): never => {
-      anotarError(detalle || mensaje);
+      anotarError(marca + (detalle || mensaje));
       db.prepare("UPDATE publicacion SET estado = 'fallida', publicada_en = NULL, actualizado_en = ? WHERE id = ?").run(ahoraIso(), id);
       alQuedarFallida(db, id, antes);
       throw new ErrorApiLocal("publicacion_fallida", `${mensaje} La publicación quedó como fallida: no se reintenta sola; puedes reintentarla tú.`, 502, {
@@ -999,7 +1021,7 @@ async function publicarEnZernio(
           // Regla 22 (N6): sin red antes de subir nada → 503 sin_conexion con el error en Logs. No queda una «fallida» nueva:
           // la fila recién creada se quita (no llegó nada a Zernio); un reintento sigue siendo la fallida que ya era.
           if (reintento) {
-            anotarError(detalle);
+            anotarError(marca + detalle);
             db.prepare("UPDATE publicacion SET estado = 'fallida', publicada_en = NULL, actualizado_en = ? WHERE id = ?").run(ahoraIso(), id);
             alQuedarFallida(db, id, antes);
           } else {
@@ -1182,20 +1204,20 @@ function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: 
   const valores = [marca_id, ...(o.antes !== undefined ? [o.antes] : []), ...(o.id !== undefined ? [o.id] : []), o.limite];
   const filas = db
     .prepare(
-      `SELECT p.id, p.estado, p.tipo, p.version_id, p.carrusel_id, p.cuenta_social_id, p.zernio_post_id, p.publicada_en, p.url, p.retirada_en, p.creado_en, p.error_id, e.texto AS error,
+      `SELECT p.id, p.estado, p.tipo, p.version_id, p.carrusel_id, p.cuenta_social_id, p.zernio_post_id, p.zernio_api, p.publicada_en, p.url, p.retirada_en, p.creado_en, p.error_id, e.texto AS error,
               (SELECT m.vistas FROM metrica m WHERE m.publicacion_id = p.id AND m.eliminado_en IS NULL ORDER BY m.leida_en DESC LIMIT 1) AS vistas,
               (SELECT v.gancho FROM version v WHERE v.id = p.version_id) AS gancho
          FROM publicacion p LEFT JOIN error_app e ON e.id = p.error_id
         WHERE p.marca_id = ? AND p.eliminado_en IS NULL ${filtros} ORDER BY p.id DESC LIMIT ?`,
     )
-    .all(...valores) as (Omit<PublicacionLista, "reintentable" | "error_en"> & { error_id: string | null })[];
-  return filas.map(({ error_id, ...f }) => {
+    .all(...valores) as (Omit<PublicacionLista, "reintentable" | "error_en"> & { error_id: string | null; zernio_api: string | null })[];
+  return filas.map(({ error_id, zernio_api, ...f }) => {
     const zernio = traducirErrorZernio(f.error); // R3-11: el motivo de Zernio, traducido si lo conocemos
     return {
     ...f,
     error: zernio?.es ?? f.error ?? null,
     error_en: zernio?.en ?? errorEnDePublicacion(f.error ?? null),
-    reintentable: reintentable({ ...f, error_id }) && !enVuelo.has(f.id) && !zernio?.definitivo,
+    reintentable: reintentable({ ...f, error_id }) && puedeReenviarse({ zernio_api, dudosa: esDudosa(f) }, API_ZERNIO) && !enVuelo.has(f.id) && !zernio?.definitivo,
     };
   });
 }

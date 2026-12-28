@@ -15,15 +15,16 @@ import { rutaEnDatos } from "@/lib/brutos";
 import { nuevoId } from "@/lib/ulid";
 import { ahoraIso } from "@/lib/fechas";
 import { leerSecreto, simulando } from "@/lib/conexiones";
-import { exigirClaveZernio, comprobarPublicarDirectoDePersona, publicarImagenSuelta, publicacionesDelEquipo, publicacionesEnVuelo } from "@/lib/publicaciones";
+import { exigirClaveZernio, comprobarPublicarDirectoDePersona, publicarImagenSuelta, publicacionesDelEquipo, publicacionesEnVuelo, puedeReenviarse, MARCA_EN_DUDA } from "@/lib/publicaciones";
 import { registrarError } from "@/lib/registro";
 import { emitirToken, consumirToken } from "@/lib/confirmacion";
-import { crearClienteZernio, horaPublicacion, type PostZernio } from "@/integraciones/zernio/cliente";
+import { API_ZERNIO, crearClienteZernio, horaPublicacion, type PostZernio } from "@/integraciones/zernio/cliente";
 import { ErrorIntegracion } from "@/integraciones/comun/http";
 import { encolarCentral } from "@/lib/central/bandeja";
 import { hayCentral } from "@/lib/central/config";
 import { exigirEditar } from "@/lib/central/rol-edicion";
 import { horaParaSubir } from "@/lib/central/encargos";
+import { traducir } from "@/i18n/textos";
 import { lineasDelBloc, problemaDelBloc } from "@/componentes/FijBloc";
 
 export const MOTOR_FIJADOS = "fijado_youtube";
@@ -66,13 +67,16 @@ interface FilaFijado {
   publicada_en: string | null;
   error: string | null;
   creado_en: string;
+  /** 6.3: la versión de la API de Zernio del último envío; null si nunca se envió. */
+  zernio_api: string | null;
 }
 
-const COLUMNAS = "id, trabajo_id, n, frase, ruta, estado, cuenta_social_id, zernio_post_id, publicada_en, error, creado_en";
+const COLUMNAS = "id, trabajo_id, n, frase, ruta, estado, cuenta_social_id, zernio_post_id, publicada_en, error, creado_en, zernio_api";
 
 function publico(f: FilaFijado): FijadoPublico {
-  const { ruta: _ruta, ...resto } = f;
+  const { ruta: _ruta, zernio_api: _api, ...resto } = f;
   void _ruta;
+  void _api;
   return { ...resto, url: `/api/fijados/${f.id}/imagen` };
 }
 
@@ -216,6 +220,10 @@ export async function generarFijados(ctx: Contexto, form: FormData): Promise<{ t
   }
 }
 
+/** 6.3: se envió y no se sabe si llegó; también si un reintento posterior falló (lleva la marca). */
+const esDudoso = (f: Pick<FilaFijado, "estado" | "error">) => f.estado === "dudoso" || (f.estado === "fallida" && !!f.error?.startsWith(MARCA_EN_DUDA));
+const reenviable = (f: Pick<FilaFijado, "estado" | "error" | "zernio_api">) => puedeReenviarse({ zernio_api: f.zernio_api, dudosa: esDudoso(f) }, API_ZERNIO);
+
 const ACCION_PUBLICAR = "fijados.publicar";
 interface PedidoFijados {
   ids: string[];
@@ -256,14 +264,20 @@ export async function vistaPreviaFijados(ctx: Contexto, cuerpo: Record<string, u
   const pedido: PedidoFijados = { ids, cuenta_social_id: cuenta.id };
   const { token, caduca_en } = emitirToken(ACCION_PUBLICAR, ctx.marca_id, pedido);
   // F7-18: los ya publicados o ya en Zernio no se vuelven a enviar (publicarFijados los salta): no se cuentan.
-  const yaFuera = ids.filter((id) => ["publicada", "en_zernio"].includes((ctx.db.prepare("SELECT estado FROM fijado WHERE id = ?").get(id) as { estado: string }).estado)).length;
-  const n = ids.length - yaFuera;
+  const filas = ids.map((id) => ctx.db.prepare("SELECT estado, error, zernio_api FROM fijado WHERE id = ?").get(id) as Pick<FilaFijado, "estado" | "error" | "zernio_api">);
+  const yaFuera = filas.filter((f) => ["publicada", "en_zernio"].includes(f.estado)).length;
+  const enDuda = filas.filter((f) => !reenviable(f)).length; // 6.3: solo se buscan en Zernio
+  const n = ids.length - yaFuera - enDuda;
   const avisos = yaFuera ? [`${yaFuera} ya está${yaFuera === 1 ? "" : "n"} publicado${yaFuera === 1 ? "" : "s"} o en Zernio y no se vuelve${yaFuera === 1 ? "" : "n"} a enviar.`] : [];
   const avisos_en = yaFuera ? [`${yaFuera} ${yaFuera === 1 ? "is" : "are"} already published or in Zernio and will not be sent again.`] : [];
+  if (enDuda) {
+    avisos.push(`${enDuda} en duda: solo miro si está${enDuda === 1 ? "" : "n"} en Zernio, no se reenvía${enDuda === 1 ? "" : "n"}. ${traducir("es", "h9.en_duda_otra_version")}`);
+    avisos_en.push(`${enDuda} in doubt: I only check whether ${enDuda === 1 ? "it is" : "they are"} in Zernio, nothing is resent. ${traducir("en", "h9.en_duda_otra_version")}`);
+  }
   if (n === 0) {
     return {
-      que_pasara: `No se publicará nada: esos fijados ya están publicados o en Zernio.`,
-      que_pasara_en: `Nothing will be published: those pins are already published or in Zernio.`,
+      que_pasara: `No se publicará nada: esos fijados ya están publicados${enDuda ? "," : " o"} en Zernio${enDuda ? " o en duda" : ""}.`,
+      que_pasara_en: `Nothing will be published: those pins are already published${enDuda ? "," : " or"} in Zernio${enDuda ? " or in doubt" : ""}.`,
       coste_creditos: null,
       avisos,
       avisos_en,
@@ -315,7 +329,8 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
     for (const f of frescas) {
       // Ya publicado, o ya en Zernio (con id): no se reenvía nunca.
       if (f.estado === "publicada" || f.estado === "en_zernio") continue;
-      const fallar = (texto: string) => {
+      const fallar = (motivo: string) => {
+        const texto = (esDudoso(f) ? MARCA_EN_DUDA : "") + motivo;
         actualizar.run("fallida", cuenta.id, null, null, texto.slice(0, 500), ahoraIso(), f.id);
         registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
       };
@@ -338,7 +353,8 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
           try {
             hallado = await buscar();
           } catch (e) {
-            enDuda(`No pude comprobar en Zernio si este fijado ya estaba (${(e as Error)?.message || String(e)}). No lo reenvío para no duplicarlo: inténtalo en unos minutos.`);
+            // Un fallo claro sigue siendo un fallo claro: si pasara a dudoso, en otra versión ya no se podría reintentar.
+            (esDudoso(f) ? enDuda : fallar)(`No pude comprobar en Zernio si este fijado ya estaba (${(e as Error)?.message || String(e)}). No lo reenvío para no duplicarlo: inténtalo en unos minutos.`);
             continue;
           }
           if (hallado) {
@@ -346,11 +362,17 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
             continue;
           }
         }
+        if (!reenviable(f)) {
+          // Sin tocar estado ni actualizado_en: no ha habido otro envío (y la regla de 30 min cuenta desde ahí).
+          db.prepare("UPDATE fijado SET error = ? WHERE id = ?").run(`${MARCA_EN_DUDA}${traducir("es", "h9.en_duda_otra_version")} / ${traducir("en", "h9.en_duda_otra_version")}`, f.id);
+          continue;
+        }
         const hora = horaParaSubir(db, cuenta.id, externas);
         const programada = hora ? hora.toISOString() : null;
         const ruta = archivoFijado(db, marca_id, f.id);
         // L3: como publicar(), queda en duda con su cuenta y su hora antes de enviarlo; si la app se cierra a mitad, el
         // siguiente «Publicar» lo busca en Zernio antes de reenviarlo. La respuesta de Zernio lo cambia enseguida.
+        db.prepare("UPDATE fijado SET zernio_api = ? WHERE id = ?").run(API_ZERNIO, f.id);
         actualizar.run("dudoso", cuenta.id, null, programada, null, ahoraIso(), f.id);
         let enviado = false;
         let r;

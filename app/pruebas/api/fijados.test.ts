@@ -30,6 +30,12 @@ vi.mock("@/lib/motores", async (importOriginal) => {
   return { ...o, ejecutarMotor: vi.fn() };
 });
 
+// 6.3: la versión de la API de Zernio que usa la app, para probar «v2» sin cambiar la constante.
+const version_api = vi.hoisted(() => ({ actual: "v1" as "v1" | "v2" }));
+vi.mock("@/integraciones/zernio/cliente", async (importOriginal) =>
+  Object.defineProperty({ ...(await importOriginal<object>()) }, "API_ZERNIO", { get: () => version_api.actual, enumerable: true }),
+);
+
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("jpg-de-prueba")]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png")]);
 
@@ -90,6 +96,7 @@ async function generar(frases: string, extra: Record<string, string | Blob> = {}
 }
 
 beforeEach(async () => {
+  version_api.actual = "v1";
   ({ db, datos } = prepararApp());
   pedidos = [];
   vi.mocked(ejecutarMotor).mockReset();
@@ -560,5 +567,68 @@ describe("fijados en Zernio (P4-3)", () => {
     const lista = await (await fijados.GET(peticion("GET", "/api/fijados", { cookie }))).json();
     expect(lista.fijados.find((x: { id: string }) => x.id === id)).toMatchObject({ estado: "publicada", zernio_post_id: "PEND2" });
     expect(envios()).toHaveLength(1);
+  });
+
+  describe("6.3: un fijado dudoso de v1 nunca se reenvía por v2", () => {
+    const api = (id: string) => (db.prepare("SELECT zernio_api FROM fijado WHERE id = ?").get(id) as { zernio_api: string | null }).zernio_api;
+    async function dudoso(): Promise<string> {
+      crear = () => g(500, {});
+      const id = await unFijado("Frase dudosa");
+      await publicarIds([id]);
+      expect(fila(id).estado).toBe("dudoso");
+      crear = () => g(201, { post: { _id: "NUEVO", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      return id;
+    }
+
+    it("actualizar y publicar otra vez: lo busca, 0 envíos nuevos, y lo explica en español y en inglés", async () => {
+      const id = await dudoso();
+      version_api.actual = "v2";
+      await fijados.GET(peticion("GET", "/api/fijados", { cookie }));
+      const v = await (await vistaPublicar.POST(peticion("POST", "/api/fijados/publicar/vista-previa", { cookie, cuerpo: { ids: [id], cuenta_social_id: cuenta } }))).json();
+      expect(v.que_pasara).toMatch(/No se publicará nada/);
+      expect(v.avisos.join()).toMatch(/en duda/);
+      expect(v.avisos_en.join()).toMatch(/in doubt/);
+      const antes = f.llamadas.length;
+      const r = await publicarIds([id]);
+      expect(f.llamadas.slice(antes).map((l) => l.metodo)).toEqual(["GET"]);
+      expect(envios()).toHaveLength(1); // solo el primero, el de v1
+      expect(r.fijados[0]).toMatchObject({ estado: "dudoso", error: expect.stringMatching(/crea una publicación nueva[\s\S]*create a new post/) });
+      expect(r.fijados[0]).not.toHaveProperty("zernio_api");
+      posts = [enZernio("PHALLADO", "Frase dudosa")];
+      expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PHALLADO" });
+      expect(envios()).toHaveLength(1);
+    });
+
+    it("la duda no se pierde: dudoso de v1 → reintento en v1 que falla por otra cosa → fallida → en v2, 0 envíos", async () => {
+      const id = await dudoso();
+      crear = () => g(429, { error: "rate limit" });
+      await publicarIds([id]);
+      expect(fila(id).estado).toBe("fallida");
+      const hasta = envios().length;
+      crear = () => g(201, { post: { _id: "NUEVO", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      version_api.actual = "v2";
+      await publicarIds([id]);
+      await publicarIds([id]); // tampoco a la segunda
+      expect(envios()).toHaveLength(hasta);
+    });
+
+    it("un fallo claro de v1 sí se reintenta en v2, aunque una vez no se pudiera mirar en Zernio", async () => {
+      crear = () => g(400, { error: "contenido no válido" });
+      const id = await unFijado();
+      expect(api(id)).toBeNull();
+      await publicarIds([id]);
+      expect(fila(id).estado).toBe("fallida");
+      expect(api(id)).toBe("v1");
+      version_api.actual = "v2";
+      const bien = lista;
+      lista = () => g(500, {});
+      await publicarIds([id]);
+      expect(envios()).toHaveLength(1);
+      lista = bien;
+      crear = () => g(201, { post: { _id: "NUEVO", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      expect((await publicarIds([id])).fijados[0].estado).toBe("publicada");
+      expect(envios()).toHaveLength(2);
+      expect(api(id)).toBe("v2");
+    });
   });
 });

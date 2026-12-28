@@ -20,8 +20,15 @@ import { olvidarTokens } from "@/lib/confirmacion";
 import { reiniciarLimites } from "@/lib/limite";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import { nuevoId } from "@/lib/ulid";
+import { resolverDudosas } from "@/lib/publicaciones";
 import { registrarError } from "@/lib/registro";
 import type Database from "better-sqlite3";
+
+// 6.3: la versión de la API de Zernio que usa la app, para probar «v2» sin cambiar la constante.
+const version_api = vi.hoisted(() => ({ actual: "v1" as "v1" | "v2" }));
+vi.mock("@/integraciones/zernio/cliente", async (importOriginal) =>
+  Object.defineProperty({ ...(await importOriginal<object>()) }, "API_ZERNIO", { get: () => version_api.actual, enumerable: true }),
+);
 
 const SRC = path.resolve(__dirname, "../../src");
 const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
@@ -106,6 +113,7 @@ function sembrarTodas() {
 const estados = () => Object.fromEntries((db.prepare("SELECT id, estado FROM publicacion").all() as { id: string; estado: string }[]).map((f) => [f.id, f.estado]));
 
 beforeEach(async () => {
+  version_api.actual = "v1";
   ({ db, datos } = prepararApp());
   olvidarTokens();
   reiniciarLimites();
@@ -256,5 +264,21 @@ describe("FR-034: nada se publica solo", () => {
     }
     expect(posts()).toHaveLength(1); // nada más: ni reenvío ni otra subida
     expect(zernio.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(1);
+  });
+
+  it.each([
+    ["recién enviada: sigue pendiente", 1, "pendiente"],
+    ["sin aparecer en 24 h: pasa a fallida", 25, "fallida"],
+  ])("6.3: dudosa de v1 con la app en v2 + actualizar + «Reintentar» → se busca en Zernio y 0 envíos (%s)", async (_caso, horas, estado) => {
+    const id = publicacion("pendiente", { conError: true });
+    db.prepare("UPDATE publicacion SET texto = 'Texto #uno', actualizado_en = ? WHERE id = ?").run(new Date(Date.now() - horas * 3_600_000).toISOString(), id);
+    version_api.actual = "v2";
+    await resolverDudosas(db, ids);
+    expect(zernio.llamadas.some((l) => l.metodo === "GET" && l.url.pathname.endsWith("/v1/posts"))).toBe(true);
+    expect(estados()[id]).toBe(estado);
+    const v = await (await previa.POST(peticion("POST", "/api/publicaciones/vista-previa", { cookie, cuerpo: { reintentar_id: id } }))).json();
+    if (v.token_confirmacion) await publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: v.token_confirmacion } }));
+    expect(envios()).toEqual([]);
+    expect(v.error?.codigo).toBe("en_duda_otra_version");
   });
 });
