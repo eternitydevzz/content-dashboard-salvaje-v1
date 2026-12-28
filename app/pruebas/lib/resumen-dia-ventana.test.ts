@@ -26,9 +26,9 @@ afterEach(() => {
 const AHORA = new Date("2026-12-28T10:00:00Z");
 const T = "2026-12-20T10:00:00Z";
 const clip = (id: string, estado: string) => ({ id, estado, ediciones: 0 });
-function pintar(d: object, alCerrar = vi.fn()) {
+function pintar(d: object, alCerrar = vi.fn(), quien?: string) {
   const resumen = resumenInicio({ brutos: [{ id: "b1", nombre: "charla", creado_en: T }], clips: [], trabajos: [], galeria: [], cuentas: [{ id: "c1", usuario: "cris" }], publicaciones: [], ...d } as never, AHORA);
-  act(() => raiz.render(createElement(ProveedorIdioma, null, createElement(VentanaDelDia, { resumen, alCerrar }))));
+  act(() => raiz.render(createElement(ProveedorIdioma, null, createElement(VentanaDelDia, { resumen, alCerrar, quien }))));
   act(() => void vi.advanceTimersByTime(2000));
   return { ventana: document.querySelector<HTMLElement>('[role="dialog"]')!, alCerrar };
 }
@@ -65,6 +65,11 @@ describe("la ventana del día", () => {
     expect(ventana.querySelector("a.en-luz")).toBeNull();
     expect(ventana.textContent).toContain("Hoy no hay nada programado.");
     expect(ventana.textContent).toContain("Todavía no hay cifras que contar.");
+  });
+
+  it("con el nombre de la persona, el saludo lo lleva", () => {
+    const { ventana } = pintar({}, vi.fn(), "Cristian");
+    expect(ventana.querySelector("h2")!.textContent).toBe("Hola, Cristian. Esto es lo que tienes hoy.");
   });
 
   it("«Cerrar» la cierra y «Preguntar a Maestro» lleva a su pantalla", () => {

@@ -740,7 +740,7 @@ function EnMarcha({ trabajos }: { trabajos: TrabajoInicio[] }) {
  * El cartel, el camino (solo en local: el central no lee todo lo publicado), los objetivos, las vistas, lo que está en marcha y lo
  * pendiente. En modo central va arriba en HoyClipper e InicioEquipo; `cartel` cambia el de siempre por el de ese rol.
  */
-export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel }: { resumen: ResumenInicio; reintentar?: () => void; conCamino?: boolean; cartel?: React.ReactNode }) {
+export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel, quien }: { resumen: ResumenInicio; reintentar?: () => void; conCamino?: boolean; cartel?: React.ReactNode; quien?: string }) {
   const { t, idioma } = useIdioma();
   const { trabajos, avisos, primerDia, error, incompleto } = resumen;
   const video = (b: BrutoNombre) => nombreBruto(b, idioma, t("v2.bruto_sin_nombre"));
@@ -754,7 +754,7 @@ export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel }: {
 
   return (
     <>
-      <ResumenDelDia resumen={resumen} />
+      <ResumenDelDia resumen={resumen} quien={quien} />
       {cartel ?? (resumen.cartel && <CartelVista cartel={resumen.cartel} />)}
       {incompleto.hoy ? (
         <section className="caja" aria-labelledby={cartel || resumen.cartel ? undefined : "inicio-hoy"}>
@@ -810,6 +810,8 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
   const router = useRouter();
   const [datos, setDatos] = useState<DatosInicio | null>(null);
   const [falloSesion, setFalloSesion] = useState<ErrorApi | null>(null);
+  // El nombre de la persona: GET /api/sesion solo lo da en modo equipo.
+  const [quien, setQuien] = useState<string>();
   const [vuelta, setVuelta] = useState(0);
   const reintentar = useCallback(() => {
     setFalloSesion(null);
@@ -820,13 +822,16 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const s = await llamar<{ sesion_abierta: boolean }>("/api/sesion");
+      const s = await llamar<{ sesion_abierta: boolean; nombre?: unknown }>("/api/sesion");
       if (!vivo) return;
       // H11: que la API no responda no es «no hay sesión»: se avisa y se puede reintentar.
       if (s.error) return setFalloSesion(s.error);
       if (!s.datos.sesion_abierta) return router.replace("/bienvenida");
+      const nombre = typeof s.datos.nombre === "string" ? s.datos.nombre.trim() : "";
       const d = await cargar();
-      if (vivo) setDatos(d);
+      if (!vivo) return;
+      setQuien(nombre || undefined);
+      setDatos(d);
     })();
     return () => {
       vivo = false;
@@ -853,7 +858,7 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
       clearInterval(reloj);
     };
   }, [hayActivos, cargar]);
-  return { datos, falloSesion, reintentar };
+  return { datos, falloSesion, reintentar, quien };
 }
 
 export function Esqueleto() {
@@ -892,7 +897,7 @@ export function Inicio() {
 /** Modo central: los bloques de hoy, arriba en HoyClipper e InicioEquipo (el clipper, solo sus cuentas asignadas). `cartel`: el del rol. */
 export function InicioHoyCentral({ cartel }: { cartel?: React.ReactNode } = {}) {
   const { t } = useIdioma();
-  const { datos, falloSesion, reintentar } = useDatosInicio(cargarInicioCentral);
+  const { datos, falloSesion, reintentar, quien } = useDatosInicio(cargarInicioCentral);
   return (
     <>
       {/* QA: el <h1> de la pantalla, como en el Inicio local (el título se ve en la cabecera). */}
@@ -902,7 +907,7 @@ export function InicioHoyCentral({ cartel }: { cartel?: React.ReactNode } = {}) 
       ) : !datos ? (
         <Esqueleto />
       ) : (
-        <BloquesHoy resumen={resumenInicio(datos, new Date())} reintentar={reintentar} cartel={cartel} />
+        <BloquesHoy resumen={resumenInicio(datos, new Date())} reintentar={reintentar} cartel={cartel} quien={quien} />
       )}
     </>
   );

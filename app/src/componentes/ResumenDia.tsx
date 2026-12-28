@@ -18,12 +18,12 @@ import type { ClaveTexto } from "@/i18n/textos";
 // Por carga de la página: al navegar dentro de la app no vuelve a salir; al recargar, sí.
 let yaSalio = false;
 
-export function ResumenDelDia({ resumen }: { resumen: ResumenInicio }) {
+export function ResumenDelDia({ resumen, quien }: { resumen: ResumenInicio; quien?: string }) {
   const [abierto, setAbierto] = useState(() => typeof window !== "undefined" && debeSalirResumen(yaSalio, window.localStorage));
   useEffect(() => {
     yaSalio = true;
   }, []);
-  return abierto ? <VentanaDelDia resumen={resumen} alCerrar={() => setAbierto(false)} /> : null;
+  return abierto ? <VentanaDelDia resumen={resumen} quien={quien} alCerrar={() => setAbierto(false)} /> : null;
 }
 
 /** Cuántas letras del saludo van escritas (todas de golpe con «reducir movimiento»). */
@@ -42,14 +42,15 @@ function useEscrito(texto: string): number {
   return n;
 }
 
-export function VentanaDelDia({ resumen, alCerrar }: { resumen: ResumenInicio; alCerrar: () => void }) {
+/** `quien`: el nombre de la persona (solo lo hay en modo equipo); sin él, el saludo va sin nombre. */
+export function VentanaDelDia({ resumen, quien, alCerrar }: { resumen: ResumenInicio; quien?: string; alCerrar: () => void }) {
   const { t, idioma } = useIdioma();
   const modal = useVentanaModal<HTMLDivElement>(alCerrar);
   const primero = useRef<HTMLAnchorElement>(null);
   const cerrar = useRef<HTMLButtonElement>(null);
   useEffect(() => (primero.current ?? cerrar.current)?.focus(), []);
   const { cartel, camino, dia } = resumen;
-  const frase = t("d7.dia.frase");
+  const frase = quien ? t("d7.dia.frase_nombre", { nombre: quien }) : t("d7.dia.frase");
   const letras = useEscrito(frase);
   const cifra = (n: number | null) => (n === null ? "—" : numero(n, idioma));
   const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDe(idioma), { hour: "2-digit", minute: "2-digit" });

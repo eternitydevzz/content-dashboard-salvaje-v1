@@ -139,6 +139,6 @@ export function claveTitulo(ruta: string, pestana: string | null, enlaces: Enlac
  */
 export function tituloDocumento(ruta: string, pestana: string | null, t: (clave: ClaveTexto) => string, enlaces: EnlaceNav[] = NAVEGACION): string {
   const app = t("app.nombre");
-  const clave = ruta === "/bienvenida" ? "f6.titulo_bienvenida" : claveTitulo(ruta, pestana, enlaces);
+  const clave = ruta === "/bienvenida" ? "f6.titulo_bienvenida" : ruta === "/maestro" ? "d7.maestro.nav" : claveTitulo(ruta, pestana, enlaces);
   return clave ? `${t(clave)} · ${app}` : app;
 }

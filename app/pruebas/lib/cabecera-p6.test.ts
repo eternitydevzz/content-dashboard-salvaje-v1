@@ -125,6 +125,8 @@ describe("CabeceraVista", () => {
     expect(html).toContain("<title>Editar · ");
     expect(html).not.toMatch(/>Versiones</);
     expect(tituloDocumento("/versiones", null, (c) => traducir("es", c))).toBe("Editar · Content Dashboard Maestria");
+    // 28-dic: Maestro no está en el menú, pero su pestaña dice dónde estás (también en modo local, sin rol).
+    expect(tituloDocumento("/maestro", null, (c) => traducir("es", c))).toBe("Maestro · Content Dashboard Maestria");
     expect(tituloDocumento("/versiones", null, (c) => traducir("en", c))).toBe("Edit · Content Dashboard Maestria");
   });
 
