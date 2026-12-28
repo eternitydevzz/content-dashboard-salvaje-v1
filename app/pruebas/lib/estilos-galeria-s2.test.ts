@@ -80,7 +80,7 @@ describe("Estilos · galería con foto y vídeo (S2)", () => {
     // Con el componente común de los estados vacíos (Estados.tsx · Vacio).
     const vacio = caja.querySelector<HTMLElement>("[data-estilos-vacio] > .vacio")!;
     expect(vacio).not.toBeNull();
-    expect(vacio.textContent).toContain(traducir("es", "s2.vacio"));
+    expect(vacio.textContent).toContain(traducir("es", "d7.piezas.est_vacio"));
     const boton = [...vacio.querySelectorAll("button")].find((b) => b.textContent === traducir("es", "s2.vacio_boton"))!;
     expect(boton).toBeTruthy();
     await act(async () => boton.click());

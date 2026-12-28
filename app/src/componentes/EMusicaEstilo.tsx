@@ -44,7 +44,7 @@ export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal 
   }
 
   return (
-    <div className="flex flex-col gap-1.5 text-[13px]" data-musica-estilo>
+    <div className="flex flex-col gap-1.5" data-musica-estilo>
       {cancion && (
         <span className="sub inline-flex items-center gap-1 [overflow-wrap:anywhere]">
           <Music className="i14" aria-hidden="true" />
@@ -52,14 +52,14 @@ export function EMusicaEstilo({ estiloId, pistaId, cancion, pistas, bpmOriginal 
         </span>
       )}
       {bpmOriginal ? <span className="sub" data-ritmo-original>{t("e.mus_ritmo", { bpm: String(Math.round(bpmOriginal)) })}</span> : null}
-      <label className="text-[12px] font-semibold text-[var(--texto-2)]" htmlFor={id}>{t("e.mus_et")}</label>
-      <select id={id} value={elegida} disabled={ocupado} aria-describedby={`${id}-ayuda`} onChange={(e) => void elegir(e.target.value)} className="max-w-full">
+      <label className="et !m-0" htmlFor={id}>{t("e.mus_et")}</label>
+      <select id={id} value={elegida} disabled={ocupado} aria-describedby={`${id}-ayuda`} onChange={(e) => void elegir(e.target.value)} className="campo max-w-full">
         <option value="">{t("e.mus_sin")}</option>
         {pistas.map((p) => (
           <option key={p.id} value={p.id}>{p.id === recomendada?.id ? t("e.mus_opcion_recomendada", { nombre: p.nombre }) : p.nombre}</option>
         ))}
       </select>
-      <p id={`${id}-ayuda`} className="sub !text-[12px]">
+      <p id={`${id}-ayuda`} className="xs">
         {quitaVoz && <strong className="block" data-quita-voz>{t("e.mus_quita_voz")}</strong>}
         {recomendada && <span className="block" data-pista-recomendada>{t("e.mus_recomendada", { nombre: recomendada.nombre, bpm: String(Math.round(recomendada.bpm!)) })}</span>}
         {t("e.mus_ayuda")} <Link className="font-semibold underline underline-offset-2" href="/marca#marca-musica">{t("e.mus_ir")}</Link>

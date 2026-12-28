@@ -42,6 +42,17 @@ export const es = {
   "d7.piezas.car_descripcion": "Descripción del post",
   "d7.piezas.car_descargar_borrar": "Descargar o borrar",
   "d7.piezas.car_borrar": "Borrar carrusel",
+  "d7.piezas.avanzadas": "Opciones avanzadas",
+  "d7.piezas.est_sub": "Un estilo es cómo se ven tus vídeos: letra, cortes, gráficos y sonidos.",
+  "d7.piezas.est_copiar": "Copiar el de un reel",
+  "d7.piezas.est_volver": "Volver a mis estilos",
+  "d7.piezas.est_vacio": "Aún no tienes estilos. Copia el primero de un reel que te guste.",
+  "d7.piezas.est_video_mio": "Usar un vídeo mío, gratis",
+  "d7.piezas.est_pegar_enlace": "Pegar el enlace de un reel",
+  "d7.piezas.est_se_parece": "¿Se parece?",
+  "d7.piezas.est_se_parece_sub": "A la izquierda el original. A la derecha, tu vídeo con el estilo copiado.",
+  "d7.piezas.est_ajustar": "Ajustar",
+  "d7.piezas.est_mas_ajustes": "Más ajustes",
 };
 
 export const en: typeof es = {
@@ -87,4 +98,15 @@ export const en: typeof es = {
   "d7.piezas.car_descripcion": "Post description",
   "d7.piezas.car_descargar_borrar": "Download or delete",
   "d7.piezas.car_borrar": "Delete carousel",
+  "d7.piezas.avanzadas": "Advanced options",
+  "d7.piezas.est_sub": "A style is how your videos look: lettering, cuts, graphics and sounds.",
+  "d7.piezas.est_copiar": "Copy one from a reel",
+  "d7.piezas.est_volver": "Back to my styles",
+  "d7.piezas.est_vacio": "You have no styles yet. Copy the first one from a reel you like.",
+  "d7.piezas.est_video_mio": "Use one of my videos, free",
+  "d7.piezas.est_pegar_enlace": "Paste a reel link",
+  "d7.piezas.est_se_parece": "Does it look alike?",
+  "d7.piezas.est_se_parece_sub": "The original on the left. On the right, your video with the copied style.",
+  "d7.piezas.est_ajustar": "Adjust",
+  "d7.piezas.est_mas_ajustes": "More settings",
 };

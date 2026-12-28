@@ -11,7 +11,7 @@ import { problemasEstilo, claveErrorCrearEstilo, formularioEstilo, medirVideo, t
 import { llamar } from "@/lib/llamar";
 import { SeguirTrabajo } from "./SeguirTrabajo";
 import { useIdioma } from "./Idioma";
-import { Palette, Plus, Upload } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { traducirError, type ErrorApi } from "@/lib/errores-ui";
 import { carpetaElegida, CARPETA_POR_DEFECTO } from "@/lib/estilos-carpetas";
 import { ElegirCarpeta, useCarpetasDeEstilos, type EleccionCarpeta } from "./EEstilosCarpetas";
@@ -137,36 +137,34 @@ export function EAnadirEstilo({ alCambiar }: { alCambiar: () => void }) {
   const campoArchivo = (id: string, etiqueta: Parameters<typeof t>[0], ayuda: Parameters<typeof t>[0], accept: string, alElegir: (f: FileList | null) => void, multiple = false) => (
     <div className="min-w-0">
       <label className="et" htmlFor={id}>{t(etiqueta)}</label>
-      <input id={id} type="file" accept={accept} multiple={multiple} className="min-w-0 max-w-full" aria-describedby={`${id}-ayuda`} onChange={(e) => alElegir(e.target.files)} />
-      <p id={`${id}-ayuda`} className="sub mt-1">{t(ayuda)}</p>
+      <input id={id} type="file" accept={accept} multiple={multiple} className="campo min-w-0 max-w-full" aria-describedby={`${id}-ayuda`} onChange={(e) => alElegir(e.target.files)} />
+      <p id={`${id}-ayuda`} className="ay">{t(ayuda)}</p>
     </div>
   );
 
   return (
-    <div className="vidrio tarjeta">
-      <div className="fila">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold">
-          <Palette className="text-[var(--enfasis)]" aria-hidden="true" />
-          {t("e.add_titulo")}
-        </h2>
-        <span className="sp" />
+    <div>
+      <div className="fila e">
+        <div className="crece">
+          <h2>{t("e.add_titulo")}</h2>
+          <p className="xs mt-1">{t("v2.f7.add_sub")}</p>
+        </div>
         {!abierto && (
-          <button type="button" data-anadir-estilo className="btn btn-primario" onClick={() => setAbierto(true)}>
+          <button type="button" data-anadir-estilo className="btn btn-borde" onClick={() => setAbierto(true)}>
             <Plus aria-hidden="true" />
             {t("e.add_abrir")}
           </button>
         )}
       </div>
-      <p className="sub mt-2">{t("v2.f7.add_sub")}</p>
 
       {abierto && (
         <form ref={formulario} onSubmit={enviar} className="mt-2 flex flex-col" noValidate>
           <label className="et" htmlFor="estilo-nombre">{t("e.add_nombre")}</label>
-          <input id="estilo-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
+          <input id="estilo-nombre" className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
           {conCarpeta && (
             <>
               <ElegirCarpeta id="estilo-carpeta" rutas={carpetas.rutas} valor={carpeta} alCambiar={setCarpeta} disabled={enviando} />
-              <p className="sub mt-1">{t("v2.f7.carpeta_ayuda")}</p>
+              <p className="ay">{t("v2.f7.carpeta_ayuda")}</p>
             </>
           )}
           <div className="grid gap-x-3 sm:grid-cols-2">
@@ -182,10 +180,13 @@ export function EAnadirEstilo({ alCambiar }: { alCambiar: () => void }) {
           )}
           {fallo && <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p>}
           <div className="fila mt-[18px]">
-            <span className="sp" />
+            <button className="btn btn-borde" disabled={enviando}>
+              <Upload aria-hidden="true" />
+              {enviando ? t("e.add_enviando") : t("e.add_boton")}
+            </button>
             <button
               type="button"
-              className="btn btn-borde"
+              className="btn btn-texto"
               disabled={enviando}
               onClick={() => {
                 limpiar();
@@ -194,10 +195,6 @@ export function EAnadirEstilo({ alCambiar }: { alCambiar: () => void }) {
               }}
             >
               {t("e.add_cerrar")}
-            </button>
-            <button className="btn btn-primario" disabled={enviando}>
-              <Upload aria-hidden="true" />
-              {enviando ? t("e.add_enviando") : t("e.add_boton")}
             </button>
           </div>
         </form>

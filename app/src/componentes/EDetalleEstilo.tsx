@@ -1,12 +1,12 @@
 "use client";
-// Front fácil, Fase 5 (maqueta v3, verEstilo()): la ficha de un estilo en una ventana. Arriba lo sencillo —su vídeo (o la
-// comparación si se copió de un reel), el interruptor «Idéntico al reel / Con mi marca», los ajustes y la música— y el botón
-// «Usarlo en un vídeo». En «Avanzado»: de dónde se copió, probar de nuevo (validar), transcribir la muestra, cambiar el vídeo
+// Front fácil, Fase 5 (maqueta v3, verEstilo()): la ficha de un estilo en un panel al lado (D.7). Arriba lo sencillo —su vídeo (o la
+// comparación si se copió de un reel), el interruptor «Idéntico al reel / Con mi marca», y el botón «Usarlo en un vídeo»; en «Ajustar», los
+// ajustes y la música. En «Avanzado»: de dónde se copió, probar de nuevo (validar), transcribir la muestra, cambiar el vídeo
 // de prueba, motor y borrar. Validar, transcribir y borrar son los de antes (P8, regla 29, H34).
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Clapperboard, Trash2, X } from "lucide-react";
+import { ChevronDown, Clapperboard, Trash2, X } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import { errorDeResultado } from "@/lib/pantallas-b";
@@ -96,7 +96,7 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
   }
 
   const usar = e.estado === "validado" && !probando && (
-    <Link className="btn btn-primario self-start" href={enlaceUsar(e.id)} data-usar={e.id}>
+    <Link className="btn btn-primario w-full" href={enlaceUsar(e.id)} data-usar={e.id}>
       <Clapperboard aria-hidden="true" />
       {t("est3.usar")}
     </Link>
@@ -104,26 +104,24 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
 
   // En un portal: el vidrio (backdrop-filter) de la página encerraría la capa «fixed» dentro de ella.
   return createPortal(
-    <div className="capa" onClick={(ev) => ev.target === ev.currentTarget && alCerrar()}>
-      <div ref={modal} className="ventana !w-[min(920px,100%)]" role="dialog" aria-modal="true" aria-labelledby="est3-ficha-titulo" data-detalle-estilo={e.id}>
-        <div className="flex items-start gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 id="est3-ficha-titulo" className="text-lg font-semibold [overflow-wrap:anywhere]">{e.nombre}</h2>
-            <div className="fila !gap-1.5">
-              <span className={`chip ${estado.clase}`}>{t(estado.clave)}</span>
-              <span className="sub">{t(linea.clave, { fecha: linea.fecha })}</span>
-            </div>
-          </div>
-          <button type="button" autoFocus className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("est3.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+    <div className="capa lado" onClick={(ev) => ev.target === ev.currentTarget && alCerrar()}>
+      <div ref={modal} className="ventana !w-[min(760px,100%)]" role="dialog" aria-modal="true" aria-labelledby="est3-ficha-titulo" data-detalle-estilo={e.id}>
+        <div className="fila !flex-nowrap !items-start">
+          <h2 id="est3-ficha-titulo" className="crece [overflow-wrap:anywhere]">{e.nombre}</h2>
+          <button type="button" autoFocus className="redondo cerrar" aria-label={t("est3.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
+        </div>
+        <div className="fila mt-2">
+          <span className={`chip ${estado.clase}`}>{t(estado.clave)}</span>
+          <span className="xs">{t(linea.clave, { fecha: linea.fecha })}</span>
         </div>
 
         <div className="mt-4 flex flex-col gap-4">
           {e.origen ? (
             <EComparar estilo={e} probando={probando} alCambiar={alCambiar} acciones={usar} alCambiarModo={() => setModoN((n) => n + 1)} />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+            <div className="grid gap-4 sm:grid-cols-[190px_minmax(0,1fr)]">
               {e.estado === "validado" && !sinMuestra(e) && !sinVideo ? (
                 <video src={`/api/estilos/${encodeURIComponent(e.id)}/video`} poster={`/api/estilos/${encodeURIComponent(e.id)}/poster`} controls playsInline preload="metadata" aria-label={t("est3.tu_video")} onError={() => setSinVideo(true)} className="aspect-[9/16] w-full rounded-2xl bg-black" />
               ) : (
@@ -136,8 +134,13 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
             </div>
           )}
           {e.estado === "roto" && !prueba.trabajo && <p className="sub">{t("e.est_roto_ayuda")}</p>}
-          <EAjustesEstilo estiloId={e.id} fijo refresco={modoN} sinMuestra={sinMuestra(e)} />
-          <EMusicaEstilo key={`${e.id}:${e.pista_id ?? ""}`} estiloId={e.id} pistaId={e.pista_id ?? null} cancion={e.cancion_original ?? null} pistas={pistas} quitaVoz={e.musica_quita_voz} bpmOriginal={e.bpm_original ?? null} energiaOriginal={e.energia_original ?? null} />
+          <details className="mas" data-ajustar>
+            <summary><span>{t("d7.piezas.est_ajustar")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div className="pila">
+              <EAjustesEstilo estiloId={e.id} fijo refresco={modoN} sinMuestra={sinMuestra(e)} />
+              <EMusicaEstilo key={`${e.id}:${e.pista_id ?? ""}`} estiloId={e.id} pistaId={e.pista_id ?? null} cancion={e.cancion_original ?? null} pistas={pistas} quitaVoz={e.musica_quita_voz} bpmOriginal={e.bpm_original ?? null} energiaOriginal={e.energia_original ?? null} />
+            </div>
+          </details>
 
           {prueba.trabajo && !prueba.fin && <SeguirTrabajo id={prueba.trabajo} alTerminar={(fin) => { setPrueba({ trabajo: prueba.trabajo, fin }); alCambiar(); }} />}
           {prueba.fin?.estado === "hecho" && <p role="status" className="aviso-caja info">{t("e.est_hecho", { nombre: e.nombre })}</p>}
@@ -146,9 +149,10 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
           )}
           {prueba.fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{prueba.fallo}</p>}
 
-          <details className="rounded-2xl border border-[var(--borde)] p-3" data-avanzado>
-            <summary className="cursor-pointer font-semibold">{t("est3.avanzado")}</summary>
-            <div className="mt-3 flex flex-col gap-3">
+          {/* Sin validar, lo que toca (probarlo) está aquí: abierto. */}
+          <details className="mas" open={e.estado !== "validado" || undefined} data-avanzado>
+            <summary><span>{t("est3.avanzado")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div className="flex flex-col gap-3">
               {e.origen && <EOrigenEstilo origen={e.origen} estiloId={e.id} alCambiar={alCambiar} />}
               {e.estado !== "validado" && !e.origen && <EElegirMuestra estiloId={e.id} alPoner={alCambiar} etiqueta="est3.cambiar_muestra" />}
               <div className="fila !gap-2">
@@ -164,7 +168,7 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
                   </button>
                 )}
                 {!confirmar && (
-                  <button type="button" data-borrar={e.id} className="btn btn-borde btn-peq" disabled={ocupado} onClick={() => setConfirmar(true)}>
+                  <button type="button" data-borrar={e.id} className="btn btn-peligro btn-peq" disabled={ocupado} onClick={() => setConfirmar(true)}>
                     <Trash2 className="i14" aria-hidden="true" />
                     {t("est8.borrar")}
                   </button>
