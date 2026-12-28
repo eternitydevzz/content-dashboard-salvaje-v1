@@ -10,7 +10,6 @@ import { nuevoId } from "./ulid";
 import { ahoraIso } from "./fechas";
 import type { ContextoTrabajo } from "./cola";
 import { edicionDeTrabajo, marcarEdicion, estiloDeClip } from "./ediciones";
-import { alTerminarVersiones } from "./central/bandeja";
 import { ORIGENES_GANCHO, type OrigenGancho } from "./ganchos-aprenden";
 import { encolarParecido, guardarParecido } from "./parecido";
 
@@ -253,8 +252,6 @@ const alTerminar: Record<string, Gancho> = {
         ).run(nuevoId(), ctx.marca_id, ids.persona_id, d.clip_id, estilo_id, l.formato, JSON.stringify(l.huella), l.ruta, l.gancho, l.gancho ? origen : null, l.gancho_aspecto, ahora, ahora);
       }
     })();
-    // v2 (B4): evento «editado» del clip para metas y KPIs del central (solo en modo central).
-    alTerminarVersiones(db, { trabajo_id: ctx.trabajo_id, cliente_id: ctx.marca_id, persona_id: ids.persona_id, clip_id: d.clip_id });
   },
 };
 

@@ -1,5 +1,5 @@
 // F7 (V2-FR-060): el menú de estilos. Solo salen los validados cuya carpeta pasa el validador (un estilo roto no aparece),
-// cada uno con su carpeta del menú. Lo usan GET /api/estilos/carpetas y la pantalla Estilos en modo central.
+// cada uno con su carpeta del menú. Lo usan GET /api/estilos/carpetas.
 import type Database from "better-sqlite3";
 import { rutaEnDatos } from "./brutos";
 import { validarCarpetaEstilo } from "./estilos-validador";

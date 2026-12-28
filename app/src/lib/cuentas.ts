@@ -1,5 +1,4 @@
-// Cuentas sociales propias (las que publican por Zernio). En modo local (v1) solo Instagram; en modo central (v2, F3a)
-// las cuatro redes, que se crean en el central y bajan aquí con el mismo id (lib/central/cuentas-central.ts).
+// Cuentas sociales propias (las que publican por Zernio). Solo se conecta Instagram.
 import type Database from "better-sqlite3";
 import { ErrorApiLocal } from "./api";
 import { nuevoId } from "./ulid";
@@ -17,26 +16,19 @@ export interface CuentaPublica {
   estado: "activa" | "pausada" | "desconectada";
   /** Su ubicación propia; null = usa la de la marca (regla 20). */
   ubicacion_id: string | null;
-  /** v2: clipper asignado (uuid del central); null sin asignar o en modo local. */
-  clipper_id: string | null;
-  /** v2: compartida con el equipo. */
-  compartida: boolean;
   /** Metas diarias (migración 0037): Reels normales y Trial Reels al día; null = sin meta. */
   meta_reels_dia: number | null;
   meta_trials_dia: number | null;
 }
 
-const COLUMNAS = "id, red, usuario, zernio_cuenta_id, estado, ubicacion_id, clipper_id, compartida, meta_reels_dia, meta_trials_dia";
-
-const aPublica = (f: Omit<CuentaPublica, "compartida"> & { compartida: number }): CuentaPublica => ({ ...f, compartida: f.compartida === 1 });
+const COLUMNAS = "id, red, usuario, zernio_cuenta_id, estado, ubicacion_id, meta_reels_dia, meta_trials_dia";
 
 export function listarCuentas(db: Database.Database, marca_id: string): CuentaPublica[] {
-  const filas = db.prepare(`SELECT ${COLUMNAS} FROM cuenta_social WHERE marca_id = ? AND eliminado_en IS NULL ORDER BY id`).all(marca_id) as Parameters<typeof aPublica>[0][];
-  return filas.map(aPublica);
+  return db.prepare(`SELECT ${COLUMNAS} FROM cuenta_social WHERE marca_id = ? AND eliminado_en IS NULL ORDER BY id`).all(marca_id) as CuentaPublica[];
 }
 
 export function leerCuenta(db: Database.Database, id: string): CuentaPublica {
-  return aPublica(db.prepare(`SELECT ${COLUMNAS} FROM cuenta_social WHERE id = ?`).get(id) as Parameters<typeof aPublica>[0]);
+  return db.prepare(`SELECT ${COLUMNAS} FROM cuenta_social WHERE id = ?`).get(id) as CuentaPublica;
 }
 
 /** Usuario de cada red: sin @, sin espacios y en minúsculas; letras, números y los signos que admite esa red. */
@@ -92,7 +84,7 @@ export function crearCuenta(db: Database.Database, ids: { marca_id: string; pers
 
 export const METAS = ["meta_reels_dia", "meta_trials_dia"] as const;
 
-/** Una meta diaria (0037; en el central, 20261229000100): entero 0–50 o null. */
+/** Una meta diaria (0037): entero 0–50 o null. */
 export function exigirMeta(datos: Record<string, unknown>, m: (typeof METAS)[number]): number | null {
   const v = datos[m];
   if (v !== null && !(Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 50)) {

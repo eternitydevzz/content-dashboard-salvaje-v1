@@ -78,7 +78,7 @@ export function normalizarGancho(texto: string): string {
     .trim();
 }
 
-/** Un gancho ya medido: sus vistas a 24 h calculadas (como las da la función ganchos_medidos del central). */
+/** Un gancho ya medido: sus vistas a 24 h calculadas. */
 export interface MedidaGancho {
   gancho: string;
   tipo: string | null;

@@ -9,7 +9,6 @@ import { exigirClaude, pedirJsonAClaude, respuestaInvalida } from "./ia";
 import { rutaEnDatos } from "./brutos";
 import { clipOrigenDe } from "./ediciones";
 import { TIPOS_GANCHO, esTipoGancho, type TipoGancho } from "./ganchos-calculos";
-import { alEtiquetarGancho } from "./central/bandeja";
 
 type Ids = { marca_id: string; persona_id: string };
 
@@ -194,7 +193,6 @@ export async function etiquetarGanchos(
     if (texto) {
       const tipo = await pedirTipo(db, ids, texto);
       db.prepare("UPDATE version SET gancho_tipo = ?, actualizado_en = ? WHERE id = ?").run(tipo, new Date().toISOString(), version_id);
-      alEtiquetarGancho(db, version_id); // la etiqueta llega tras publicar: lo ya subido vuelve al central con ella
       etiquetados++;
     }
     hechos++;

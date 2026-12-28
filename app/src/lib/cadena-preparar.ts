@@ -62,8 +62,7 @@ export async function encolarRecorte(db: Database.Database, cola: ColaParaEncola
 /**
  * Lo que se encola al acabar un trabajo. Apunta en `datos` (el resultado del trabajo hecho) el id del siguiente, o por qué
  * no se pudo encolar. Nunca hace fallar al trabajo que acaba de terminar bien.
- *  - descargar: con `preparar`, transcribir y luego recortar; sin él, solo transcribir (mejoras 19-dic), salvo `transcribir: "no"`
- *    (el vídeo ya aprobado que baja un encargo del central solo se publica).
+ *  - descargar: con `preparar`, transcribir y luego recortar; sin él, solo transcribir (mejoras 19-dic), salvo `transcribir: "no"`.
  *  - transcribir con `preparar`: recortar.
  */
 export async function encolarSiguientePaso(db: Database.Database, cola: ColaParaEncolar, ids: Ids, tipo: string, dominio: Record<string, string>, datos: Record<string, unknown>): Promise<void> {

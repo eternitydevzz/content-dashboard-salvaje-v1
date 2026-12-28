@@ -2,9 +2,7 @@
 import type Database from "better-sqlite3";
 import type { Quien } from "@/contratos/tipos";
 import { obtenerBase } from "./base";
-import { leerSesion, tokenDe, huella } from "./sesion";
-import { hayCentral } from "./central/config";
-import type { Rol } from "./central/tipos";
+import { leerSesion, tokenDe } from "./sesion";
 import { registrarActividad, registrarError } from "./registro";
 import { usarClaveCli } from "./claves-cli";
 import { dentroDelLimite } from "./limite";
@@ -108,13 +106,9 @@ export interface Contexto {
   quien: Quien;
   /** Rol de la clave de CLI/MCP (en la v1 siempre super_admin); null si entra la persona con su sesión. */
   rol: string | null;
-  /** v2 (B3): rol de la persona en el cliente activo, en modo central; null en modo local y con claves de CLI/MCP. */
-  rol_central: Rol | null;
 }
 
-export const SIN_CLIENTE = "Aún no tienes clientes asignados.";
-
-/** Marca única de la v1: la primera no borrada. En modo central la marca de cada ruta es el cliente activo (contextoDe). */
+/** Marca única de la v1: la primera no borrada. */
 export function marcaActual(db: Database.Database): string | null {
   const f = db.prepare("SELECT id FROM marca WHERE eliminado_en IS NULL ORDER BY id LIMIT 1").get() as { id: string } | undefined;
   return f?.id ?? null;
@@ -129,15 +123,6 @@ function contextoDe(req: Request): { ctx: Contexto } | { respuesta: Response } {
   const autorizacion = req.headers.get("authorization");
   if (autorizacion) {
     const m = /^Bearer\s+(\S+)$/i.exec(autorizacion.trim());
-    // S1-3: en modo central la app no crea, lista ni anula claves mclips_ (las del MCP son mc_live_ del central): las que
-    // queden son de la v1 y nadie podría anularlas. No valen.
-    if (hayCentral()) {
-      return {
-        respuesta: fallo("clave_invalida", "Esta app está conectada al servidor central: las claves mclips_ de este equipo ya no valen. Entra con una clave mc_live_: «mclips login --central <url>» te la pide sin que se vea.", 401, {}, {
-          mensaje_en: "This app is connected to the central server: this computer's mclips_ keys no longer work. Sign in with an mc_live_ key: «mclips login --central <url>» asks for it without showing it.",
-        }),
-      };
-    }
     const clave = m ? usarClaveCli(db, m[1]) : null;
     if (!clave) return { respuesta: fallo("clave_invalida", "La clave de mclips no es válida o está anulada. Crea otra en la app.", 401) };
     const quien = (req.headers.get("x-mclips-quien") ?? "").trim() as Quien;
@@ -152,26 +137,12 @@ function contextoDe(req: Request): { ctx: Contexto } | { respuesta: Response } {
         }),
       };
     }
-    return { ctx: { db, persona_id: clave.persona_id, marca_id: clave.marca_id, quien, rol: clave.rol, rol_central: null } };
-  }
-  if (hayCentral()) {
-    // Modo central (B3): la marca es el cliente activo de la sesión (selector), no la única de la v1.
-    const token = tokenDe(req);
-    const s = token
-      ? (db.prepare("SELECT persona_id, cliente_activo, rol_activo FROM sesion_central WHERE token_local_hash = ?").get(huella(token)) as
-          | { persona_id: string; cliente_activo: string | null; rol_activo: Rol | null }
-          | undefined)
-      : undefined;
-    if (!s) return { respuesta: fallo("sin_sesion", "Entra con tu email y contraseña para continuar.", 401) };
-    if (!s.cliente_activo) {
-      return { respuesta: fallo("sin_cliente", SIN_CLIENTE, 409, {}, { mensaje_en: "You have not been assigned any clients yet." }) };
-    }
-    return { ctx: { db, persona_id: s.persona_id, marca_id: s.cliente_activo, quien: "persona", rol: null, rol_central: s.rol_activo } };
+    return { ctx: { db, persona_id: clave.persona_id, marca_id: clave.marca_id, quien, rol: clave.rol } };
   }
   const persona_id = leerSesion(tokenDe(req));
   const marca_id = persona_id ? marcaActual(db) : null;
   if (!persona_id || !marca_id) return { respuesta: fallo("sin_sesion", "Entra con tu email y contraseña para continuar.", 401) };
-  return { ctx: { db, persona_id, marca_id, quien: "persona", rol: null, rol_central: null } };
+  return { ctx: { db, persona_id, marca_id, quien: "persona", rol: null } };
 }
 
 const METODOS_QUE_CAMBIAN = new Set(["POST", "PUT", "PATCH", "DELETE"]);

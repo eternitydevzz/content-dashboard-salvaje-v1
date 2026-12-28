@@ -304,7 +304,7 @@ export function encolarValidacion(db: Database.Database, ids: { marca_id: string
   let spec = path.join(carpeta, "spec.json");
   const branding = leerBranding(ids.marca_id);
   if (branding) {
-    // Una por estilo (se pisa en cada validación), fuera de la carpeta del estilo para no publicarla con él al central.
+    // Una por estilo (se pisa en cada validación), fuera de la carpeta del estilo.
     const copia = path.join(carpetaDatos(), "validaciones", estilo_id, "spec.json");
     fs.mkdirSync(path.dirname(copia), { recursive: true });
     fs.writeFileSync(copia, JSON.stringify(aplicarBranding(JSON.parse(fs.readFileSync(spec, "utf8")), branding)));

@@ -1,7 +1,6 @@
 // V2-FR-061 (hallazgo 6 de la auditoría del 16-dic): las opciones del motor de versiones que salen de la transcripción
 // del clip. Los tramos se cortan en los límites de frase (no a mitad) y el último es el cierre (el motor lo deja siempre
-// al final); sin título, el gancho es la primera frase. Sin llamadas a IA. Lo usan POST /api/clips/:id/versiones y el
-// encargo «crear_versiones» del central.
+// al final); sin título, el gancho es la primera frase. Sin llamadas a IA. Lo usan POST /api/clips/:id/versiones.
 import fs from "node:fs";
 import type Database from "better-sqlite3";
 import { leerBranding } from "./branding";

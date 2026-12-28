@@ -1,6 +1,4 @@
-// F7 (V2-FR-060): validador de la carpeta de un estilo. Un estilo que no lo pasa no sale en el menú, no se publica en el
-// central y, si llega roto del central, no se baja. Mira solo la carpeta (sin render): el render lo prueba «Validar» (regla 15).
-// Lo que se publica es la carpeta pequeña: JSON, textos e imágenes. Los vídeos y audios (la muestra) se quedan en el equipo.
+// F7 (V2-FR-060): validador de la carpeta de un estilo. Un estilo que no lo pasa no sale en el menú. Mira solo la carpeta (sin render): el render lo prueba «Validar» (regla 15).
 import fs from "node:fs";
 import path from "node:path";
 import { huecosDeSpec } from "./capturas";

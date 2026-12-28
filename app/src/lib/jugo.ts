@@ -1,7 +1,7 @@
 // «Sacar todo el jugo» de un contenido (docs/superpowers/specs/2026-12-16-sacar-todo-el-jugo-design.md; tanda 3 §16):
 // con una sola confirmación prepara un paquete con los textos por red, 3 guiones y un carrusel (solo la ficha: generar los
 // slides con Codex es otro paso, con su propio sí). 1 llamada a Claude por parte (+1 reintento si no vale), apuntadas en
-// credito_gasto (servicio claude_jugo), sin tope diario desde el 28-dic. Vive en este equipo: el central no cambia.
+// credito_gasto (servicio claude_jugo), sin tope diario desde el 28-dic. Vive en este equipo.
 import fs from "node:fs";
 import type Database from "better-sqlite3";
 import type { IdiomaTextos } from "@/contratos/tipos";

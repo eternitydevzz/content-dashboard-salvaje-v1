@@ -36,14 +36,11 @@ export function olvidarLector(): void {
   delete (globalThis as Global)[CLAVE];
 }
 
-// D3-4: todas las marcas (en central, una por cliente), cada una con una persona suya: la de una sesión del central con
-// ese cliente activo, si no la de su última publicación y, si no, la primera (v1: una marca y una persona).
+// D3-4: todas las marcas, cada una con una persona suya: la de su última publicación y, si no, la primera.
 const marcasConPersona = (db: Database.Database) =>
   db
     .prepare(
       `SELECT m.id AS marca_id, COALESCE(
-          (SELECT s.persona_id FROM sesion_central s JOIN persona p ON p.id = s.persona_id AND p.eliminado_en IS NULL
-            WHERE s.cliente_activo = m.id ORDER BY s.persona_id LIMIT 1),
           (SELECT pu.persona_id FROM publicacion pu JOIN persona p ON p.id = pu.persona_id AND p.eliminado_en IS NULL
             WHERE pu.marca_id = m.id ORDER BY pu.id DESC LIMIT 1),
           (SELECT id FROM persona WHERE eliminado_en IS NULL ORDER BY id LIMIT 1)) AS persona_id

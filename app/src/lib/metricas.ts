@@ -376,7 +376,7 @@ export interface EntradaGanadores {
 /**
  * Una fila por vídeo (regla 44): las candidatas del mismo vídeo (huella igual o parecida) son un ganador, el de más
  * vistas; luego los manuales de otros vídeos; y a cada ganador, todas sus publicaciones y si alguna va «pegando».
- * La usan el modo local (calcularGanadores) y el central (lib/central/ganadores.ts): el parecido no se hace en SQL.
+ * El parecido no se hace en SQL.
  */
 export function agruparGanadores(e: EntradaGanadores): GanadorPublico[] {
   const ganadores: GanadorPublico[] = [];
@@ -400,9 +400,6 @@ export function agruparGanadores(e: EntradaGanadores): GanadorPublico[] {
   }
   return ganadores;
 }
-
-/** ¿Es el mismo vídeo? (para lib/central/ganadores.ts, que no marca dos veces el mismo). */
-export const esMismoVideo = mismoVideo;
 
 export function marcarGanadorManual(db: Database.Database, ids: { marca_id: string; persona_id: string }, publicacion_id: unknown): GanadorPublico {
   if (typeof publicacion_id !== "string" || !publicacion_id.trim()) throw new ErrorApiLocal("datos_invalidos", "Indica la publicación que quieres marcar como ganadora.", 400, {

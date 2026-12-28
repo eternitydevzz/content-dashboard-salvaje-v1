@@ -3,7 +3,6 @@ import type Database from "better-sqlite3";
 import type { Actividad, ErrorRegistrado, Quien } from "@/contratos/tipos";
 import { nuevoId } from "./ulid";
 import { ahoraIso } from "./fechas";
-import { encolarCentral, rolEn } from "./central/bandeja";
 
 export const QUIENES: Quien[] = ["persona", "claude_mcp", "claude_cli", "sistema"];
 
@@ -45,18 +44,6 @@ export function registrarActividad(
     `INSERT INTO actividad (id, marca_id, persona_id, quien, tipo, donde, resultado, nota, creado_en, actualizado_en)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, datos.marca_id, datos.persona_id, datos.quien, datos.tipo, datos.donde ?? null, resultado, nota, ahora, ahora);
-  // v2 (B4): en modo central, también a la actividad del central (con el mismo id). En modo local no hace nada.
-  encolarCentral(db, "actividad", {
-    id,
-    cliente_id: datos.marca_id,
-    persona_id: datos.persona_id,
-    rol: rolEn(db, datos.persona_id, datos.marca_id),
-    quien: datos.quien,
-    tipo: datos.tipo,
-    donde: datos.donde ?? "",
-    resultado: resultado ?? "",
-    detalle: nota === null ? null : { nota },
-  });
 }
 
 function aActividad(f: Record<string, unknown>): Actividad {
@@ -123,23 +110,14 @@ export function registrarError(db: Database.Database, datos: Ids & { sitio: stri
     db.prepare(
       `UPDATE error_app SET veces = veces + 1, ultimo_en = ?, actualizado_en = ?, arreglado_en = NULL, arreglado_por = NULL, codigo = COALESCE(?, codigo) WHERE id = ?`,
     ).run(ahora, ahora, datos.codigo ?? null, existente.id);
-    const e = aError(db.prepare("SELECT * FROM error_app WHERE id = ?").get(existente.id) as Record<string, unknown>);
-    encolarError(db, e, datos.persona_id);
-    return e;
+    return aError(db.prepare("SELECT * FROM error_app WHERE id = ?").get(existente.id) as Record<string, unknown>);
   }
   const id = nuevoId();
   db.prepare(
     `INSERT INTO error_app (id, marca_id, persona_id, sitio, texto, codigo, veces, primero_en, ultimo_en, creado_en, actualizado_en)
      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
   ).run(id, datos.marca_id, datos.persona_id, datos.sitio, texto, datos.codigo ?? null, ahora, ahora, ahora, ahora);
-  const e = aError(db.prepare("SELECT * FROM error_app WHERE id = ?").get(id) as Record<string, unknown>);
-  encolarError(db, e, datos.persona_id);
-  return e;
-}
-
-/** v2 (B4): el error también al central (mismo id: si se repite, el upsert lo actualiza). En modo local no hace nada. */
-function encolarError(db: Database.Database, e: ErrorRegistrado, persona_id: string): void {
-  encolarCentral(db, "error_app", { id: e.id, cliente_id: e.marca_id, persona_id, sitio: e.sitio, texto: e.texto, codigo: e.codigo, arreglado_en: e.arreglado_en });
+  return aError(db.prepare("SELECT * FROM error_app WHERE id = ?").get(id) as Record<string, unknown>);
 }
 
 export function listarErrores(

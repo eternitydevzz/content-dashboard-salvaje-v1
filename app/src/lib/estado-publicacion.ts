@@ -6,7 +6,6 @@ import type Database from "better-sqlite3";
 import { leerSecreto, simulando } from "./conexiones";
 import { ahoraIso } from "./fechas";
 import { registrarError } from "./registro";
-import { alQuedarFallida, alQuedarPublicada } from "./central/bandeja";
 import { crearClienteZernio, horaPublicacion, type PostZernio } from "@/integraciones/zernio/cliente";
 import type { Fetch } from "@/integraciones/comun/http";
 
@@ -22,7 +21,7 @@ export const ESPERAS_SEGUIMIENTO_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
  * Solo si la publicación sigue pendiente de ESE post: una respuesta que llega tarde, de un envío anterior, no toca el nuevo.
  */
 export function aplicarEstadoPost(db: Database.Database, ids: Ids, publicacionId: string, post: PostZernio, sitio: string): "publicada" | "fallida" | null {
-  const antes = db.prepare("SELECT estado, publicada_en, zernio_post_id FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; publicada_en: string | null; zernio_post_id: string | null } | undefined;
+  const antes = db.prepare("SELECT estado, zernio_post_id FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; zernio_post_id: string | null } | undefined;
   if (antes?.estado !== "pendiente" || antes.zernio_post_id !== post.id) return null;
   const t = ahoraIso();
   const fallos = (post.platforms ?? []).filter((x) => x.status === "failed");
@@ -31,13 +30,11 @@ export function aplicarEstadoPost(db: Database.Database, ids: Ids, publicacionId
     const motivo = fallos.map((x) => `${x.platform ?? "?"}: ${x.error?.message ?? "sin motivo"}`).join("; ") || `estado ${post.status}`;
     const e = registrarError(db, { ...ids, sitio, texto: `Zernio no pudo publicar ${post.id}: ${motivo}` });
     db.prepare("UPDATE publicacion SET estado = 'fallida', error_id = ?, actualizado_en = ? WHERE id = ?").run(e.id, t, publicacionId);
-    alQuedarFallida(db, publicacionId, antes); // T4: si estaba en el central como programada, sube como fallida
     return "fallida";
   }
   if (post.status === "published") {
     const url = post.platforms?.find((x) => x.platformPostUrl)?.platformPostUrl ?? null; // mejoras 19-dic: enlace en recientes
     db.prepare("UPDATE publicacion SET estado = 'publicada', publicada_en = ?, url = COALESCE(?, url), error_id = NULL, actualizado_en = ? WHERE id = ?").run(horaPublicacion(post) ?? t, url, t, publicacionId);
-    alQuedarPublicada(db, publicacionId); // v2 (B4): al central, solo en modo central
     return "publicada";
   }
   return null;

@@ -4,7 +4,6 @@ import type Database from "better-sqlite3";
 import { nuevoId } from "./ulid";
 import { ahoraIso } from "./fechas";
 import { obtenerBase } from "./base";
-import { hayCentral } from "./central/config";
 
 export interface PersonaPublica {
   id: string;
@@ -154,12 +153,6 @@ export function abrirSesion(persona_id: string): string {
 export function leerSesion(token: string | null | undefined): string | null {
   if (!token) return null;
   const db = obtenerBase();
-  // Modo central (v2, B2): la sesión está en sesion_central (lib/central/sesion-central.ts). Su caducidad la marca el
-  // refresh del central, no esta tabla.
-  if (hayCentral()) {
-    const c = db.prepare("SELECT persona_id FROM sesion_central WHERE token_local_hash = ?").get(huella(token)) as { persona_id: string } | undefined;
-    return c?.persona_id ?? null;
-  }
   const s = db.prepare("SELECT persona_id, caduca_en FROM sesion WHERE huella = ? AND eliminado_en IS NULL").get(huella(token)) as { persona_id: string; caduca_en: string } | undefined;
   if (!s) return null;
   if (s.caduca_en < ahoraIso()) {
