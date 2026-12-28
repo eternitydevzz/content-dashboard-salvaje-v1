@@ -133,7 +133,7 @@ export function EnlacePideAcceso() {
     <>
       <p className="sub mt-3.5 text-center">
         {t("v2.f2.nuevo_pregunta")}{" "}
-        <button type="button" className="font-semibold text-[var(--primario)] underline-offset-2 hover:underline" onClick={() => setAbierta(true)}>
+        <button type="button" className="font-semibold text-[var(--enfasis)] underline-offset-2 hover:underline" onClick={() => setAbierta(true)}>
           {t("v2.f2.pide_acceso")}
         </button>
       </p>

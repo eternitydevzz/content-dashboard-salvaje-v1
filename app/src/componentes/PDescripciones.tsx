@@ -134,7 +134,7 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
                     <b className="block">{t("b.ver.version", { n: v.n })}</b>
                     <p className="mt-2"><span className="sub">{t("p.desc_gancho")}: </span><strong className="[overflow-wrap:anywhere]">{v.gancho}</strong></p>
                     <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{d.texto}</p>
-                    {d.hashtags && <p className="mt-1 font-medium text-[var(--primario)] [overflow-wrap:anywhere] [.dark_&]:text-[#a9c1ff]" aria-label={t("p.desc_hashtags")}>{d.hashtags}</p>}
+                    {d.hashtags && <p className="mt-1 font-medium text-[var(--enfasis)] [overflow-wrap:anywhere] [.dark_&]:text-[#a9c1ff]" aria-label={t("p.desc_hashtags")}>{d.hashtags}</p>}
                   </div>
                 </li>
               );

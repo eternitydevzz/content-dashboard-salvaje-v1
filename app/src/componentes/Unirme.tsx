@@ -11,7 +11,7 @@ import { useIdioma } from "./Idioma";
 import { guardarCodigoAcceso } from "./EqPedirAcceso";
 
 const PRIMARIO = "btn btn-primario mt-[18px] !min-h-[46px] w-full";
-const ENLACE = "rounded-md font-semibold text-[var(--primario)] underline underline-offset-2 hover:decoration-2 [.dark_&]:text-[#a9c1ff] disabled:opacity-50";
+const ENLACE = "rounded-md font-semibold text-[var(--enfasis)] underline underline-offset-2 hover:decoration-2 [.dark_&]:text-[#a9c1ff] disabled:opacity-50";
 const MIN = 8;
 const MAX = 72;
 

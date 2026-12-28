@@ -183,7 +183,7 @@ export function EDetalleEstilo({ estilo: e, pistas, alCerrar, alCambiar, alBorra
                     <button type="button" data-borrar-si={e.id} className="btn btn-peligro" disabled={borrando} onClick={() => void borrar()}>
                       {borrando ? t("est8.borrando") : t("est8.borrar_si")}
                     </button>
-                    <button type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--primario)]" disabled={borrando} onClick={() => setConfirmar(false)}>
+                    <button type="button" className="btn btn-borde text-[var(--texto)] enabled:hover:text-[var(--enfasis)]" disabled={borrando} onClick={() => setConfirmar(false)}>
                       {t("est8.borrar_no")}
                     </button>
                   </div>

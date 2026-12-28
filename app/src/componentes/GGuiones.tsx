@@ -58,7 +58,7 @@ function TuGuion({ abierto, video, alRehacer }: { abierto: GuionAbierto; video: 
         <p className="sub mb-1.5">{t("gui3.original")}</p>
         <FotoGancho src={video?.fotograma_url} alt={video ? t("b.comp2.alt_gancho", { usuario: video.usuario }) : ""} texto={video ? `@${video.usuario}` : guion.tema} />
         {video ? (
-          <a className="mt-2 inline-flex text-[13px] font-semibold text-[var(--primario)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" href={video.url} target="_blank" rel="noopener noreferrer">
+          <a className="mt-2 inline-flex text-[13px] font-semibold text-[var(--enfasis)] underline underline-offset-2 [.dark_&]:text-[#a9c1ff]" href={video.url} target="_blank" rel="noopener noreferrer">
             {t(video.red === "tiktok" ? "b.comp2.ver_tiktok" : "b.comp2.ver_instagram")}
           </a>
         ) : (

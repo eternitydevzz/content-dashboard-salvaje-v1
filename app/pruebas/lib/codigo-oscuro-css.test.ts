@@ -36,9 +36,9 @@ const contraste = (a: [number, number, number], b: [number, number, number]) => 
   return (x + 0.05) / (y + 0.05);
 };
 
-// Tarjeta en oscuro: --panel rgb(22 32 64 / .48) sobre --fondo #060a18 (sin contar los degradados) y,
+// Tarjeta en oscuro: --panel rgb(22 32 64 / .48) sobre --fondo #05080f (sin contar los degradados) y,
 // con «reducir transparencia», el panel opaco #101a38.
-const fondo = [6, 10, 24];
+const fondo = [5, 8, 15];
 const tarjetaVidrio = [22, 32, 64].map((v, i) => Math.round(v * 0.48 + fondo[i] * 0.52)) as [number, number, number];
 const tarjetaOpaca = rgb("#101a38");
 

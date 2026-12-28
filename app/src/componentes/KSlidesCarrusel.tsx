@@ -43,7 +43,7 @@ export function KSlidesCarrusel({ carrusel, acciones, marcaLista, alTrabajo, alE
           const src = urlConVersion(img.url, img.version);
           const elegido = corrigiendo === img.n;
           return (
-            <li key={img.n} className={`flex flex-col gap-1.5 rounded-[14px] border p-1.5 ${elegido ? "border-[var(--primario)] shadow-[0_0_0_2px_var(--primario)]" : "border-[var(--borde)]"}`}>
+            <li key={img.n} className={`flex flex-col gap-1.5 rounded-[14px] border p-1.5 ${elegido ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`}>
               <button type="button" className="overflow-hidden rounded-[10px]" onClick={() => alAmpliar(src, t("car.slide_n", { n: img.n }))} aria-label={t("car.ampliar", { n: img.n })}>
                 <img src={src} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
               </button>
@@ -193,7 +193,7 @@ function ElegirImagenes({
             <li key={img.k} className="flex flex-col gap-1">
               <button
                 type="button"
-                className={`relative overflow-hidden rounded-[12px] border text-left transition-transform hover:-translate-y-0.5 motion-reduce:transition-none ${pos >= 0 ? "border-[var(--primario)] shadow-[0_0_0_2px_var(--primario)]" : "border-[var(--borde)]"}`}
+                className={`relative overflow-hidden rounded-[12px] border text-left transition-transform hover:-translate-y-0.5 motion-reduce:transition-none ${pos >= 0 ? "border-[var(--enfasis)] shadow-[0_0_0_2px_var(--enfasis)]" : "border-[var(--borde)]"}`}
                 aria-pressed={pos >= 0}
                 aria-label={nombre}
                 disabled={!activo || enviando}

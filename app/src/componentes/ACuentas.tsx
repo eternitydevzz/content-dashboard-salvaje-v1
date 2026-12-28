@@ -173,7 +173,7 @@ export function ACuentas() {
       <h1 id="titulo-pantalla" className="sr-only">{t("a.cue_titulo")}</h1>
 
       <div className="vidrio tarjeta flex flex-wrap items-center gap-3">
-        <span className="grid size-11 flex-none place-items-center rounded-[14px] bg-[var(--primario-suave)] text-[var(--primario)]" aria-hidden="true"><Link2 /></span>
+        <span className="grid size-11 flex-none place-items-center rounded-[14px] bg-[var(--primario-suave)] text-[var(--enfasis)]" aria-hidden="true"><Link2 /></span>
         <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-base font-bold">{t("cue.tus_cuentas")}</h2>
           <p className="sub">{t(central ? "v2.f3a.sub" : "cue.tus_cuentas_sub")}</p>
@@ -406,7 +406,7 @@ export function FormConectar({
         <div className="flex flex-col gap-1.5">
           <span className="flex flex-wrap items-center gap-2">
             <label htmlFor="conectar-zernio" className={ET}>{t("cue.paso_zernio")}</label>
-            <button type="button" className="text-[12px] font-semibold text-[var(--primario)] underline-offset-2 hover:underline" aria-expanded={ayuda} aria-controls="conectar-zernio-ayuda" onClick={() => setAyuda(!ayuda)}>
+            <button type="button" className="text-[12px] font-semibold text-[var(--enfasis)] underline-offset-2 hover:underline" aria-expanded={ayuda} aria-controls="conectar-zernio-ayuda" onClick={() => setAyuda(!ayuda)}>
               {t("cue.donde")}
             </button>
           </span>

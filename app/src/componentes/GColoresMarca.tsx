@@ -79,7 +79,7 @@ export function MuestrasDelLogo({ etiqueta, paleta, valor, elegir }: { etiqueta:
             aria-label={nombre}
             title={nombre}
             onClick={() => elegir(p.hex)}
-            className={`grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border transition-shadow duration-150 ${si ? "border-transparent shadow-[0_0_0_2px_var(--solido),0_0_0_4px_var(--primario)]" : "border-[var(--borde-fuerte)] hover:shadow-[0_0_0_2px_var(--solido),0_0_0_4px_var(--borde-fuerte)]"}`}
+            className={`grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border transition-shadow duration-150 ${si ? "border-transparent shadow-[0_0_0_2px_var(--solido),0_0_0_4px_var(--enfasis)]" : "border-[var(--borde-fuerte)] hover:shadow-[0_0_0_2px_var(--solido),0_0_0_4px_var(--borde-fuerte)]"}`}
             style={{ background: p.hex }}
           >
             {si && <Check aria-hidden="true" size={18} strokeWidth={3} color={luminancia(p.hex) > 0.4 ? "#111111" : "#FFFFFF"} />}

@@ -54,7 +54,7 @@ export function formDeLeccion(l: Leccion): FormLeccion {
 const tocable = (d: DatosFormacion, l: Leccion) => d.puede_crear && (l.cliente_id !== null || d.rol === "superadmin");
 
 const BOTON_LECCION = "flex w-full items-center gap-[9px] rounded-[10px] px-[10px] py-2 text-left text-[13.5px] text-[var(--texto-2)] hover:bg-[rgb(43_89_209/.07)]";
-const BOTON_LECCION_ON = "!bg-[var(--primario-suave)] !text-[var(--primario)] font-semibold";
+const BOTON_LECCION_ON = "!bg-[var(--primario-suave)] !text-[var(--enfasis)] font-semibold";
 
 function Video({ leccion }: { leccion: Leccion }) {
   const { t } = useIdioma();

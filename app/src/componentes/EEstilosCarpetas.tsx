@@ -214,7 +214,7 @@ export function EEstilosCarpetas({ accion, panel, alSaberCentral }: { accion?: R
                     aria-pressed={on}
                     onClick={() => setElegida(nodo.ruta)}
                     style={{ paddingLeft: `${10 + nivel * 16}px` }}
-                    className={`flex w-full items-center gap-2 rounded-[10px] py-2 pr-2.5 text-left text-[13.5px] ${on ? "bg-[var(--primario-suave)] font-semibold text-[var(--primario)]" : "text-[var(--texto-2)] hover:bg-[var(--primario-suave)]"}`}
+                    className={`flex w-full items-center gap-2 rounded-[10px] py-2 pr-2.5 text-left text-[13.5px] ${on ? "bg-[var(--primario-suave)] font-semibold text-[var(--enfasis)]" : "text-[var(--texto-2)] hover:bg-[var(--primario-suave)]"}`}
                   >
                     {on ? <FolderOpen className="i14" aria-hidden="true" /> : <Folder className="i14" aria-hidden="true" />}
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{nodo.nombre}</span>

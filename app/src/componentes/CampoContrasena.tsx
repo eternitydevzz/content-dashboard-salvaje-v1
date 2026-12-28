@@ -23,7 +23,7 @@ export function CampoContrasena({ className, ...props }: Omit<InputHTMLAttribute
         aria-pressed={visible}
         aria-label={t(visible ? "v2.contrasena.ocultar" : "v2.contrasena.mostrar")}
         title={t(visible ? "v2.contrasena.ocultar" : "v2.contrasena.mostrar")}
-        className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[var(--texto-2)] hover:text-[var(--texto)] focus-visible:outline-2 focus-visible:outline-[var(--primario)]"
+        className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[var(--texto-2)] hover:text-[var(--texto)] focus-visible:outline-2 focus-visible:outline-[var(--enfasis)]"
       >
         {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
       </button>
