@@ -23,10 +23,11 @@ export const ESPERAS_SEGUIMIENTO_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 export function aplicarEstadoPost(db: Database.Database, ids: Ids, publicacionId: string, post: PostZernio, sitio: string): "publicada" | "fallida" | null {
   const t = ahoraIso();
   const fallos = (post.platforms ?? []).filter((x) => x.status === "failed");
-  if (post.status === "failed" || post.status === "partial" || fallos.length) {
-    const motivo = fallos.map((x) => `${x.platform ?? "?"}: ${x.errorMessage ?? "sin motivo"}`).join("; ") || `estado ${post.status}`;
-    const e = registrarError(db, { ...ids, sitio, texto: `Zernio no pudo publicar ${post._id}: ${motivo}` });
-    const antes = db.prepare("SELECT estado, publicada_en FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; publicada_en: string | null } | undefined;
+  // «cancelled»: la cuenta se desconectó antes de salir. Sin esto quedaría pendiente para siempre.
+  if (post.status === "failed" || post.status === "partial" || post.status === "cancelled" || fallos.length) {
+    const motivo = fallos.map((x) => `${x.platform ?? "?"}: ${x.error?.message ?? "sin motivo"}`).join("; ") || `estado ${post.status}`;
+    const e = registrarError(db, { ...ids, sitio, texto: `Zernio no pudo publicar ${post.id}: ${motivo}` });
+    const antes = db.prepare("SELECT estado, publicada_en, zernio_post_id FROM publicacion WHERE id = ?").get(publicacionId) as { estado: string; publicada_en: string | null; zernio_post_id: string | null } | undefined;
     db.prepare("UPDATE publicacion SET estado = 'fallida', error_id = ?, actualizado_en = ? WHERE id = ?").run(e.id, t, publicacionId);
     alQuedarFallida(db, publicacionId, antes); // T4: si estaba en el central como programada, sube como fallida
     return "fallida";

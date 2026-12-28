@@ -20,6 +20,7 @@ import { registrarError } from "@/lib/registro";
 import { emitirToken, consumirToken } from "@/lib/confirmacion";
 import { API_ZERNIO, crearClienteZernio, horaPublicacion, type PostZernio } from "@/integraciones/zernio/cliente";
 import { ErrorIntegracion } from "@/integraciones/comun/http";
+import { recibioOtroEnvio } from "@/lib/errores-zernio";
 import { encolarCentral } from "@/lib/central/bandeja";
 import { hayCentral } from "@/lib/central/config";
 import { exigirEditar } from "@/lib/central/rol-edicion";
@@ -329,8 +330,8 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
     for (const f of frescas) {
       // Ya publicado, o ya en Zernio (con id): no se reenvía nunca.
       if (f.estado === "publicada" || f.estado === "en_zernio") continue;
-      const fallar = (motivo: string) => {
-        const texto = (esDudoso(f) ? MARCA_EN_DUDA : "") + motivo;
+      const fallar = (motivo: string, enDudaYa = esDudoso(f)) => {
+        const texto = (enDudaYa ? MARCA_EN_DUDA : "") + motivo;
         actualizar.run("fallida", cuenta.id, null, null, texto.slice(0, 500), ahoraIso(), f.id);
         registrarError(db, { marca_id, persona_id, sitio: "fijados.publicar", texto });
       };
@@ -344,7 +345,7 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
       };
       /** El post de Zernio que ya es este fijado: publicado → publicada; si no, en_zernio (con su hora si estaba programado). */
       const guardarHallado = (post: PostZernio, programada: string | null) =>
-        post.status === "published" ? guardar("publicada", post._id, horaPublicacion(post) ?? ahoraIso()) : guardar("en_zernio", post._id, programada);
+        post.status === "published" ? guardar("publicada", post.id, horaPublicacion(post) ?? ahoraIso()) : guardar("en_zernio", post.id, programada);
       const buscar = () => zernio.buscarDuplicado({ cuentaId: cuenta.zernio_cuenta_id!, texto: f.frase, desde: f.creado_en, descartar: deOtroFijado(db, f.id) });
       try {
         // Ya enviado otra vez (dudoso, o fallido): antes de reenviarlo, ¿lo tiene Zernio? Si no se puede saber, no se reenvía.
@@ -400,7 +401,11 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
           continue;
         }
         if (r.duplicado) {
-          // 409: ese contenido ya estaba en la cuenta. Cuenta como hecho: se busca su post para guardar el id.
+          // 409: ese contenido ya está publicado en la cuenta. Cuenta como hecho, con su post (o, si es de otro, buscando el suyo).
+          if (r.postId && !deOtroFijado(db, f.id)(r.postId)) {
+            guardar("publicada", r.postId, r.publicadaEn ?? ahoraIso());
+            continue;
+          }
           let hallado: PostZernio | null = null;
           try {
             hallado = await buscar();
@@ -415,7 +420,7 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
         else guardar("en_zernio", r.postId, programada);
       } catch (e) {
         if (e instanceof ErrorApiLocal || e instanceof ErrorIntegracion) {
-          fallar(e.message);
+          fallar(e.message, esDudoso(f) || (e instanceof ErrorIntegracion && recibioOtroEnvio(e.codigo)));
           continue;
         }
         throw e;
@@ -437,7 +442,7 @@ function deOtroFijado(db: Database.Database, id: string): (zernioId: string) => 
 /**
  * Al central como `publicacion` con `tipo: 'fijado'` (version_id = id del fijado: no hay versión de vídeo). Publicado,
  * con su evento de siempre; programado (en Zernio con hora), como `pendiente` con su hora, igual que alQuedarProgramada,
- * para que las reglas de los otros equipos lo vean. Sin hora (en cola en Zernio) no sube hasta que salga.
+ * para que las reglas de los otros equipos lo vean. Sin hora (6.2: acaba de enviarse y aún no ha salido), con la de ahora.
  */
 function subirAlCentral(
   db: Database.Database,
@@ -447,7 +452,6 @@ function subirAlCentral(
   cuando: string | null,
 ): void {
   if (!hayCentral()) return;
-  if (estado === "en_zernio" && !cuando) return;
   encolarCentral(db, "publicacion", {
     id: f.id,
     cliente_id: f.marca_id,
@@ -458,7 +462,7 @@ function subirAlCentral(
     tipo: "fijado",
     estado: estado === "en_zernio" ? "pendiente" : estado,
     zernio_post_id,
-    publicada_en: estado === "fallida" ? null : cuando,
+    publicada_en: estado === "fallida" ? null : (cuando ?? ahoraIso()),
     eliminado_en: null,
   });
 }
@@ -494,10 +498,10 @@ export async function actualizarFijadosEnZernio(db: Database.Database, marca_id:
       if (db.prepare(`UPDATE fijado SET estado = 'publicada', publicada_en = ?, error = NULL, actualizado_en = ? WHERE ${sigue}`).run(cuando, ahoraIso(), f.id).changes) {
         subirAlCentral(db, ids, "publicada", f.zernio_post_id, cuando);
       }
-    } else if (post?.status === "failed" || post?.status === "partial") {
-      const motivo = (post.platforms ?? []).map((x) => x.errorMessage).filter(Boolean).join("; ") || "Zernio no pudo publicarlo.";
+    } else if (post?.status === "failed" || post?.status === "partial" || post?.status === "cancelled") {
+      const motivo = (post.platforms ?? []).map((x) => x.error?.message).filter(Boolean).join("; ") || "Zernio no pudo publicarlo.";
       if (db.prepare(`UPDATE fijado SET estado = 'fallida', zernio_post_id = NULL, publicada_en = NULL, error = ?, actualizado_en = ? WHERE ${sigue}`).run(motivo.slice(0, 500), ahoraIso(), f.id).changes) {
-        if (f.publicada_en) subirAlCentral(db, ids, "fallida", f.zernio_post_id, null); // estaba en el central como programado
+        subirAlCentral(db, ids, "fallida", f.zernio_post_id, null); // estaba en el central como pendiente
       }
     }
   }

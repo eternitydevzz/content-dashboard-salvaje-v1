@@ -53,17 +53,17 @@ function dudosa(o: { creada_hace_min: number; enviada_hace_min?: number; descrip
 const fila = (id: string) => db.prepare("SELECT estado, zernio_post_id, error_id, publicada_en FROM publicacion WHERE id = ?").get(id) as { estado: string; zernio_post_id: string | null; error_id: string | null; publicada_en: string | null };
 const errorDe = (id: string) => (db.prepare("SELECT e.texto FROM publicacion p JOIN error_app e ON e.id = p.error_id WHERE p.id = ?").get(id) as { texto: string } | undefined)?.texto;
 
-/** Zernio falso: GET /v1/posts (lista, la que usa buscarDuplicado) devuelve `posts`; analíticas vacías. */
+/** Zernio falso: GET /v2/posts (lista, la que usa buscarDuplicado) devuelve `posts`; analíticas vacías. */
 function zernio(posts: Record<string, unknown>[], status = 200) {
   return fetchFalso((metodo, url) => {
     if (metodo !== "GET") return g(500, { error: "no previsto: solo GET" });
-    if (url.pathname.endsWith("/v1/posts")) return g(status, status === 200 ? { posts, pagination: { page: 1, limit: 50, pages: 1 } } : { error: "x" });
+    if (url.pathname.endsWith("/v2/posts")) return g(status, status === 200 ? { data: posts, pagination: { nextCursor: null, hasMore: false } } : { error: "x" });
     if (url.pathname.endsWith("/v1/analytics")) return g(200, { posts: [], pagination: { page: 1, limit: 50, pages: 1 } });
     return g(404, { error: "no previsto" });
   });
 }
 const postDe = (o: { id: string; creado: string; status?: string; texto?: string }) => ({
-  _id: o.id,
+  id: o.id,
   content: o.texto ?? TEXTO,
   status: o.status ?? "published",
   createdAt: o.creado,

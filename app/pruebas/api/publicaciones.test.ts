@@ -14,6 +14,7 @@ import { guardarClave } from "@/lib/conexiones";
 import { prepararPublicacion, publicar as publicarDirecto, huellasParecidas } from "@/lib/publicaciones";
 import { recuperarTrasCierre } from "@/lib/cola";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
+import { seguirPublicacion } from "@/lib/estado-publicacion";
 import type Database from "better-sqlite3";
 
 let db: Database.Database;
@@ -230,11 +231,12 @@ describe("POST /api/publicaciones (confirmar)", () => {
     const r = await confirmar(token);
     expect(r.status).toBe(201);
     const p = (await r.json()).publicacion;
-    expect(p).toMatchObject({ estado: "publicada", tipo: "trial", version_id: version, cuenta_social_id: cuenta });
+    expect(p).toMatchObject({ estado: "pendiente", tipo: "trial", version_id: version, cuenta_social_id: cuenta });
     expect(p.zernio_post_id).toBeTruthy();
-    const fila = db.prepare("SELECT estado, zernio_post_id, publicada_en FROM publicacion").get() as { estado: string; zernio_post_id: string; publicada_en: string };
-    expect(fila.estado).toBe("publicada");
-    expect(fila.publicada_en).toMatch(/Z$/);
+    const fila = () => db.prepare("SELECT estado, zernio_post_id, publicada_en FROM publicacion").get() as { estado: string; zernio_post_id: string; publicada_en: string | null };
+    expect(fila()).toMatchObject({ estado: "pendiente", publicada_en: null }); // 202: aceptada, aún no ha salido
+    expect(await seguirPublicacion(db, ids, p.id, { esperas: [0], dormir: async () => {} })).toBe("publicada");
+    expect(fila().publicada_en).toMatch(/Z$/);
     expect((await confirmar(token)).status).toBe(400); // un solo uso: no se publica dos veces
     expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(1);
   });
@@ -314,9 +316,9 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
   function zernioFalso(crearPost: { status: number; cuerpo: unknown }) {
     return fetchFalso((metodo, url) => {
-      if (url.pathname === "/api/v1/media/presign") return grabada(200, { uploadUrl: "https://almacen.invalid/sube?f=1", publicUrl: "https://media.zernio.com/temp/v.mp4", expiresIn: 3600 });
+      if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/sube?f=1", id: "SUB1", url: "https://media.zernio.com/temp/v.mp4", expiresIn: 3600 });
       if (metodo === "PUT") return grabada(200, null);
-      if (url.pathname === "/api/v1/posts" && metodo === "POST") return grabada(crearPost.status, crearPost.cuerpo);
+      if (url.pathname === "/v2/posts" && metodo === "POST") return grabada(crearPost.status, crearPost.cuerpo);
       return grabada(404, { error: "no previsto" });
     });
   }
@@ -332,13 +334,13 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
   it("con clave: sube el vídeo, manda el Trial Reel con idempotencia y la clave solo va en la cabecera", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
-    const f = zernioFalso({ status: 201, cuerpo: { post: { _id: "P1", status: "published", platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published", platformPostUrl: "https://www.instagram.com/reel/X/" }] } } });
+    const f = zernioFalso({ status: 202, cuerpo: { id: "P1", status: "scheduled", platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "pending" }] } });
     const r = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false });
-    expect(r).toMatchObject({ estado: "publicada", zernio_post_id: "P1", url: "https://www.instagram.com/reel/X/" });
-    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!;
+    expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: "P1", url: null });
+    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!;
     expect(post.cabeceras.authorization).toBe(`Bearer ${CLAVE}`);
     expect(post.cabeceras["idempotency-key"]).toBe(r.id);
-    expect((post.cuerpo as any).platforms[0].platformSpecificData.trialParams.graduationStrategy).toBe("MANUAL");
+    expect((post.cuerpo as any).platforms[0].platformOptions.trialParams.graduationStrategy).toBe("MANUAL");
     expect((post.cuerpo as any).platforms[0].accountId).toBe("66b2e19d8c3f5a7e9d0b1c2d");
     const subida = f.llamadas.find((l) => l.metodo === "PUT")!;
     expect(subida.cabeceras.authorization).toBeUndefined(); // al almacén firmado nunca se le manda la clave
@@ -355,7 +357,7 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
     const e = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false }).catch((x) => x);
     expect(e.codigo).toBe("publicacion_fallida");
     expect(e.message).toMatch(/no se reintenta sola/);
-    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1);
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/posts"))).toHaveLength(1);
     const fila = db.prepare("SELECT estado, error_id, zernio_post_id FROM publicacion").get() as { estado: string; error_id: string; zernio_post_id: string | null };
     expect(fila).toMatchObject({ estado: "fallida", zernio_post_id: null });
     expect(fila.error_id).toBeTruthy();
@@ -379,11 +381,11 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
   it("F7-1: si la conexión se corta mientras llega la respuesta de Zernio, queda DUDOSA y el mismo vídeo no se puede enviar otra vez", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
-    const f = zernioFalso({ status: 201, cuerpo: { post: { _id: "P1", status: "published" } } });
+    const f = zernioFalso({ status: 202, cuerpo: { id: "P1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
     // Zernio acepta (201) y la conexión se corta al leer el texto de la respuesta
     const cortado = async (url: string, init?: RequestInit) => {
       const r = await f.fetch(url, init);
-      if (new URL(url).pathname === "/api/v1/posts" && init?.method === "POST") {
+      if (new URL(url).pathname === "/v2/posts" && init?.method === "POST") {
         return { status: r.status, text: () => Promise.reject(new TypeError("terminated")) } as unknown as Response;
       }
       return r;
@@ -396,19 +398,19 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
     expect(fila.error_id).toBeTruthy();
     // 1 envío, no 2: ese vídeo ya no se puede publicar «como nuevo»
     expect(() => preparar()).toThrowError(expect.objectContaining({ codigo: "regla_4_dias" }));
-    expect(f.llamadas.filter((l) => l.url.pathname === "/api/v1/posts" && l.metodo === "POST")).toHaveLength(1);
+    expect(f.llamadas.filter((l) => l.url.pathname === "/v2/posts" && l.metodo === "POST")).toHaveLength(1);
   });
 
   it("un fallo antes de enviar (la subida del vídeo) queda fallida, no dudosa", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
-    const f = fetchFalso((metodo, url) => (url.pathname.endsWith("/media/presign") ? grabada(500, { error: "x" }) : grabada(200, null)));
+    const f = fetchFalso((metodo, url) => (url.pathname.startsWith("/v2/media/uploads") ? grabada(500, { error: "x" }) : grabada(200, null)));
     const e = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false }).catch((x) => x);
     expect(e.codigo).toBe("publicacion_fallida");
-    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v2/posts"))).toBe(false);
   });
 
   describe("reintento manual (FR-028b)", () => {
-    const POST_EXISTENTE = { _id: "PX", content: "Gancho corto aquí #uno #dos", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published", platformPostUrl: "https://www.instagram.com/reel/YY/" }] };
+    const POST_EXISTENTE = { id: "PX", content: "Gancho corto aquí #uno #dos", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published", platformPostUrl: "https://www.instagram.com/reel/YY/" }] };
 
     async function dudosa(): Promise<string> {
       guardarClave(db, ids, "zernio", CLAVE);
@@ -418,10 +420,10 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
     }
     function zernioConLista(lista: { status: number; cuerpo: unknown }, crear: { status: number; cuerpo: unknown }) {
       return fetchFalso((metodo, url) => {
-        if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+        if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
         if (metodo === "PUT") return grabada(200, null);
-        if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
-        if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return grabada(crear.status, crear.cuerpo);
+        if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
+        if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(crear.status, crear.cuerpo);
         return grabada(404, {});
       });
     }
@@ -429,41 +431,41 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
     it("si Zernio ya la tiene, la marca como publicada y NO la reenvía", async () => {
       const id = await dudosa();
-      const f = zernioConLista({ status: 200, cuerpo: { posts: [POST_EXISTENTE], pagination: { page: 1, pages: 1 } } }, { status: 201, cuerpo: {} });
+      const f = zernioConLista({ status: 200, cuerpo: { data: [POST_EXISTENTE], pagination: { nextCursor: null, hasMore: false } } }, { status: 201, cuerpo: {} });
       const r = await publicarDirecto(db, ids, preparaReintento(id), { fetch: f.fetch, simular: false });
       expect(r).toMatchObject({ id, estado: "publicada", zernio_post_id: "PX" });
-      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(false);
       expect(db.prepare("SELECT estado, error_id FROM publicacion WHERE id = ?").get(id)).toMatchObject({ estado: "publicada", error_id: null });
     });
 
     it("si no está, la envía con LA MISMA clave de idempotencia (no crea otra fila)", async () => {
       const id = await dudosa();
-      const f = zernioConLista({ status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }, { status: 201, cuerpo: { post: { _id: "P9", status: "published", platforms: [{ platform: "instagram", status: "published" }] } } });
+      const f = zernioConLista({ status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }, { status: 202, cuerpo: { id: "P9", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
       const r = await publicarDirecto(db, ids, preparaReintento(id), { fetch: f.fetch, simular: false });
-      expect(r).toMatchObject({ id, estado: "publicada", zernio_post_id: "P9" });
-      expect(f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!.cabeceras["idempotency-key"]).toBe(id);
+      expect(r).toMatchObject({ id, estado: "pendiente", zernio_post_id: "P9" });
+      expect(f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!.cabeceras["idempotency-key"]).toBe(id);
       expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(1);
     });
 
     it("H2 (FR-028b): un post con el mismo texto creado ANTES de la publicación es ajeno: no la marca publicada y la reenvía", async () => {
       const id = await dudosa();
       db.prepare("UPDATE publicacion SET creado_en = ? WHERE id = ?").run(hace(60), id);
-      const ajeno = { ...POST_EXISTENTE, _id: "AJENO", createdAt: hace(60 * 24 * 3) };
-      const f = zernioConLista({ status: 200, cuerpo: { posts: [ajeno], pagination: { page: 1, pages: 1 } } }, { status: 201, cuerpo: { post: { _id: "P9", status: "published", platforms: [{ platform: "instagram", status: "published" }] } } });
+      const ajeno = { ...POST_EXISTENTE, id: "AJENO", createdAt: hace(60 * 24 * 3) };
+      const f = zernioConLista({ status: 200, cuerpo: { data: [ajeno], pagination: { nextCursor: null, hasMore: false } } }, { status: 202, cuerpo: { id: "P9", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
       const r = await publicarDirecto(db, ids, preparaReintento(id), { fetch: f.fetch, simular: false });
-      expect(r).toMatchObject({ id, estado: "publicada", zernio_post_id: "P9" });
-      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(true);
+      expect(r).toMatchObject({ id, estado: "pendiente", zernio_post_id: "P9" });
+      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(true);
     });
 
     it("H2 cerrado: un candidato de la cuenta con el mismo texto pero SIN fecha legible → no_se_pudo_comprobar y NO reenvía", async () => {
       const id = await dudosa();
       const { createdAt: _sinFecha, ...sinFecha } = POST_EXISTENTE;
       void _sinFecha;
-      const f = zernioConLista({ status: 200, cuerpo: { posts: [sinFecha], pagination: { page: 1, pages: 1 } } }, { status: 201, cuerpo: { post: { _id: "P9", status: "published", platforms: [] } } });
+      const f = zernioConLista({ status: 200, cuerpo: { data: [sinFecha], pagination: { nextCursor: null, hasMore: false } } }, { status: 201, cuerpo: { id: "P9", status: "published", platforms: [] } });
       const e = await publicarDirecto(db, ids, preparaReintento(id), { fetch: f.fetch, simular: false }).catch((x) => x);
       expect(e.codigo).toBe("no_se_pudo_comprobar");
       expect(e.mensaje_en).toBeTruthy();
-      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(false);
       expect(db.prepare("SELECT estado, zernio_post_id FROM publicacion WHERE id = ?").get(id)).toMatchObject({ estado: "pendiente", zernio_post_id: null });
     });
 
@@ -472,7 +474,7 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
       const f = zernioConLista({ status: 500, cuerpo: {} }, { status: 201, cuerpo: {} });
       const e = await publicarDirecto(db, ids, preparaReintento(id), { fetch: f.fetch, simular: false }).catch((x) => x);
       expect(e.codigo).toBe("no_se_pudo_comprobar");
-      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+      expect(f.llamadas.some((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toBe(false);
       expect(db.prepare("SELECT estado, zernio_post_id FROM publicacion WHERE id = ?").get(id)).toMatchObject({ estado: "pendiente", zernio_post_id: null });
     });
 
@@ -494,13 +496,13 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
       guardarClave(db, ids, "zernio", CLAVE);
       const fallida = nuevoId();
       db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'trial', 'fallida', ?, ?)").run(fallida, ids.marca_id, ids.persona_id, version, cuenta, hace(60), hace(60));
-      const creado = { status: 201, cuerpo: { post: { _id: "P9", status: "published", platforms: [{ platform: "instagram", status: "published" }] } } };
-      const f = zernioConLista({ status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }, creado);
+      const creado = { status: 202, cuerpo: { id: "P9", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } };
+      const f = zernioConLista({ status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }, creado);
       const reintento = publicarDirecto(db, ids, preparaReintento(fallida), { fetch: f.fetch, simular: false }).catch((x) => x);
       const otra = crearVersion();
       const nueva = publicarDirecto(db, ids, prepararPublicacion(db, ids.marca_id, { version_id: otra, cuenta_social_id: cuenta, tipo: "trial" }), { fetch: f.fetch, simular: false }).catch((x) => x);
       const [r1, r2] = await Promise.all([reintento, nueva]);
-      const enviadas = f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"));
+      const enviadas = f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"));
       expect(enviadas, JSON.stringify([r1, r2])).toHaveLength(1);
       expect([r1.codigo, r2.codigo]).toContain("regla_30_minutos");
       expect(db.prepare("SELECT estado FROM publicacion WHERE id = ?").get(fallida)).toMatchObject({ estado: "fallida" });
@@ -517,52 +519,72 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
   describe("regla 37 (N6): un 409 de duplicado de Zernio", () => {
     const TEXTO = "Gancho corto aquí #uno #dos"; // la descripción de la versión: es el texto que se manda
-    function zernio409(lista: { status: number; cuerpo: unknown }) {
+    const EXISTENTE = { id: "PDUP", status: "published", platforms: [{ platform: "instagram", status: "published", platformPostUrl: "https://www.instagram.com/reel/DUP/" }] };
+    function zernio409(lista: { status: number; cuerpo: unknown }, existente: unknown = EXISTENTE) {
       return fetchFalso((metodo, url) => {
-        if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+        if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
         if (metodo === "PUT") return grabada(200, null);
-        if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return grabada(409, { error: "duplicate" });
-        if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
+        if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(409, { error: { code: "duplicate_content", message: "duplicate", details: { existingPostId: "PDUP" } } });
+        if (url.pathname.endsWith("/v2/posts/PDUP")) return grabada(200, existente);
+        if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
         return grabada(404, {});
       });
     }
 
-    it("busca el post con buscarDuplicado y, si lo encuentra, queda publicada con su zernio_post_id (sin duplicar)", async () => {
+    /** El post que Zernio dice que ya tenía es de OTRA publicación de la app (de hace 10 días): hay que buscar el de esta. */
+    function deOtra() {
+      publicacionPrevia(cuenta, crearVersion(), { creado_en: hace(60 * 24 * 10) });
+      db.prepare("UPDATE publicacion SET zernio_post_id = 'PDUP'").run();
+    }
+    const nueva = () => db.prepare("SELECT estado, zernio_post_id, error_id FROM publicacion WHERE zernio_post_id IS NOT 'PDUP'").get() as { estado: string; zernio_post_id: string | null; error_id: string | null };
+
+    it.each(["scheduled", "publishing", "failed"])("6.2: si la que ya tenía está «%s», NO queda publicada: fallida, y cuenta como dudosa", async (status) => {
       guardarClave(db, ids, "zernio", CLAVE);
-      const post = { _id: "PDUP", content: TEXTO, status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published", platformPostUrl: "https://www.instagram.com/reel/DUP/" }] };
-      const f = zernio409({ status: 200, cuerpo: { posts: [post], pagination: { page: 1, pages: 1 } } });
+      const f = zernio409({ status: 500, cuerpo: {} }, { ...EXISTENTE, status });
+      const e = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false }).catch((x) => x);
+      expect(e.codigo).toBe("publicacion_fallida");
+      expect(nueva()).toMatchObject({ estado: "fallida", zernio_post_id: null });
+      expect((db.prepare("SELECT texto FROM error_app WHERE id = ?").get(nueva().error_id) as { texto: string }).texto).toMatch(/^duplicado/);
+    });
+
+    it("con el post que da Zernio, queda publicada con su zernio_post_id (sin duplicar)", async () => {
+      guardarClave(db, ids, "zernio", CLAVE);
+      const post = { id: "PDUP", content: TEXTO, status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published", platformPostUrl: "https://www.instagram.com/reel/DUP/" }] };
+      const f = zernio409({ status: 200, cuerpo: { data: [post], pagination: { nextCursor: null, hasMore: false } } });
       const r = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false });
       expect(r).toMatchObject({ estado: "publicada", zernio_post_id: "PDUP", url: "https://www.instagram.com/reel/DUP/", avisos: [], avisos_en: [] });
-      expect(f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1);
+      expect(f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toHaveLength(1);
       expect(db.prepare("SELECT estado, zernio_post_id, error_id FROM publicacion").get()).toMatchObject({ estado: "publicada", zernio_post_id: "PDUP", error_id: null });
       expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(1);
     });
 
-    it("si no lo encuentra, queda pendiente SIN id (nunca publicada con zernio_post_id NULL), lo dice en avisos y no la reenvía al abrir la app", async () => {
+    it("si es de otra y no encuentra el suyo, queda pendiente SIN id (nunca publicada con zernio_post_id NULL), lo dice en avisos y no la reenvía al abrir la app", async () => {
       guardarClave(db, ids, "zernio", CLAVE);
-      const f = zernio409({ status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } });
+      deOtra();
+      const f = zernio409({ status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } });
       const r = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false });
       expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: null });
       expect(r.avisos.join(" ")).toMatch(/409|ya tenía/);
       expect(r.avisos_en.join(" ")).toMatch(/already/);
       expect(r.avisos_en).toHaveLength(r.avisos.length);
-      const fila = db.prepare("SELECT estado, zernio_post_id, error_id FROM publicacion").get() as { estado: string; zernio_post_id: string | null; error_id: string | null };
+      const fila = nueva();
       expect(fila).toMatchObject({ estado: "pendiente", zernio_post_id: null });
       expect(db.prepare("SELECT COUNT(*) n FROM publicacion WHERE estado = 'publicada' AND zernio_post_id IS NULL").get()).toMatchObject({ n: 0 });
       // Lleva su error anotado: queda dudosa (reintentable a mano, comprobando antes en Zernio) y lib/cola.ts no la toma por interrumpida.
       expect(fila.error_id).toBeTruthy();
       const antes = fila.error_id;
       recuperarTrasCierre(db);
-      expect((db.prepare("SELECT error_id FROM publicacion").get() as { error_id: string }).error_id).toBe(antes);
+      expect(nueva().error_id).toBe(antes);
       const l = (await (await publicar.GET(peticion("GET", "/api/publicaciones", { cookie }))).json()).publicaciones;
       expect(l[0]).toMatchObject({ estado: "pendiente", reintentable: true });
     });
 
     it("H2 (FR-028b): con texto vacío, un post vacío de hace días en la cuenta es ajeno: queda pendiente SIN id, no publicada con ese id", async () => {
       guardarClave(db, ids, "zernio", CLAVE);
+      deOtra();
       const vacia = crearVersion({ descripcion: "" });
-      const ajeno = { _id: "AJENO", content: "", status: "published", createdAt: hace(60 * 24 * 2), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
-      const f = zernio409({ status: 200, cuerpo: { posts: [ajeno], pagination: { page: 1, pages: 1 } } });
+      const ajeno = { id: "AJENO", content: "", status: "published", createdAt: hace(60 * 24 * 2), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
+      const f = zernio409({ status: 200, cuerpo: { data: [ajeno], pagination: { nextCursor: null, hasMore: false } } });
       const r = await publicarDirecto(db, ids, prepararPublicacion(db, ids.marca_id, { version_id: vacia, cuenta_social_id: cuenta, tipo: "trial" }), { fetch: f.fetch, simular: false });
       expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: null });
       expect(db.prepare("SELECT COUNT(*) n FROM publicacion WHERE zernio_post_id = 'AJENO'").get()).toMatchObject({ n: 0 });
@@ -570,19 +592,21 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
 
     it("H2 cerrado: 409 y un candidato sin fecha legible → queda pendiente y dudosa, sin id", async () => {
       guardarClave(db, ids, "zernio", CLAVE);
-      const sinFecha = { _id: "SINFECHA", content: TEXTO, status: "published", platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
-      const r = await publicarDirecto(db, ids, preparar(), { fetch: zernio409({ status: 200, cuerpo: { posts: [sinFecha], pagination: { page: 1, pages: 1 } } }).fetch, simular: false });
+      deOtra();
+      const sinFecha = { id: "SINFECHA", content: TEXTO, status: "published", platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
+      const r = await publicarDirecto(db, ids, preparar(), { fetch: zernio409({ status: 200, cuerpo: { data: [sinFecha], pagination: { nextCursor: null, hasMore: false } } }).fetch, simular: false });
       expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: null });
-      expect((db.prepare("SELECT error_id FROM publicacion").get() as { error_id: string | null }).error_id).toBeTruthy();
+      expect(nueva().error_id).toBeTruthy();
     });
 
     it("si no se puede listar en Zernio, también queda pendiente sin id con aviso (no fallida, no publicada)", async () => {
       guardarClave(db, ids, "zernio", CLAVE);
+      deOtra();
       const f = zernio409({ status: 500, cuerpo: {} });
       const r = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false });
       expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: null });
       expect(r.avisos.length).toBeGreaterThan(0);
-      expect(db.prepare("SELECT estado, zernio_post_id FROM publicacion").get()).toMatchObject({ estado: "pendiente", zernio_post_id: null });
+      expect(nueva()).toMatchObject({ estado: "pendiente", zernio_post_id: null });
     });
 
     it("POST /api/publicaciones devuelve los avisos al lado de la publicación", async () => {
@@ -598,11 +622,11 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
   it("programada: queda pendiente con la fecha y cuenta para las reglas", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
     const futura = iso(new Date(Date.now() + 3 * 3600_000));
-    const f = zernioFalso({ status: 201, cuerpo: { post: { _id: "P2", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } } });
+    const f = zernioFalso({ status: 201, cuerpo: { id: "P2", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] } });
     const r = await publicarDirecto(db, ids, prepararPublicacion(db, ids.marca_id, { version_id: version, cuenta_social_id: cuenta, programada_para: futura }), { fetch: f.fetch, simular: false });
     expect(r.estado).toBe("pendiente");
     expect(r.publicada_en).toBe(futura);
-    expect(((f.llamadas.find((l) => l.url.pathname.endsWith("/v1/posts"))!.cuerpo) as any).scheduledFor).toBe(futura);
+    expect(((f.llamadas.find((l) => l.url.pathname.endsWith("/v2/posts"))!.cuerpo) as any).scheduledFor).toBe(futura);
     // otra versión a los 10 minutos de esa hora programada choca con la regla de 30 minutos
     const e = await Promise.resolve().then(() => prepararPublicacion(db, ids.marca_id, { version_id: crearVersion(), cuenta_social_id: cuenta, programada_para: iso(new Date(Date.now() + 3 * 3600_000 + 10 * 60_000)) })).catch((x) => x);
     expect(e.codigo).toBe("regla_30_minutos");
@@ -677,7 +701,7 @@ describe("publicar sin simulación (Zernio falso, sin salir a internet)", () => 
       guardarClave(db, ids, "zernio", CLAVE);
       const fallida = nuevoId();
       db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, 'trial', 'fallida', ?, ?)").run(fallida, ids.marca_id, ids.persona_id, version, cuenta, hace(60), hace(60));
-      const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }));
+      const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }));
       const p1 = prepararPublicacion(db, ids.marca_id, { reintentar_id: fallida });
       const p2 = prepararPublicacion(db, ids.marca_id, { reintentar_id: fallida });
       const primero = publicarDirecto(db, ids, p1, { fetch: f.fetch, simular: false }).catch((x) => x);
@@ -905,24 +929,24 @@ describe("N6 · 429 de Zernio y texto vacío", () => {
 
   it("429 en la subida: fallida, «(429)» en Errores, reintentable, y no se llega a enviar", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
-    const f = fetchFalso((_m, url) => (url.pathname.endsWith("/media/presign") ? grabada(429, { error: "rate limit" }) : grabada(200, null)));
+    const f = fetchFalso((_m, url) => (url.pathname.startsWith("/v2/media/uploads") ? grabada(429, { error: "rate limit" }) : grabada(200, null)));
     const e = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false }).catch((x) => x);
     expect(e.codigo).toBe("publicacion_fallida");
     expect(e.message).toMatch(/Zernio pide esperar/); // A2: mensaje por código (errores-zernio.ts)
-    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v1/posts"))).toBe(false);
+    expect(f.llamadas.some((l) => l.url.pathname.endsWith("/v2/posts"))).toBe(false);
     await compruebaFallida429();
   });
 
   it("429 en el envío: fallida (no dudosa: Zernio la rechazó), «(429)» en Errores y reintentable", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
     const f = fetchFalso((metodo, url) => {
-      if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+      if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
       if (metodo === "PUT") return grabada(200, null);
       return grabada(429, { error: "rate limit" });
     });
     const e = await publicarDirecto(db, ids, preparar(), { fetch: f.fetch, simular: false }).catch((x) => x);
     expect(e.codigo).toBe("publicacion_fallida");
-    expect(f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))).toHaveLength(1); // una sola vez: no reintenta sola
+    expect(f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))).toHaveLength(1); // una sola vez: no reintenta sola
     await compruebaFallida429();
   });
 
@@ -932,12 +956,12 @@ describe("N6 · 429 de Zernio y texto vacío", () => {
     expect(v.que_pasara_en).toContain("Text: “Gancho corto aquí #uno #dos”");
     guardarClave(db, ids, "zernio", CLAVE);
     const f = fetchFalso((metodo, url) => {
-      if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+      if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
       if (metodo === "PUT") return grabada(200, null);
-      return grabada(201, { post: { _id: "PT", status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+      return grabada(202, { id: "PT", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
     });
     await publicarDirecto(db, ids, preparar({ texto: "" }), { fetch: f.fetch, simular: false });
-    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!;
+    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!;
     expect((post.cuerpo as { content: string }).content).toBe("Gancho corto aquí #uno #dos");
     // y un texto escrito manda sobre la descripción
     expect(prepararPublicacion(db, ids.marca_id, { version_id: crearVersion(), cuenta_social_id: cuenta, texto: "Mío", programada_para: iso(new Date(Date.now() + 86_400_000)) }).pedido.texto).toBe("Mío");

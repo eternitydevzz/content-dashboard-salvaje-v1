@@ -14,7 +14,7 @@ import { nuevoId } from "./ulid";
 import { ahoraIso, fechaHoraLocal } from "./fechas";
 import { API_ZERNIO, crearClienteZernio, horaPublicacion, type PostZernio, type ResultadoPublicacion } from "@/integraciones/zernio/cliente";
 import { seguirPublicacion } from "./estado-publicacion";
-import { traducirErrorZernio, accionDeCodigoZernio } from "./errores-zernio";
+import { traducirErrorZernio, accionDeCodigoZernio, recibioOtroEnvio } from "./errores-zernio";
 import { ErrorIntegracion, type Fetch } from "@/integraciones/comun/http";
 import { ubicacionParaCuenta, type Ubicacion } from "./ubicaciones";
 import { ejecutarMotor, carpetaTrabajo } from "./motores";
@@ -868,7 +868,7 @@ async function publicarEnZernio(
   const id = reintento ?? nuevoId();
   // T4: cómo estaba antes del reintento (si estaba en el central como programada, al fallar sube como fallida).
   const antes = reintento ? (db.prepare("SELECT estado, publicada_en, zernio_post_id, (SELECT texto FROM error_app WHERE id = error_id) AS error FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null; zernio_post_id: string | null; error: string | null } | undefined) : undefined;
-  const marca = antes && esDudosa(antes) ? MARCA_EN_DUDA : ""; // 6.3: que este fallo no tape la duda del envío anterior
+  let marca = antes && esDudosa(antes) ? MARCA_EN_DUDA : ""; // 6.3: que este fallo no tape la duda del envío anterior
   if (enVuelo.has(id)) throw new ErrorApiLocal("en_envio", "Esa publicación se está enviando ahora mismo.", 409, { mensaje_en: EN_ENVIO_EN });
   enVuelo.add(id);
   let archivo = p.ruta_absoluta;
@@ -878,14 +878,14 @@ async function publicarEnZernio(
     if (conGps) archivo = await copiaConUbicacion(db, ids, id, p);
     const zernio = crearClienteZernio({ clave: () => leerSecreto(db, ids.marca_id, "zernio"), simular, fetch: opciones.fetch });
 
-    /** El post ya estaba en Zernio (reintento o 409): programado y aún sin salir → pendiente con su hora e id; si no, publicada. */
+    /** El post ya estaba en Zernio (reintento o 409): solo es publicada si Zernio dice «published»; si no, pendiente con su id. */
     const guardarHallada = (hallada: PostZernio): PublicacionHecha => {
-      const programada = !!p.pedido.programada_para && hallada.status !== "published";
-      const estado = programada ? "pendiente" : "publicada";
-      const cuando = programada ? p.pedido.programada_para : (horaPublicacion(hallada) ?? ahoraIso());
+      const estado = hallada.status === "published" ? "publicada" : "pendiente";
+      const cuando = estado === "pendiente" ? p.pedido.programada_para : (horaPublicacion(hallada) ?? ahoraIso());
       const url = hallada.platforms?.find((x) => x.platformPostUrl)?.platformPostUrl ?? null;
-      db.prepare("UPDATE publicacion SET estado = ?, zernio_post_id = ?, publicada_en = ?, url = COALESCE(?, url), error_id = NULL, actualizado_en = ? WHERE id = ?").run(estado, hallada._id, cuando, url, ahoraIso(), id);
-      return { id, estado, tipo: p.pedido.tipo, version_id: p.pedido.version_id, carrusel_id: p.pedido.carrusel_id, cuenta_social_id: p.pedido.cuenta_social_id, zernio_post_id: hallada._id, url, publicada_en: cuando, avisos: [], avisos_en: [] };
+      db.prepare("UPDATE publicacion SET estado = ?, zernio_post_id = ?, publicada_en = ?, url = COALESCE(?, url), error_id = NULL, actualizado_en = ? WHERE id = ?").run(estado, hallada.id, cuando, url, ahoraIso(), id);
+      if (estado === "pendiente" && !cuando) seguir(id);
+      return { id, estado, tipo: p.pedido.tipo, version_id: p.pedido.version_id, carrusel_id: p.pedido.carrusel_id, cuenta_social_id: p.pedido.cuenta_social_id, zernio_post_id: hallada.id, url, publicada_en: cuando, avisos: [], avisos_en: [] };
     };
 
     if (reintento) {
@@ -908,7 +908,8 @@ async function publicarEnZernio(
       if (hallada) return guardarHallada(hallada);
       volverAComprobarReglas(db, p, opciones.externas);
       // actualizado_en = el último envío: desde ahí cuentan los plazos de resolverDudosas.
-      db.prepare("UPDATE publicacion SET estado = 'pendiente', error_id = NULL, publicada_en = ?, texto = ?, zernio_api = ?, actualizado_en = ? WHERE id = ?").run(p.pedido.programada_para, p.pedido.texto, API_ZERNIO, ahoraIso(), id);
+      // Sin el id de la que falló: si este envío queda en duda, se miraría aquella y se daría por fallo claro.
+      db.prepare("UPDATE publicacion SET estado = 'pendiente', zernio_post_id = NULL, error_id = NULL, publicada_en = ?, texto = ?, zernio_api = ?, actualizado_en = ? WHERE id = ?").run(p.pedido.programada_para, p.pedido.texto, API_ZERNIO, ahoraIso(), id);
     } else {
       volverAComprobarReglas(db, p, opciones.externas);
       const ahora = ahoraIso();
@@ -935,11 +936,15 @@ async function publicarEnZernio(
     };
 
     /**
-     * Regla 37 (N6): Zernio dice 409 (ese contenido ya está en la cuenta): se busca su post para guardar el id.
+     * Regla 37 (N6): Zernio dice 409 (ese contenido ya está publicado en la cuenta) y da su post. Si ese post ya es de otra
+     * publicación de la app, se busca el de esta.
      * Si no aparece (o no se puede mirar), queda «pendiente» sin id y con su error anotado: dudosa, reintentable a mano
      * (el reintento vuelve a buscar antes de enviar) y lib/cola.ts no la toma por una publicación interrumpida.
      */
-    const resolverDuplicado = async (): Promise<PublicacionHecha> => {
+    const resolverDuplicado = async (r: ResultadoPublicacion): Promise<PublicacionHecha> => {
+      if (r.postId && !deOtraPublicacion(db, id)(r.postId)) {
+        return guardarHallada({ id: r.postId, status: "published", publishedAt: r.publicadaEn ?? undefined, platforms: [{ platformPostUrl: r.url }] });
+      }
       let hallada: Awaited<ReturnType<typeof zernio.buscarDuplicado>> = null;
       let fallo = "";
       try {
@@ -986,10 +991,10 @@ async function publicarEnZernio(
         claveIdempotencia: id, // el mismo id en cada reintento: Zernio no la duplica
         programadaPara: p.pedido.programada_para ?? undefined,
       };
-      // A2 «Antes de publicar»: prueba en seco en Zernio con el vídeo ya subido (validate/post necesita su URL). Solo bloquea
+      // A2 «Antes de publicar»: prueba en seco en Zernio con el vídeo ya subido (la validación necesita su URL). Solo bloquea
       // si dice que no vale (200 valid:false), que es un duplicado (409) o que la cuenta está desconectada. Con cualquier otro
       // fallo (red, clave, pago, permiso o ritmo del PROPIO endpoint de validación, sin verificar que sea gratis y del plan:
-      // auditoría 21-dic) no bloquea: se avisa y se publica; si POST /v1/posts falla de verdad, da su propio error.
+      // auditoría 21-dic) no bloquea: se avisa y se publica; si POST /posts falla de verdad, da su propio error.
       try {
         const problemas = await zernio.validarPublicacion(pedido);
         if (problemas.length) {
@@ -1007,7 +1012,7 @@ async function publicarEnZernio(
       fase = "envio";
       const r = await zernio.crearPublicacion(pedido);
       if (r.estado === "fallida") return fallar("Zernio no pudo publicar.", r.errores.join("; "));
-      if (r.duplicado) return await resolverDuplicado();
+      if (r.duplicado) return await resolverDuplicado(r);
       const publicada = r.estado === "publicada";
       const cuando = publicada ? (r.publicadaEn ?? ahoraIso()) : p.pedido.programada_para;
       db.prepare("UPDATE publicacion SET estado = ?, zernio_post_id = ?, publicada_en = ?, url = COALESCE(?, url), error_id = NULL, actualizado_en = ? WHERE id = ?").run(r.estado, r.postId, cuando, r.url, ahoraIso(), id);
@@ -1039,6 +1044,7 @@ async function publicarEnZernio(
             { mensaje_en: "I don't know whether Zernio received it: check in Zernio. If it is not there, retry from here (the app will check first so it is not duplicated)." },
           );
         }
+        if (recibioOtroEnvio(e.codigo)) marca = MARCA_EN_DUDA;
         const accion = accionDeCodigoZernio(e.codigo);
         return fallar(e.message, detalle, accion ? { accion, mensaje_en: e.mensaje_en } : undefined);
       }
@@ -1106,7 +1112,7 @@ export async function resolverDudosas(
     if (enVuelo.has(d.id)) continue;
     const sigue = "id = ? AND estado = 'pendiente' AND zernio_post_id IS NULL AND eliminado_en IS NULL";
     if (hallada) {
-      const r = db.prepare(`UPDATE publicacion SET zernio_post_id = ?, error_id = NULL, actualizado_en = ? WHERE ${sigue}`).run(hallada._id, ahoraIso(), d.id);
+      const r = db.prepare(`UPDATE publicacion SET zernio_post_id = ?, error_id = NULL, actualizado_en = ? WHERE ${sigue}`).run(hallada.id, ahoraIso(), d.id);
       if (r.changes) {
         halladas.push(d.id);
         alQuedarProgramada(db, d.id); // T4: si es una programada, el central ya sabe su id de Zernio

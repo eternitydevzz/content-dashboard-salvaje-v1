@@ -2,6 +2,8 @@
 // tal cual en Logs; al enseñarlos se traducen los que conocemos (ensayo real R3-11, hallazgo 4 del informe 32 §10).
 // Lo que no está aquí se enseña como llega.
 
+import { traducir } from "@/i18n/textos";
+
 /** `definitivo`: reintentar el mismo pedido fallaría igual (p. ej. la cuenta no tiene los seguidores), así que no se ofrece. */
 const CONOCIDOS: { patron: RegExp; es: string; en: string; definitivo: boolean }[] = [
   {
@@ -34,14 +36,15 @@ export interface ExplicacionZernio {
   accion: AccionZernio;
 }
 
-/** El código (minúsculas) que viene en el cuerpo de un error de Zernio, o "". */
+/** El código (minúsculas) de un error de Zernio, o "": en v2 va en `error.code`; en v1 (analíticas y cuentas), en `code`. */
 const codigoDe = (cuerpo: unknown): string => {
-  const c = (cuerpo as { code?: unknown } | null)?.code;
+  const x = cuerpo as { code?: unknown; error?: { code?: unknown } | string } | null;
+  const c = (typeof x?.error === "object" ? x.error?.code : undefined) ?? x?.code;
   return typeof c === "string" ? c.toLowerCase() : "";
 };
 
-/** Códigos con los que Zernio dice que la cuenta no puede publicar (403, 404 y 422 de POST /v1/posts): se arregla reconectándola. */
-const CUENTA_SIN_PUBLICAR = new Set(["account_disconnected", "account_not_enabled_for_posting", "account_read_only", "account_not_found", "account_restricted"]);
+/** Códigos con los que Zernio dice que la cuenta no puede publicar (401, 403, 404, 409 y 422 de POST /posts): se arregla reconectándola. */
+const CUENTA_SIN_PUBLICAR = new Set(["account_disconnected", "account_not_enabled_for_posting", "account_read_only", "account_not_found", "account_restricted", "account_parked", "account_reconnect_required", "reconnect_required"]);
 
 const RECONECTAR = {
   es: "La cuenta se desconectó de Zernio o no puede publicar ahora (el permiso caducó o se revocó): reconéctala en Zernio y vuelve a intentarlo.",
@@ -56,24 +59,28 @@ export function explicarErrorZernio(status: number, cuerpo: unknown): Explicacio
   if (status === 403) return { codigo: "sin_permiso", es: "Zernio no deja publicar con esta clave (puede ser de solo lectura o no tener permiso de publicar). Revísala en Ajustes → Conexiones.", en: "Zernio does not allow publishing with this key (it may be read-only or lack the publishing permission). Check it in Settings → Connections.", accion: "revisar_clave" };
   if (status === 402) return { codigo: "sin_pago", es: "Zernio pide configurar o pagar la facturación de la cuenta antes de seguir.", en: "Zernio asks you to set up or pay the account's billing before continuing.", accion: "revisar_facturacion" };
   if (status === 409 && code === "idempotency_conflict") return { codigo: "en_proceso", es: "Zernio aún está procesando esta misma publicación. Espera un poco y mira Publicaciones recientes antes de volver a intentarlo.", en: "Zernio is still processing this same post. Wait a moment and check Recent posts before trying again.", accion: "esperar" };
-  if (status === 409) return { codigo: "duplicado", es: "Zernio dice que ese mismo contenido ya se envió a esta cuenta en las últimas 24 h. Cambia el texto o el vídeo, o espera a que pasen las 24 h.", en: "Zernio says this same content was already sent to this account in the last 24 h. Change the text or the video, or wait until the 24 h have passed.", accion: "cambiar_contenido" };
+  if (code === "idempotency_key_reused") return { codigo: "clave_repetida", es: traducir("es", "h9.clave_repetida"), en: traducir("en", "h9.clave_repetida"), accion: "esperar" };
+  if (status === 409 && code === "duplicate_content") return { codigo: "duplicado", es: "Zernio dice que ese mismo contenido ya se envió a esta cuenta en las últimas 24 h. Cambia el texto o el vídeo, o espera a que pasen las 24 h.", en: "Zernio says this same content was already sent to this account in the last 24 h. Change the text or the video, or wait until the 24 h have passed.", accion: "cambiar_contenido" };
   if (status === 429) return { codigo: "demasiadas_peticiones", es: "Zernio pide esperar (límite de peticiones o pausa de publicación de la cuenta). La publicación no se reintenta sola: vuelve a probar más tarde.", en: "Zernio asks you to wait (request limit or the account's publishing pause). The post is not retried automatically: try again later.", accion: "esperar" };
   return null;
 }
 
+/** 6.2: con estos, Zernio dice que YA recibió un envío con la clave de esta publicación: no se sabe cómo acabó. */
+export const recibioOtroEnvio = (codigo: string): boolean => codigo === "en_proceso" || codigo === "clave_repetida";
+
 /** La acción de un código ya traducido por explicarErrorZernio (lo que lleva ErrorIntegracion.codigo), o null. */
 export function accionDeCodigoZernio(codigo: string): AccionZernio | null {
-  const acciones: Record<string, AccionZernio> = { cuenta_desconectada: "reconectar_cuenta", clave_invalida: "revisar_clave", sin_permiso: "revisar_clave", sin_pago: "revisar_facturacion", en_proceso: "esperar", duplicado: "cambiar_contenido", demasiadas_peticiones: "esperar" };
+  const acciones: Record<string, AccionZernio> = { cuenta_desconectada: "reconectar_cuenta", clave_invalida: "revisar_clave", sin_permiso: "revisar_clave", sin_pago: "revisar_facturacion", en_proceso: "esperar", clave_repetida: "esperar", duplicado: "cambiar_contenido", demasiadas_peticiones: "esperar" };
   return acciones[codigo] ?? null;
 }
 
-/** Los problemas de una respuesta 200 de POST /v1/tools/validate/post ({ valid, errors: [{ platform, error }] }); [] si es válida. */
+/** Los problemas de una respuesta 200 de POST /posts/validations ({ valid, issues: [{ severity, platform, message }] }); [] si es válida. Los `warning` no bloquean. */
 export function problemasDeValidacion(cuerpo: unknown): ExplicacionZernio[] {
-  const c = cuerpo as { valid?: unknown; errors?: unknown } | null;
+  const c = cuerpo as { valid?: unknown; issues?: unknown } | null;
   if (c?.valid !== false) return [];
-  const errores = Array.isArray(c.errors) ? (c.errors as { platform?: unknown; error?: unknown }[]) : [];
+  const errores = (Array.isArray(c.issues) ? (c.issues as { severity?: unknown; platform?: unknown; message?: unknown }[]) : []).filter((e) => e?.severity === "error");
   const lista = errores.map((e) => {
-    const texto = `${typeof e?.platform === "string" ? `${e.platform}: ` : ""}${typeof e?.error === "string" ? e.error : "sin motivo"}`;
+    const texto = `${typeof e?.platform === "string" ? `${e.platform}: ` : ""}${typeof e?.message === "string" ? e.message : "sin motivo"}`;
     const conocido = traducirErrorZernio(texto);
     return { codigo: "validacion", es: conocido?.es ?? texto, en: conocido?.en ?? texto, accion: "cambiar_contenido" as const };
   });

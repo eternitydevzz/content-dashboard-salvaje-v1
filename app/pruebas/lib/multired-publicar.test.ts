@@ -10,6 +10,7 @@ import { guardarClave } from "@/lib/conexiones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import { crearClienteZernio } from "@/integraciones/zernio/cliente";
 import presign from "@/integraciones/zernio/grabadas/presign.json";
+import completar from "@/integraciones/zernio/grabadas/completar-subida.json";
 import subida from "@/integraciones/zernio/grabadas/subida.json";
 import crearPost from "@/integraciones/zernio/grabadas/crear-post.json";
 import { prepararPublicacion, publicar } from "@/lib/publicaciones";
@@ -77,18 +78,18 @@ describe("Descripciones por plataforma (V2-FR-025)", () => {
 });
 
 describe("Zernio · publicar en TikTok, YouTube y Facebook", () => {
-  const pedido = { cuentaId: "zc", texto: "Hola", videoUrl: presign.cuerpo.publicUrl, trial: null, claveIdempotencia: "clave-1" };
+  const pedido = { cuentaId: "zc", texto: "Hola", videoUrl: presign.cuerpo.url, trial: null, claveIdempotencia: "clave-1" };
 
   for (const red of ["tiktok", "youtube", "facebook"] as const) {
     it(`${red}: platform ${red} y sin trialParams`, async () => {
       const f = fetchFalso(() => crearPost);
       const z = crearClienteZernio({ fetch: f.fetch, simular: false, clave: () => "clave-falsa" });
       await z.crearPublicacion({ ...pedido, plataforma: red, titulo: red === "youtube" ? "Título" : undefined });
-      const cuerpo = f.llamadas[0].cuerpo as { platforms: { platform: string; platformSpecificData?: Record<string, unknown> }[] };
+      const cuerpo = f.llamadas[0].cuerpo as { platforms: { platform: string; platformOptions?: Record<string, unknown> }[] };
       expect(cuerpo.platforms[0].platform).toBe(red);
       expect(JSON.stringify(cuerpo)).not.toContain("trialParams");
-      if (red === "youtube") expect(cuerpo.platforms[0].platformSpecificData).toEqual({ title: "Título" });
-      else expect(cuerpo.platforms[0].platformSpecificData).toBeUndefined();
+      if (red === "youtube") expect(cuerpo.platforms[0].platformOptions).toEqual({ title: "Título" });
+      else expect(cuerpo.platforms[0].platformOptions).toBeUndefined();
     });
   }
 
@@ -99,12 +100,12 @@ describe("Zernio · publicar en TikTok, YouTube y Facebook", () => {
     expect(f.llamadas).toHaveLength(0);
   });
 
-  it("en simulación, cada red tiene su respuesta grabada (publicada)", async () => {
+  it("en simulación, cada red tiene su respuesta grabada (202: pendiente, y publicada al consultarla)", async () => {
     const z = crearClienteZernio({ simular: true });
     for (const red of ["tiktok", "youtube", "facebook"] as const) {
       const r = await z.crearPublicacion({ ...pedido, plataforma: red });
-      expect(r.estado).toBe("publicada");
-      expect(r.url).toMatch(red === "tiktok" ? /tiktok\.com/ : red === "youtube" ? /youtube\.com/ : /facebook\.com/);
+      expect(r.estado).toBe("pendiente");
+      expect((await z.obtenerPublicacion(r.postId!))?.status).toBe("published");
     }
   });
 });
@@ -129,14 +130,14 @@ describe("publicar() en una cuenta de TikTok, YouTube o Facebook", () => {
       const { version } = crearVersion(db, datos, ids);
       db.prepare("UPDATE version SET gancho = ?, descripcion = ? WHERE id = ?").run(GANCHO, DESCRIPCION, version);
       const p = prepararPublicacion(db, ids.marca_id, { version_id: version, cuenta_social_id: cuentaDe(red) });
-      const f = fetchFalso((metodo, url) => (metodo === "PUT" ? subida : url.pathname.endsWith("/presign") ? presign : crearPost));
+      const f = fetchFalso((metodo, url) => (metodo === "PUT" ? subida : url.pathname.endsWith("/complete") ? completar : url.pathname.endsWith("/uploads") ? presign : crearPost));
       const hecha = await publicar(db, ids, p, { fetch: f.fetch, simular: false, seguir: () => {} });
-      expect(hecha.estado).toBe("publicada");
-      const envio = f.llamadas.find((l) => l.url.pathname.endsWith("/v1/posts"))!.cuerpo as { content: string; platforms: { platform: string; platformSpecificData?: Record<string, unknown> }[] };
+      expect(hecha.estado).toBe("pendiente");
+      const envio = f.llamadas.find((l) => l.url.pathname.endsWith("/v2/posts"))!.cuerpo as { content: string; platforms: { platform: string; platformOptions?: Record<string, unknown> }[] };
       expect(envio.platforms[0].platform).toBe(red);
       expect(JSON.stringify(envio)).not.toContain("trialParams");
       expect(envio.content).toBe(DESCRIPCION);
-      if (red === "youtube") expect(envio.platforms[0].platformSpecificData).toEqual({ title: GANCHO });
+      if (red === "youtube") expect(envio.platforms[0].platformOptions).toEqual({ title: GANCHO });
     });
   }
 });

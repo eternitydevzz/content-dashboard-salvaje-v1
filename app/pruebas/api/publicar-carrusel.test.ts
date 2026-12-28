@@ -76,21 +76,21 @@ const INGLES = (e: { mensaje_en?: unknown }) => {
   expect(e.mensaje_en as string).not.toMatch(/[áéíóúñ¿¡«»]/i);
 };
 
-/** Zernio falso: cada presign da una URL pública distinta (1.jpg, 2.jpg…) y el POST responde lo que se le diga. */
-function zernioFalso(crear: { status: number; cuerpo: unknown }, lista: { status: number; cuerpo: unknown } = { status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }) {
+/** Zernio falso: cada subida da una URL pública distinta (1.jpg, 2.jpg…) y el POST responde lo que se le diga. */
+function zernioFalso(crear: { status: number; cuerpo: unknown }, lista: { status: number; cuerpo: unknown } = { status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }) {
   let n = 0;
   return fetchFalso((metodo, url) => {
-    if (url.pathname.endsWith("/media/presign")) {
-      n++;
-      return { _origen: "prueba", status: 200, cuerpo: { uploadUrl: `https://almacen.invalid/s?f=${n}`, publicUrl: `https://media.zernio.com/temp/${n}.jpg`, expiresIn: 3600 } };
+    if (url.pathname.startsWith("/v2/media/uploads")) {
+      if (!url.pathname.endsWith("/complete")) n++;
+      return { _origen: "prueba", status: 200, cuerpo: { id: `SUB${n}`, uploadUrl: `https://almacen.invalid/s?f=${n}`, url: `https://media.zernio.com/temp/${n}.jpg`, expiresIn: 3600 } };
     }
     if (metodo === "PUT") return { _origen: "prueba", status: 200, cuerpo: null };
-    if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return { _origen: "prueba", ...lista };
-    if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return { _origen: "prueba", ...crear };
+    if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return { _origen: "prueba", ...lista };
+    if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return { _origen: "prueba", ...crear };
     return { _origen: "prueba", status: 404, cuerpo: {} };
   });
 }
-const PUBLICADO = { status: 201, cuerpo: { post: { _id: "PC1", status: "published", platforms: [{ platform: "instagram", accountId: ZERNIO_CUENTA, status: "published", platformPostUrl: "https://www.instagram.com/p/C1/" }] } } };
+const PUBLICADO = { status: 202, cuerpo: { id: "PC1", status: "scheduled", platforms: [{ platform: "instagram", accountId: ZERNIO_CUENTA, status: "pending" }] } };
 
 beforeEach(async () => {
   ({ db, datos } = prepararApp());
@@ -197,29 +197,30 @@ describe("C7 · reglas FR-031 con carruseles", () => {
 });
 
 describe("C7 · publicar un carrusel", () => {
-  it("con el token (simulado): 201, guarda carrusel_id y version_id null, tipo normal, publicada", async () => {
+  it("con el token (simulado): 201, guarda carrusel_id y version_id null, tipo normal, pendiente (202)", async () => {
     const c = crearCarrusel();
     const v = await (await pedir({ carrusel_id: c })).json();
     const r = await confirmar(v.token_confirmacion);
     expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
     const { publicacion } = await r.json();
-    expect(publicacion).toMatchObject({ estado: "publicada", tipo: "normal", carrusel_id: c, version_id: null });
+    expect(publicacion).toMatchObject({ estado: "pendiente", tipo: "normal", carrusel_id: c, version_id: null });
     expect(db.prepare("SELECT carrusel_id, version_id, tipo, texto FROM publicacion").get()).toEqual({ carrusel_id: c, version_id: null, tipo: "normal", texto: "Descripción del carrusel #uno" });
   });
 
-  it("sin simulación: sube cada JPG (presign + PUT image/jpeg, en orden) y manda mediaItems de imágenes en ese orden", async () => {
+  it("sin simulación: sube cada JPG (pedir dirección, PUT image/jpeg y confirmar, en orden) y manda mediaItems de imágenes en ese orden", async () => {
     guardarClave(db, ids, "zernio", CLAVE);
     const c = crearCarrusel({ slides: 3 });
     const f = zernioFalso(PUBLICADO);
     const r = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { carrusel_id: c, cuenta_social_id: cuenta }), { fetch: f.fetch, simular: false });
-    expect(r).toMatchObject({ estado: "publicada", zernio_post_id: "PC1", url: "https://www.instagram.com/p/C1/", carrusel_id: c, version_id: null });
-    const presigns = f.llamadas.filter((l) => l.url.pathname.endsWith("/media/presign"));
+    expect(r).toMatchObject({ estado: "pendiente", zernio_post_id: "PC1", url: null, carrusel_id: c, version_id: null });
+    const presigns = f.llamadas.filter((l) => l.url.pathname === "/v2/media/uploads");
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/complete")).map((l) => l.url.pathname)).toEqual([1, 2, 3].map((n) => `/v2/media/uploads/SUB${n}/complete`));
     expect(presigns.map((l) => l.cuerpo)).toEqual([1, 2, 3].map((n) => ({ filename: `${r.id}-${n}.jpg`, contentType: "image/jpeg" })));
     const puts = f.llamadas.filter((l) => l.metodo === "PUT");
     expect(puts.map((l) => l.cabeceras["content-type"])).toEqual(["image/jpeg", "image/jpeg", "image/jpeg"]);
     expect(puts.map((l) => Buffer.from(l.cuerpo as Uint8Array).toString())).toEqual(["jpg-1", "jpg-2", "jpg-3"]);
     expect(puts.every((l) => l.cabeceras.authorization === undefined)).toBe(true);
-    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!;
+    const post = f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!;
     expect(post.cabeceras["idempotency-key"]).toBe(r.id);
     expect(post.cuerpo).toMatchObject({
       content: "Descripción del carrusel #uno",
@@ -242,9 +243,9 @@ describe("C7 · publicar un carrusel", () => {
     expect(v.que_pasara).toMatch(/^Reintento: .*un carrusel de 2 imágenes/);
     const f = zernioFalso(PUBLICADO);
     const r = await publicar(db, ids, prepararPublicacion(db, ids.marca_id, { reintentar_id: fila.id }), { fetch: f.fetch, simular: false });
-    expect(r).toMatchObject({ id: fila.id, estado: "publicada", carrusel_id: c, version_id: null });
-    expect(f.llamadas.some((l) => l.metodo === "GET" && l.url.pathname.endsWith("/v1/posts"))).toBe(true); // comprobó antes
-    expect(f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"))!.cabeceras["idempotency-key"]).toBe(fila.id);
+    expect(r).toMatchObject({ id: fila.id, estado: "pendiente", carrusel_id: c, version_id: null });
+    expect(f.llamadas.some((l) => l.metodo === "GET" && l.url.pathname.endsWith("/v2/posts"))).toBe(true); // comprobó antes
+    expect(f.llamadas.find((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"))!.cabeceras["idempotency-key"]).toBe(fila.id);
     expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(1);
   });
 

@@ -14,7 +14,7 @@ describe("Zernio simulado: programadas según su hora (un solo sitio)", () => {
     const r = await c.crearPublicacion({ ...pedido, programadaPara: enHoras(24) });
     expect(r.estado).toBe("pendiente");
     const [post] = await c.buscarPublicaciones({ ids: [r.postId!] });
-    expect(post?._id).toBe(r.postId);
+    expect(post?.id).toBe(r.postId);
     expect(post.status).not.toBe("published");
   });
 
@@ -23,7 +23,7 @@ describe("Zernio simulado: programadas según su hora (un solo sitio)", () => {
     const hora = enHoras(-1);
     const r = await c.crearPublicacion({ ...pedido, programadaPara: hora });
     const [post] = await c.buscarPublicaciones({ ids: [r.postId!] });
-    expect(post).toMatchObject({ _id: r.postId, status: "published" });
+    expect(post).toMatchObject({ id: r.postId, status: "published" });
     expect(Date.parse(post.publishedAt!)).toBe(Date.parse(hora));
   });
 
@@ -33,14 +33,14 @@ describe("Zernio simulado: programadas según su hora (un solo sitio)", () => {
     const b = await c.crearPublicacion({ ...pedido, claveIdempotencia: "b", programadaPara: enHoras(5) });
     expect(a.postId).not.toBe(b.postId);
     const posts = await c.buscarPublicaciones({ ids: [a.postId!, b.postId!] });
-    expect(posts.find((p) => p._id === a.postId)?.status).toBe("published");
-    expect(posts.find((p) => p._id === b.postId)?.status).not.toBe("published");
+    expect(posts.find((p) => p.id === a.postId)?.status).toBe("published");
+    expect(posts.find((p) => p.id === b.postId)?.status).not.toBe("published");
   });
 
   it("fuera de simulación no se inventa nada: un id que Zernio no trae no se devuelve", async () => {
     const sim = crearClienteZernio({ simular: true });
     const id = (await sim.crearPublicacion({ ...pedido, programadaPara: enHoras(-1) })).postId!;
-    const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }));
+    const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }));
     const real = crearClienteZernio({ simular: false, clave: () => "zk_clave_de_prueba_1234", fetch: f.fetch });
     expect(await real.buscarPublicaciones({ ids: [id] })).toEqual([]);
   });

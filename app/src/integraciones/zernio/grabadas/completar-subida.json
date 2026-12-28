@@ -1,0 +1,9 @@
+{
+  "_origen": "POST /v2/media/uploads/{uploadId}/complete → 200 { id, url, status }. Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
+  "status": 200,
+  "cuerpo": {
+    "id": "dGVtcC8xMjM0NTY3ODkwX2FiYzEyM19jbGlwLm1wNA",
+    "url": "https://media.zernio.com/temp/1234567890_abc123_clip.mp4",
+    "status": "completed"
+  }
+}

@@ -187,7 +187,7 @@ export async function probarConexion(db: Database.Database, ids: { marca_id: str
   }
   const clave = () => leerSecreto(db, ids.marca_id, servicio);
   try {
-    if (servicio === "zernio") await crearClienteZernio({ clave, fetch: dependenciasPrueba.fetch, simular: false }).listarPublicaciones({ pagina: 1 });
+    if (servicio === "zernio") await crearClienteZernio({ clave, fetch: dependenciasPrueba.fetch, simular: false }).listarPublicaciones({});
     else if (servicio === "scrapecreators") await crearClienteScrapeCreators({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
     else if (servicio === "heygen") await crearClienteHeyGen({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();
     else if (servicio === "pexels") await crearClientePexels({ clave, fetch: dependenciasPrueba.fetch, simular: false }).comprobar();

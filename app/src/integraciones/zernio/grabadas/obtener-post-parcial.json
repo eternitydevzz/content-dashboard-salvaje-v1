@@ -1,0 +1,43 @@
+{
+  "_origen": "GET /v2/posts/{postId} → 200 con la publicación en la raíz (get-post, post-lifecycle). Forma de Post acortada a los campos que lee la app, construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API. Una red publicada y la otra fallida («partial»); el error es el del ejemplo de post-lifecycle.",
+  "status": 200,
+  "cuerpo": {
+    "id": "65f1c0a9e2b5af0012ab34cd",
+    "status": "partial",
+    "content": "Texto del Trial Reel de prueba",
+    "scheduledFor": "2026-12-08T18:00:00.000Z",
+    "createdAt": "2026-12-08T18:00:00.000Z",
+    "mediaItems": [
+      {
+        "type": "video",
+        "url": "https://media.zernio.com/temp/1234567890_abc123_clip.mp4"
+      }
+    ],
+    "platforms": [
+      {
+        "platform": "facebook",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2e",
+        "status": "published",
+        "publishedAt": "2026-12-08T18:00:05.000Z",
+        "platformPostId": "17900000000000000",
+        "platformPostUrl": "https://www.facebook.com/reel/1234567890123456",
+        "error": null,
+        "removedFromPlatformAt": null
+      },
+      {
+        "platform": "instagram",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
+        "status": "failed",
+        "publishedAt": null,
+        "platformPostId": null,
+        "platformPostUrl": null,
+        "error": {
+          "message": "Media processing failed: video too short for Reels",
+          "category": "user_content",
+          "source": "user"
+        },
+        "removedFromPlatformAt": null
+      }
+    ]
+  }
+}

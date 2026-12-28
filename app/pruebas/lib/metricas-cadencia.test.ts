@@ -56,8 +56,8 @@ function pub(zernio: string, publicada_hace_h: number, lecturas_hace_h: number[]
 /** Zernio falso: los posts siguen vivos y las analíticas traen cifras para `zernios`. */
 function zernioFalso(zernios: string[]) {
   return fetchFalso((metodo, url) => {
-    const m = url.pathname.match(/^\/api\/v1\/posts\/([^/]+)$/);
-    if (metodo === "GET" && m) return g(200, { post: { _id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] } });
+    const m = url.pathname.match(/^\/v2\/posts\/([^/]+)$/);
+    if (metodo === "GET" && m) return g(200, { id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] });
     if (url.pathname === "/api/v1/analytics")
       return g(200, { posts: zernios.map((id) => ({ _id: id, platform: "instagram", analytics: { views: 200, likes: 9, comments: 2, shares: 1, saves: 3 } })), pagination: { page: 1, limit: 50, total: zernios.length, pages: 1 } });
     return g(404, { error: "no previsto" });
@@ -65,7 +65,7 @@ function zernioFalso(zernios: string[]) {
 }
 
 const filasDe = (p: string) => (db.prepare("SELECT COUNT(*) n FROM metrica WHERE publicacion_id = ?").get(p) as { n: number }).n;
-const consultadas = (f: ReturnType<typeof zernioFalso>) => f.llamadas.filter((l) => l.url.pathname.startsWith("/api/v1/posts/")).map((l) => decodeURIComponent(l.url.pathname.split("/").pop()!));
+const consultadas = (f: ReturnType<typeof zernioFalso>) => f.llamadas.filter((l) => l.url.pathname.startsWith("/v2/posts/")).map((l) => decodeURIComponent(l.url.pathname.split("/").pop()!));
 
 describe("leerMetricasAhora con cadencia", () => {
   it("solo comprueba y lee las que tocan; desde = la publicada_en más antigua de las que tocan; cuenta N de M", async () => {

@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { aplicarEstadoPost } from "@/lib/estado-publicacion";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
@@ -44,9 +45,9 @@ function crearVersion(): string {
 const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
 const zernio = () =>
   fetchFalso((metodo, url) => {
-    if (url.pathname === "/api/v1/media/presign") return grabada(200, { uploadUrl: "https://almacen.invalid/sube", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+    if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/sube", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return grabada(200, null);
-    if (url.pathname === "/api/v1/posts") return grabada(201, { post: { _id: "P1", status: "published", platforms: [{ platform: "instagram", status: "published", platformPostUrl: "https://www.instagram.com/reel/ABC/" }] } });
+    if (url.pathname === "/v2/posts") return grabada(202, { id: "P1", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
     return grabada(404, {});
   });
 
@@ -67,7 +68,8 @@ describe("Publicar: último tipo de la cuenta", () => {
 describe("Publicar: recientes con enlace y vistas", () => {
   it("guarda el enlace del post que da Zernio y la lista trae el enlace y las vistas de la última métrica", async () => {
     const hecha = await publicarVersion("trial");
-    expect(hecha.url).toBe("https://www.instagram.com/reel/ABC/");
+    // 6.2: el enlace llega al consultar la publicación, cuando ya ha salido.
+    expect(aplicarEstadoPost(db, ids, hecha.id, { id: "P1", status: "published", platforms: [{ platform: "instagram", status: "published", platformPostUrl: "https://www.instagram.com/reel/ABC/" }] }, "prueba")).toBe("publicada");
     const m = (leida: string, vistas: number | null) =>
       db.prepare("INSERT INTO metrica (id, marca_id, persona_id, publicacion_id, leida_en, vistas, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(nuevoId(), ids.marca_id, ids.persona_id, hecha.id, leida, vistas, T, T);
     expect(listarPublicaciones(db, ids.marca_id)[0]).toMatchObject({ url: "https://www.instagram.com/reel/ABC/", vistas: null });
@@ -82,7 +84,7 @@ describe("Publicar: ubicación sin coordenadas", () => {
     db.prepare("INSERT INTO ubicacion (id, marca_id, ciudad, pais, creado_en, actualizado_en) VALUES ('U1', ?, 'Madrid', 'España', ?, ?)").run(ids.marca_id, T, T);
     db.prepare("UPDATE cuenta_social SET ubicacion_id = 'U1' WHERE id = 'C1'").run();
     const hecha = await publicarVersion("trial");
-    expect(hecha.estado).toBe("publicada");
+    expect(hecha.estado).toBe("pendiente");
     expect((db.prepare("SELECT COUNT(*) n FROM error_app WHERE sitio = 'publicar.ubicacion'").get() as { n: number }).n).toBe(0);
   });
 });

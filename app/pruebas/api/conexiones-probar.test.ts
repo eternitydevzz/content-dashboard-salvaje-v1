@@ -95,8 +95,8 @@ describe("regla 34 · Claude y Codex", () => {
 });
 
 describe("regla 34 · Zernio y ElevenLabs", () => {
-  it("Zernio 200 → «probada»: una sola lectura de GET /v1/posts (página 1) con la clave, que no sale en la respuesta", async () => {
-    const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { posts: [], pagination: { page: 1, pages: 1 } } }));
+  it("Zernio 200 → «probada»: una sola lectura de GET /v2/posts con la clave, que no sale en la respuesta", async () => {
+    const f = fetchFalso(() => ({ _origen: "prueba", status: 200, cuerpo: { data: [], pagination: { nextCursor: null, hasMore: false } } }));
     fijarDependenciasPrueba({ fetch: f.fetch });
     await guardar("zernio");
     const r = await probarServicio("zernio");
@@ -106,8 +106,8 @@ describe("regla 34 · Zernio y ElevenLabs", () => {
     expect(JSON.parse(texto).estado).toBe("probada");
     expect(f.llamadas).toHaveLength(1);
     expect(f.llamadas[0].metodo).toBe("GET");
-    expect(f.llamadas[0].url.pathname).toBe("/api/v1/posts");
-    expect(f.llamadas[0].url.searchParams.get("page")).toBe("1");
+    expect(f.llamadas[0].url.pathname).toBe("/v2/posts");
+    expect(f.llamadas[0].url.searchParams.has("page")).toBe(false); // en v2, `page` da 400
     expect(f.llamadas[0].cabeceras.authorization).toBe(`Bearer ${SECRETO}`);
   });
 

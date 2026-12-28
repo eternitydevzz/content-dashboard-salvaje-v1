@@ -93,13 +93,13 @@ describe('Contrato CLI ↔ app: filas nuevas de la noche 11→12 dic (simulado)'
       expect(nada.codigo).toBe(1);
       expect(nada.errores).toMatch(/No existe esa publicación/);
 
-      // Una publicada (Zernio simulado) no se puede reintentar: 409 no_reintentable.
+      // Una enviada (Zernio simulado: 202, pendiente con su id) no se puede reintentar: 409 no_reintentable.
       const v = app.mclips(['publicar', '--vista-previa', '--version', SEMILLA.version, '--cuenta', SEMILLA.cuenta, '--json']);
       expect(v.codigo, v.errores).toBe(0);
       const p = app.mclips(['publicar', '--confirmar', JSON.parse(v.salida).token_confirmacion, '--json']);
       expect(p.codigo, p.errores).toBe(0);
       const publicacion = JSON.parse(p.salida).publicacion as { id: string; estado: string };
-      expect(publicacion.estado).toBe('publicada');
+      expect(publicacion.estado).toBe('pendiente');
       const otra = app.mclips(['publicar', '--vista-previa', '--reintentar', publicacion.id]);
       expect(otra.codigo).toBe(1);
       expect(otra.errores).toMatch(/Solo se pueden reintentar las publicaciones fallidas/);

@@ -209,7 +209,7 @@ async function actualizarPendientes(db: Database.Database, ids: { marca_id: stri
   let cambiadas = 0;
   db.transaction(() => {
     for (const p of pendientes) {
-      const post = posts.find((x) => x._id === p.zernio_post_id);
+      const post = posts.find((x) => x.id === p.zernio_post_id);
       if (post && aplicarEstadoPost(db, ids, p.id, post, "metricas.estado")) cambiadas++;
     }
   })();

@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { aplicarEstadoPost } from "@/lib/estado-publicacion";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion } from "../ayuda";
 import { DobleCentral, MATEO, ANA, ID_JOHN, activarModoCentral, desactivarModoCentral } from "../doble-central";
@@ -167,7 +168,8 @@ describe("modo central", () => {
     const r = await publicarRuta.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: (await p.json()).token_confirmacion } }));
     expect(r.status).toBe(201);
     const pub = (await r.json()).publicacion;
-    expect(pub.estado).toBe("publicada");
+    expect(pub.estado).toBe("pendiente"); // 202 de Zernio: aún no ha salido
+    expect(aplicarEstadoPost(db, ids, pub.id, { id: pub.zernio_post_id, status: "published" }, "prueba")).toBe("publicada");
     expect(await vaciarBandeja(db, await token().catch(() => "x.e30.y"))).toMatchObject({ enviadas: 0 });
     const filas = bandeja().filter((f) => f.tabla === "publicacion" || f.tabla === "evento_clip");
     expect(filas.map((f) => f.tabla).sort()).toEqual(["evento_clip", "publicacion"]);
@@ -180,6 +182,27 @@ describe("modo central", () => {
     await vaciarBandeja(db, await token());
     expect(doble.filas("publicacion")).toHaveLength(1);
     expect(doble.filas("evento_clip")).toHaveLength(1);
+  });
+
+  it.each(["published", "failed", "cancelled"])("6.2: un envío inmediato que queda «pendiente» sube al central con la hora del envío (los otros equipos lo ven); al acabar «%s», el central lo sabe", async (status) => {
+    darCheck();
+    const cuenta = crearCuenta(db, ids);
+    const { version } = crearVersion(db, datos, ids);
+    const p = await pedirVistaPrevia(cuenta, version);
+    const antes = Date.now();
+    const r = await publicarRuta.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: (await p.json()).token_confirmacion } }));
+    const pub = (await r.json()).publicacion;
+    expect(pub).toMatchObject({ estado: "pendiente", publicada_en: null }); // en este equipo no es una programada
+    const enBandeja = () => bandeja().filter((f) => f.tabla === "publicacion").map((f) => JSON.parse(f.fila) as { id: string; estado: string; publicada_en: string | null; zernio_post_id: string });
+    expect(enBandeja()).toMatchObject([{ id: pub.id, estado: "pendiente", zernio_post_id: pub.zernio_post_id }]);
+    expect(Math.abs(Date.parse(enBandeja()[0].publicada_en!) - antes)).toBeLessThan(60_000);
+    expect(bandeja().filter((f) => f.tabla === "evento_clip")).toEqual([]); // aún no está «subido»
+    await vaciarBandeja(db, await token());
+    expect(doble.filas("publicacion")).toMatchObject([{ id: pub.id, estado: "pendiente" }]);
+    aplicarEstadoPost(db, ids, pub.id, { id: pub.zernio_post_id, status }, "prueba");
+    await vaciarBandeja(db, await token());
+    expect(doble.filas("publicacion")).toMatchObject([{ id: pub.id, estado: status === "published" ? "publicada" : "fallida" }]);
+    expect(doble.filas("evento_clip")).toHaveLength(status === "published" ? 1 : 0);
   });
 
   it("en prueba y con el central caído no publica directo: 403 en_prueba con lo guardado en la sesión", async () => {

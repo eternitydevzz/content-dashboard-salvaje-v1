@@ -146,9 +146,9 @@ describe("publicar con ubicación", () => {
   const grabada = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
   const zernio = () =>
     fetchFalso((metodo, url) => {
-      if (url.pathname === "/api/v1/media/presign") return grabada(200, { uploadUrl: "https://almacen.invalid/sube", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+      if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/sube", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
       if (metodo === "PUT") return grabada(200, null);
-      if (url.pathname === "/api/v1/posts") return grabada(201, { post: { _id: "P1", status: "published", platforms: [] } });
+      if (url.pathname === "/v2/posts") return grabada(201, { id: "P1", status: "published", platforms: [] });
       return grabada(404, {});
     });
 

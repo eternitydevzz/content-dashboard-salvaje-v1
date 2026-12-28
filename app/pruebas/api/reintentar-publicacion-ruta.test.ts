@@ -1,6 +1,6 @@
 // Reintento manual de una publicación (FR-028b) de punta a punta POR LA RUTA (noche A2, hueco (d)3):
 // publicación fallida con Zernio falso → POST /api/publicaciones/vista-previa { reintentar_id } → POST /api/publicaciones
-// con el token → estado final, con un solo envío nuevo a /v1/posts. Sin simulación para Zernio (MCLIPS_SIMULAR=0 solo
+// con el token → estado final, con un solo envío nuevo a /v2/posts. Sin simulación para Zernio (MCLIPS_SIMULAR=0 solo
 // mientras dura cada llamada) y con el fetch global cambiado por uno falso: nunca sale a internet. Sin renderizar:
 // la versión son filas en la base y un archivo mínimo.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -16,6 +16,8 @@ import { olvidarTokens, emitirToken } from "@/lib/confirmacion";
 import { reiniciarLimites } from "@/lib/limite";
 import { guardarClave } from "@/lib/conexiones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
+import { MARCA_EN_DUDA } from "@/lib/publicaciones";
+import { recuperarTrasCierre } from "@/lib/cola";
 import type Database from "better-sqlite3";
 
 // 6.3: la versión de la API de Zernio que usa la app, para probar «v2» sin cambiar la constante.
@@ -48,17 +50,18 @@ function crearVersion(): string {
   return v;
 }
 
-/** Zernio falso: subida bien; GET /v1/posts con `lista`; POST /v1/posts con `crear`. */
-function zernio(crear: { status: number; cuerpo: unknown }, lista: { status: number; cuerpo: unknown } = grabada(200, { posts: [], pagination: { page: 1, pages: 1 } })) {
+/** Zernio falso: subida bien; GET /v2/posts con `lista`; POST /v2/posts con `crear`. */
+function zernio(crear: { status: number; cuerpo: unknown }, lista: { status: number; cuerpo: unknown } = grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } })) {
   return fetchFalso((metodo, url) => {
-    if (url.pathname.endsWith("/media/presign")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", publicUrl: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
+    if (url.pathname.startsWith("/v2/media/uploads")) return grabada(200, { uploadUrl: "https://almacen.invalid/s", id: "SUB1", url: "https://media.zernio.com/v.mp4", expiresIn: 3600 });
     if (metodo === "PUT") return grabada(200, null);
-    if (url.pathname.endsWith("/v1/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
-    if (url.pathname.endsWith("/v1/posts") && metodo === "POST") return grabada(crear.status, crear.cuerpo);
+    if (url.pathname.endsWith("/v2/posts") && metodo === "GET") return grabada(lista.status, lista.cuerpo);
+    if (url.pathname.endsWith("/v2/posts") && metodo === "POST") return grabada(crear.status, crear.cuerpo);
     return grabada(404, { error: "no previsto" });
   });
 }
-const PUBLICADO = grabada(201, { post: { _id: "P_REINTENTO", status: "published", platforms: [{ platform: "instagram", status: "published", platformPostUrl: "https://www.instagram.com/reel/R1/" }] } });
+/** 202: aceptada; sale después. */
+const PUBLICADO = grabada(202, { id: "P_REINTENTO", status: "scheduled", platforms: [{ platform: "instagram", status: "pending" }] });
 const RECHAZADO = grabada(400, { error: "contenido no válido" });
 
 /** Ejecuta `fn` sin simulación y con el fetch global cambiado por el de Zernio falso. */
@@ -76,7 +79,7 @@ async function sinSimular<T>(f: ReturnType<typeof fetchFalso>, fn: () => Promise
 
 const vistaPrevia = (cuerpo: object) => previa.POST(peticion("POST", "/api/publicaciones/vista-previa", { cookie, cuerpo }));
 const confirmar = (token: unknown) => publicar.POST(peticion("POST", "/api/publicaciones", { cookie, cuerpo: { confirmar: true, token_confirmacion: token } }));
-const envios = (f: ReturnType<typeof fetchFalso>) => f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v1/posts"));
+const envios = (f: ReturnType<typeof fetchFalso>) => f.llamadas.filter((l) => l.metodo === "POST" && l.url.pathname.endsWith("/v2/posts"));
 const lista = async () => (await (await publicar.GET(peticion("GET", "/api/publicaciones", { cookie }))).json()).publicaciones as { id: string; estado: string; reintentable: boolean; zernio_post_id?: string | null }[];
 /** Como si la persona quitara la clave de Zernio en Ajustes → Conexiones (la fila de la conexión, borrada). */
 const quitarClave = () => db.prepare("UPDATE conexion SET eliminado_en = ? WHERE marca_id = ? AND servicio = 'zernio'").run(new Date().toISOString(), ids.marca_id);
@@ -116,7 +119,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("reintentar una publicación fallida por la ruta (FR-028b)", () => {
-  it("vista previa { reintentar_id } → confirmar: la misma fila queda publicada, con un solo envío nuevo y la misma clave de idempotencia", async () => {
+  it("vista previa { reintentar_id } → confirmar: la misma fila queda pendiente (202), con un solo envío nuevo y la misma clave de idempotencia", async () => {
     const id = await fallidaPorLaRuta();
     const r = await vistaPrevia({ reintentar_id: id });
     const token = await tokenDe(r.clone());
@@ -124,11 +127,11 @@ describe("reintentar una publicación fallida por la ruta (FR-028b)", () => {
     const f = zernio(PUBLICADO);
     const c = await sinSimular(f, () => confirmar(token));
     expect(c.status, await c.clone().text()).toBe(201);
-    expect((await c.json()).publicacion).toMatchObject({ id, estado: "publicada", zernio_post_id: "P_REINTENTO" });
+    expect((await c.json()).publicacion).toMatchObject({ id, estado: "pendiente", zernio_post_id: "P_REINTENTO" });
     expect(envios(f)).toHaveLength(1);
     expect(envios(f)[0].cabeceras["idempotency-key"]).toBe(id);
     expect(filas()).toBe(1);
-    expect((await lista())[0]).toMatchObject({ id, estado: "publicada", reintentable: false });
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente", reintentable: false });
     expect(JSON.stringify(db.prepare("SELECT * FROM error_app").all()) + JSON.stringify(db.prepare("SELECT * FROM actividad").all())).not.toContain(CLAVE);
   });
 
@@ -136,8 +139,8 @@ describe("reintentar una publicación fallida por la ruta (FR-028b)", () => {
     const id = await fallidaPorLaRuta();
     const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
     // H2 (FR-028b): el post de Zernio es posterior a la publicación (uno anterior sería ajeno).
-    const yaEsta = { _id: "PX", content: "Gancho corto #uno", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
-    const f = zernio(PUBLICADO, grabada(200, { posts: [yaEsta], pagination: { page: 1, pages: 1 } }));
+    const yaEsta = { id: "PX", content: "Gancho corto #uno", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
+    const f = zernio(PUBLICADO, grabada(200, { data: [yaEsta], pagination: { nextCursor: null, hasMore: false } }));
     const c = await sinSimular(f, () => confirmar(token));
     expect(c.status, await c.clone().text()).toBe(201);
     expect((await c.json()).publicacion).toMatchObject({ id, estado: "publicada", zernio_post_id: "PX" });
@@ -166,7 +169,7 @@ describe("reintentar una publicación fallida por la ruta (FR-028b)", () => {
     expect(r.status, await r.clone().text()).toBe(409);
     expect((await r.json()).error.codigo).toBe("no_reintentable");
     expect(envios(f)).toHaveLength(1);
-    expect((await lista())[0]).toMatchObject({ id, estado: "publicada" });
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente" });
   });
 
   it("un token de otra acción o inventado no sirve (400 token_invalido) y no publica nada", async () => {
@@ -278,7 +281,7 @@ describe("6.3: una publicación dudosa de v1 nunca se reenvía por v2", () => {
   it.each([
     ["Zernio rechaza el reintento (429)", () => zernio(grabada(429, { error: "rate limit" }))],
     ["no hay red al subir el vídeo", () => fetchFalso((metodo, url) => {
-      if (metodo === "GET" && url.pathname.endsWith("/v1/posts")) return grabada(200, { posts: [], pagination: { page: 1, pages: 1 } });
+      if (metodo === "GET" && url.pathname.endsWith("/v2/posts")) return grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
       throw new TypeError("fetch failed");
     })],
   ])("la duda no se pierde: dudosa de v1 → reintento en v1 que falla (%s) → fallida → en v2, 0 envíos", async (_caso, falso) => {
@@ -304,11 +307,70 @@ describe("6.3: una publicación dudosa de v1 nunca se reenvía por v2", () => {
     version_api.actual = "v2";
     expect((await reintentar(id)).envios).toBe(1);
     expect(api(id)).toBe("v2");
-    expect((await lista())[0]).toMatchObject({ id, estado: "publicada" });
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente", zernio_post_id: "P_REINTENTO" });
   });
 
   it("con la misma versión, una dudosa se sigue pudiendo reintentar", async () => {
     const id = await dudosaPorLaRuta();
     expect((await reintentar(id)).envios).toBe(1);
+  });
+});
+
+describe("6.2: reintentos con la API v2", () => {
+  const error = (id: string) => (db.prepare("SELECT e.texto FROM publicacion p JOIN error_app e ON e.id = p.error_id WHERE p.id = ?").get(id) as { texto: string }).texto;
+  const vacia = grabada(200, { data: [], pagination: { nextCursor: null, hasMore: false } });
+
+  it.each([
+    [422, "idempotency_key_reused", /últimas 24 horas/, /last 24 hours/],
+    [409, "idempotency_conflict", /aún está procesando/, /still processing/],
+  ])("%i %s: Zernio ya recibió un envío con esa clave → fallida con la marca de duda, y lo dice en los dos idiomas", async (status, code, es, en) => {
+    const id = await fallidaPorLaRuta();
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const f = zernio(grabada(status, { error: { code, message: "x" } }));
+    const { error: e } = await (await sinSimular(f, () => confirmar(token))).json();
+    expect(e).toMatchObject({ codigo: "publicacion_fallida", mensaje: expect.stringMatching(es), mensaje_en: expect.stringMatching(en) });
+    expect(envios(f)).toHaveLength(1);
+    expect((await lista())[0]).toMatchObject({ id, estado: "fallida", zernio_post_id: null });
+    expect(error(id).startsWith(MARCA_EN_DUDA)).toBe(true);
+  });
+
+  it("si la lista de Zernio no se acaba (tope de páginas), 0 envíos y la publicación queda como estaba", async () => {
+    const id = await fallidaPorLaRuta();
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const f = zernio(PUBLICADO, grabada(200, { data: [], pagination: { nextCursor: "otra", hasMore: true } }));
+    const r = await sinSimular(f, () => confirmar(token));
+    expect((await r.json()).error.codigo).toBe("no_se_pudo_comprobar");
+    expect(f.llamadas.every((l) => l.metodo === "GET")).toBe(true);
+    expect((await lista())[0]).toMatchObject({ id, estado: "fallida", reintentable: true });
+  });
+
+  it("si Zernio la tiene pero aún no ha salido, queda pendiente con su id (no publicada) y no se reenvía", async () => {
+    const id = await fallidaPorLaRuta();
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const enCamino = { id: "PY", content: "Gancho corto #uno", status: "publishing", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "processing" }] };
+    const f = zernio(PUBLICADO, grabada(200, { ...(vacia.cuerpo as object), data: [enCamino] }));
+    expect((await (await sinSimular(f, () => confirmar(token))).json()).publicacion).toMatchObject({ id, estado: "pendiente", zernio_post_id: "PY" });
+    expect(envios(f)).toHaveLength(0);
+  });
+
+  it("una que Zernio aceptó y luego falló: al reenviarla se olvida su id viejo, y si ese envío queda en duda, es dudosa", async () => {
+    const id = await fallidaPorLaRuta();
+    db.prepare("UPDATE publicacion SET zernio_post_id = 'VIEJO' WHERE id = ?").run(id);
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const r = await sinSimular(zernio(grabada(500, {})), () => confirmar(token));
+    expect((await r.json()).error.codigo).toBe("publicacion_incierta");
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente", zernio_post_id: null, reintentable: true });
+  });
+
+  it("corte a mitad: la app se cierra tras enviar → al abrir queda dudosa, y al reintentar se encuentra en Zernio sin reenviarla", async () => {
+    const id = await fallidaPorLaRuta();
+    db.prepare("UPDATE publicacion SET estado = 'pendiente', error_id = NULL WHERE id = ?").run(id); // así la deja el corte
+    recuperarTrasCierre(db);
+    expect((await lista())[0]).toMatchObject({ id, estado: "pendiente", reintentable: true });
+    const token = await tokenDe(await vistaPrevia({ reintentar_id: id }));
+    const llego = { id: "PZ", content: "Gancho corto #uno", status: "published", createdAt: new Date().toISOString(), platforms: [{ platform: "instagram", accountId: "66b2e19d8c3f5a7e9d0b1c2d", status: "published" }] };
+    const f = zernio(PUBLICADO, grabada(200, { ...(vacia.cuerpo as object), data: [llego] }));
+    expect((await (await sinSimular(f, () => confirmar(token))).json()).publicacion).toMatchObject({ id, estado: "publicada", zernio_post_id: "PZ" });
+    expect(envios(f)).toHaveLength(0);
   });
 });

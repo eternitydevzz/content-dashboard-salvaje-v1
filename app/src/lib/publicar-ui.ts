@@ -70,9 +70,9 @@ export function tipoInicial(o: { url: string | null; ultimo?: string | null; seg
 export const MAX_HASHTAGS = 30;
 export const contarHashtags = (texto: string): number => texto.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
 
-/** La hora de una programada (pendiente con hora y sin error: no dudosa); null si no lo es. */
-export function programadaPara(p: { estado: string; publicada_en: string | null; reintentable: boolean }): string | null {
-  return p.estado === "pendiente" && p.publicada_en && !p.reintentable ? p.publicada_en : null;
+/** La hora de una programada (pendiente con hora y sin error: no dudosa, tampoco una que ya no se puede reintentar); null si no lo es. */
+export function programadaPara(p: { estado: string; publicada_en: string | null; reintentable: boolean; error?: string | null }): string | null {
+  return p.estado === "pendiente" && p.publicada_en && !p.reintentable && !p.error ? p.publicada_en : null;
 }
 
 /** Enlace de Versiones a Publicar: lleva la versión y su clip, para que Publicar arranque con los dos elegidos. */
