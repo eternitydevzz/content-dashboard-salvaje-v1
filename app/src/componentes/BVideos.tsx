@@ -686,7 +686,7 @@ export function BVideos() {
         </div>
       )}
 
-      {galeria.carga.fallo ? <AvisoFallo tipo={galeria.carga.fallo} reintentar={galeria.recargar} /> : clips.length > 0 && <MisClips galeria={clips} alOpciones={senalar} alCambiar={galeria.refrescar} />}
+      {galeria.carga.cargando ? <EsqueletoFilas filas={2} /> : galeria.carga.fallo ? <AvisoFallo tipo={galeria.carga.fallo} reintentar={galeria.recargar} /> : clips.length > 0 && <MisClips galeria={clips} alOpciones={senalar} alCambiar={galeria.refrescar} />}
 
       <section className="caja" aria-labelledby="vid-originales">
         <h2 id="vid-originales">{t("d7.inicio.originales")}</h2>

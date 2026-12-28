@@ -41,7 +41,7 @@ function GuardarEstilo({ e }: { e: EdicionVista }) {
           <label className="et !mt-0" htmlFor={`gest-${e.id}`}>{t("v2.guardar_estilo_nombre")}</label>
           <input id={`gest-${e.id}`} value={nombre} onChange={(x) => setNombre(x.target.value)} maxLength={60} autoComplete="off" disabled={enviando} />
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primario btn-peq" disabled={enviando}>{t("v2.guardar_estilo_si")}</button>
+            <button className="btn btn-borde btn-peq" disabled={enviando}>{t("v2.guardar_estilo_si")}</button>
             <button type="button" className="btn btn-borde btn-peq" disabled={enviando} onClick={() => setAbierto(false)}>{t("b.vid.cancelar")}</button>
           </div>
         </form>
@@ -86,7 +86,7 @@ function Fallida({ e, bloqueado, alReintentar }: { e: EdicionVista; bloqueado: b
         <div className="flex flex-col gap-2">
           <p className="sub">{t("v2.reintentar_aviso")}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primario btn-peq" onClick={() => void reintentar()}>{t("v2.reintentar_si")}</button>
+            <button type="button" className="btn btn-borde btn-peq" onClick={() => void reintentar()}>{t("v2.reintentar_si")}</button>
             <button type="button" className="btn btn-borde btn-peq" onClick={() => setPreguntando(false)}>{t("b.vid.cancelar")}</button>
           </div>
         </div>
@@ -145,7 +145,7 @@ function Montada({ e, bloqueado, alCambiar }: { e: EdicionVista; bloqueado: bool
       </div>
       <p className="sub">{t("v2.vista_difiere")}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primario btn-peq" disabled={bloqueado || ocupado !== null} onClick={() => void pedir("renderizar")}>
+        <button type="button" className="btn btn-borde btn-peq" disabled={bloqueado || ocupado !== null} onClick={() => void pedir("renderizar")}>
           {ocupado === "renderizar" ? t("v2.vista_renderizando") : t("v2.vista_renderizar")}
         </button>
         <button type="button" className="btn btn-borde btn-peq" disabled={ocupado !== null} onClick={() => void pedir("descartar")}>{t("v2.vista_descartar")}</button>
@@ -161,8 +161,8 @@ export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar, alCam
   const { t } = useIdioma();
   if (!ediciones.length) return null;
   return (
-    <section className="vidrio tarjeta" aria-labelledby="v2-elegir-edicion">
-      <h2 id="v2-elegir-edicion" className="titulo-seccion">{t("v2.ediciones_elegir")}</h2>
+    <section aria-labelledby="v2-elegir-edicion">
+      <h2 id="v2-elegir-edicion">{t("v2.ediciones_elegir")}</h2>
       <p className="sub mb-3 mt-1">{t("v2.ediciones_elegir_sub")}</p>
       <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(180px,1fr))]">
         {ediciones.map((e) => {
@@ -186,7 +186,7 @@ export function VEdiciones({ ediciones, bloqueado, alElegir, alReintentar, alCam
               </div>
               {hecha ? (
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-primario btn-peq" disabled={bloqueado} onClick={() => alElegir(e.clip_id!)}>
+                  <button type="button" className="btn btn-borde btn-peq" disabled={bloqueado} onClick={() => alElegir(e.clip_id!)}>
                     <Check className="i14" aria-hidden="true" />
                     {t("v2.elegir_esta")}
                   </button>

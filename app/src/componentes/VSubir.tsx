@@ -92,10 +92,11 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
   }
 
   return (
-    <div className="vidrio tarjeta">
+    <div>
       <button
         type="button"
-        className={`edi3-soltar${encima ? " encima" : ""}`}
+        data-edi3-soltar
+        className={`suelta-zona w-full disabled:cursor-progress disabled:opacity-75${encima ? " encima" : ""}`}
         disabled={ocupado}
         aria-label={t("edi3.soltar_aria")}
         aria-describedby="edi3-soltar-sub"
@@ -112,8 +113,8 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
           if (f && !ocupado) void subirArchivo(f);
         }}
       >
-        {ocupado ? <span aria-hidden="true"><Cargando /></span> : <span className="icono" aria-hidden="true"><Upload /></span>}
-        <b className="text-[17px]">{t("edi3.soltar")}</b>
+        {ocupado ? <span aria-hidden="true"><Cargando /></span> : <Upload aria-hidden="true" />}
+        <b className="text-[18px] font-semibold">{t("edi3.soltar")}</b>
         <span id="edi3-soltar-sub" className="sub">{t("edi3.soltar_sub")}</span>
       </button>
       <input

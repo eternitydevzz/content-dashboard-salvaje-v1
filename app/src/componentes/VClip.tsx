@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowLeft, Download, Palette, Send, ShieldCheck, Sparkles, Text, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Download, Palette, Send, ShieldCheck, Sparkles, Text, X } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { useVentanaModal } from "./useVentanaModal";
 import type { ClaveTexto } from "@/i18n/textos";
@@ -57,6 +57,7 @@ export function VClipCabecera({
   alIrAClip,
   alEstudio,
   alEditarOtro,
+  alCambiarClip,
 }: {
   clipId: string;
   titulo: string;
@@ -67,12 +68,13 @@ export function VClipCabecera({
   alIrAClip: (id: string) => void;
   alEstudio: () => void;
   alEditarOtro: () => void;
+  alCambiarClip: () => void;
 }) {
   const { t, idioma } = useIdioma();
   const id = encodeURIComponent(clipId);
   const [posterRoto, setPosterRoto] = useState(false);
   return (
-    <div className="vidrio tarjeta flex flex-col gap-3">
+    <div className="pila">
       <div className="v2-reproductor">
         {tarjeta && (
           <span className="v2-sup">
@@ -90,7 +92,7 @@ export function VClipCabecera({
           onError={() => setPosterRoto(true)}
         />
       </div>
-      <b className="text-[15px] leading-snug [overflow-wrap:anywhere]">{titulo}</b>
+      <b className="font-semibold leading-snug [overflow-wrap:anywhere]">{titulo}</b>
       <div className="fila !gap-1.5">
         {tarjeta?.estilo && (
           <span className="chip">
@@ -101,49 +103,55 @@ export function VClipCabecera({
         {gancho !== null && <span className="chip gris">{t("v2.gancho_chip", { n: gancho })}</span>}
       </div>
 
-      {ediciones && ediciones.length > 0 && (
-        <div>
-          <h2 className="titulo-seccion mb-2 mt-1.5">{t("v2.historial")}</h2>
-          <ul className="v2-historial">
-            {ediciones.map((e) => {
-              const actual = e.clip_id === clipId;
-              const d = textoDeEdicion(e);
-              const texto = "texto" in d ? d.texto : t(d.clave, d.vars);
-              const nota = e.estado === "fallida" ? t("v2.historial_fallida") : e.estado === "en_curso" || e.estado === "pendiente" ? t("v2.historial_en_curso") : fechaCorta(e.creado_en, idioma);
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    aria-current={actual ? "true" : undefined}
-                    aria-label={`${t("v2.historial_n", { n: e.numero })}: ${texto}`}
-                    disabled={!e.clip_id || (bloqueado && !actual)}
-                    onClick={() => e.clip_id && !actual && alIrAClip(e.clip_id)}
-                  >
-                    <span className="v2-n" aria-hidden="true">{e.numero}</span>
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{texto}</span>
-                    <small className="text-[var(--texto-3)]">{nota}</small>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      <button type="button" className="btn btn-borde" disabled={bloqueado} onClick={alCambiarClip}>{t("d7.inicio.cambiar_clip")}</button>
+      <details className="mas">
+        <summary>{t("d7.inicio.mas_clip")}<ChevronDown aria-hidden="true" /></summary>
+        <div className="flex flex-col gap-3">
+          {ediciones && ediciones.length > 0 && (
+            <div>
+              <h2 className="titulo-seccion mb-2">{t("v2.historial")}</h2>
+              <ul className="v2-historial">
+                {ediciones.map((e) => {
+                  const actual = e.clip_id === clipId;
+                  const d = textoDeEdicion(e);
+                  const texto = "texto" in d ? d.texto : t(d.clave, d.vars);
+                  const nota = e.estado === "fallida" ? t("v2.historial_fallida") : e.estado === "en_curso" || e.estado === "pendiente" ? t("v2.historial_en_curso") : fechaCorta(e.creado_en, idioma);
+                  return (
+                    <li key={e.id}>
+                      <button
+                        type="button"
+                        aria-current={actual ? "true" : undefined}
+                        aria-label={`${t("v2.historial_n", { n: e.numero })}: ${texto}`}
+                        disabled={!e.clip_id || (bloqueado && !actual)}
+                        onClick={() => e.clip_id && !actual && alIrAClip(e.clip_id)}
+                      >
+                        <span className="v2-n" aria-hidden="true">{e.numero}</span>
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{texto}</span>
+                        <small className="text-[var(--texto-3)]">{nota}</small>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
-      <button type="button" className="btn btn-primario" onClick={alEstudio}>
-        <Sparkles aria-hidden="true" />
-        {t("v2.cambiar_claude")}
-      </button>
-      <a className="btn btn-borde" href={`/api/clips/${encodeURIComponent(clipId)}/video`} download={`clip-${clipId}.mp4`}>
-        <Download aria-hidden="true" />
-        {t("v2.f4a.descargar")}
-      </a>
-      <button type="button" className="btn btn-borde" onClick={alEditarOtro}>
-        <Palette aria-hidden="true" />
-        {t("v2.editar_otro")}
-      </button>
-      {/* F4-5: «Sacar todo el jugo» vuelve aquí; anuncia sus llamadas a Claude antes de gastar (BotonJugo). */}
-      <BotonJugo clipId={clipId} />
+          <button type="button" className="btn btn-borde !whitespace-normal" onClick={alEstudio}>
+            <Sparkles aria-hidden="true" />
+            {t("v2.cambiar_claude")}
+          </button>
+          <a className="btn btn-borde" href={`/api/clips/${encodeURIComponent(clipId)}/video`} download={`clip-${clipId}.mp4`}>
+            <Download aria-hidden="true" />
+            {t("v2.f4a.descargar")}
+          </a>
+          <button type="button" className="btn btn-borde !whitespace-normal" onClick={alEditarOtro}>
+            <Palette aria-hidden="true" />
+            {t("v2.editar_otro")}
+          </button>
+          {/* F4-5: «Sacar todo el jugo» vuelve aquí; anuncia sus llamadas a Claude antes de gastar (BotonJugo). */}
+          <BotonJugo clipId={clipId} />
+        </div>
+      </details>
     </div>
   );
 }
@@ -198,9 +206,9 @@ export function VVersiones({ clipId, versiones, etiquetaFormato, distintas }: { 
   }
 
   return (
-    <section className="vidrio tarjeta" aria-labelledby="v2-versiones-titulo">
+    <section className="caja" aria-labelledby="v2-versiones-titulo">
       <div className="fila mb-1.5">
-        <h2 id="v2-versiones-titulo" className="titulo-seccion">{t("v2.versiones5")}</h2>
+        <h2 id="v2-versiones-titulo">{t("v2.versiones5")}</h2>
         <span className="sp" />
         <label className="interruptor">
           <input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} />
@@ -306,8 +314,8 @@ function VentanaDescripcion({ version, formato, alCerrar }: { version: VersionV2
         <h2 id="v2-desc-titulo">
           <Text aria-hidden="true" />
           {t("v2.desc_titulo", { n: version.numero, formato })}
-          <button ref={cerrarRef} type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrarRef} type="button" className="redondo cerrar" aria-label={t("v2.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         {version.gancho || d ? (
@@ -316,7 +324,7 @@ function VentanaDescripcion({ version, formato, alCerrar }: { version: VersionV2
             <b className="[overflow-wrap:anywhere]">{version.gancho ?? "—"}</b>
             <p className="sub mb-1.5 mt-3.5">{t("v2.desc_texto")}</p>
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{d?.texto ?? "—"}</p>
-            {d?.hashtags && <p className="mt-2 font-medium text-[var(--enfasis)] [overflow-wrap:anywhere] [.dark_&]:text-[#a9c1ff]">{d.hashtags}</p>}
+            {d?.hashtags && <p className="mt-2 font-medium text-[var(--enfasis)] [overflow-wrap:anywhere]">{d.hashtags}</p>}
           </>
         ) : (
           <p className="aviso-caja info mt-3">{t("v2.sin_desc")}</p>

@@ -95,7 +95,7 @@ describe("Paso 1 · Tu vídeo", () => {
     await esperar(() => caja.textContent?.includes(ES("edi3.sin_clips")), "el vacío");
     expect(caja.textContent).toContain(ES("edi3.soltar"));
     await act(async () => boton(ES("edi3.sin_clips_subir"))!.click());
-    expect(document.activeElement?.classList.contains("edi3-soltar")).toBe(true);
+    expect(document.activeElement?.hasAttribute("data-edi3-soltar")).toBe(true);
   });
 
   it("la cabecera de cada vídeo de la galería lleva su foto (póster del bruto) y, si falla, su nombre sobre color", async () => {
@@ -203,7 +203,16 @@ describe("Paso 2 · Elige el estilo", () => {
     expect(copiar.getAttribute("href")).toBe("/estilos?clip=c2");
     expect(copiar.textContent).toContain(ES("edi3.copiar"));
     // La palabra del cierre va en «Más opciones».
-    expect(caja.querySelector("#edi-palabra")!.closest("details")?.querySelector("summary")?.textContent).toBe(ES("edi3.mas_opciones"));
+    // D.7: la palabra del cierre va a la vista, junto al botón de editar; el borrador y las páginas, en «Más opciones».
+    expect(caja.querySelector("#edi-palabra")!.closest("details")).toBeNull();
+    expect(caja.querySelector("[aria-describedby=edi-vista-ayuda]")!.closest("details")?.querySelector("summary")?.textContent).toBe(ES("edi3.mas_opciones"));
+    // Las 5 versiones van plegadas en este paso: su botón las abre antes de llevar el foco al título.
+    const cinco = caja.querySelector("#ver-titulo")!.closest("details")!;
+    expect(cinco.open).toBe(false);
+    await esperar(() => boton(ES("vacio.crear_versiones")), "el botón de crear versiones");
+    await act(async () => boton(ES("vacio.crear_versiones"))!.click());
+    expect(cinco.open).toBe(true);
+    expect(document.activeElement?.id).toBe("ver-titulo");
   });
 });
 

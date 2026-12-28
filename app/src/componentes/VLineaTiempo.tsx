@@ -82,7 +82,7 @@ function ConfirmarRecuperar({ pregunta, alSi, alNo }: { pregunta: string; alSi: 
       <p id="v2-recuperar-p" className="font-semibold">{pregunta}</p>
       <p id="v2-recuperar-nota" className="sub">{t("v2.est.recuperar_nota")}</p>
       <div className="flex flex-wrap gap-2">
-        <button ref={si} type="button" className="btn btn-primario btn-peq" onClick={alSi}>{t("v2.est.recuperar")}</button>
+        <button ref={si} type="button" className="btn btn-borde btn-peq" onClick={alSi}>{t("v2.est.recuperar")}</button>
         <button type="button" className="btn btn-borde btn-peq" onClick={alNo}>{t("v2.est.cancelar")}</button>
       </div>
     </div>

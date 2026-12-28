@@ -70,17 +70,17 @@ export function VGaleria({ galeria, alAbrir }: { galeria: BrutoGaleria[]; alAbri
 
   return (
     <>
-      <div className="vidrio tarjeta !pb-3.5 !pt-1">
-        <div className="fila !items-end">
-          <div className="subrayadas !border-b-0" role="group" aria-label={t("v2.filtros")}>
+      <div className="flex flex-col gap-3">
+        <div className="fila">
+          <div className="tabs" role="group" aria-label={t("v2.filtros")}>
             {FILTROS_GALERIA.map((f) => (
-              <button key={f} type="button" aria-pressed={f === filtro} className={f === filtro ? "on" : ""} onClick={() => setFiltro(f)}>
+              <button key={f} type="button" aria-pressed={f === filtro} onClick={() => setFiltro(f)}>
                 {t(`v2.filtro.${f}` as ClaveTexto)}
               </button>
             ))}
           </div>
           <span className="sp" />
-          <div className="periodos pb-1.5" role="group" aria-label={t("v2.ordenar")}>
+          <div className="tabs" role="group" aria-label={t("v2.ordenar")}>
             {ORDENES_GALERIA.map((o) => (
               <button key={o} type="button" aria-pressed={o === orden} onClick={() => setOrden(o)} title={o === "recientes" ? undefined : t(`v2.orden.${o}_ayuda` as ClaveTexto)}>
                 {t(`v2.orden.${o}` as ClaveTexto)}
@@ -89,18 +89,16 @@ export function VGaleria({ galeria, alAbrir }: { galeria: BrutoGaleria[]; alAbri
           </div>
         </div>
         {/* Mejoras 19-dic: qué quiere decir el orden elegido (la puntuación solo compara clips del mismo vídeo). */}
-        {orden !== "recientes" && <p className="sub mt-1.5" role="status">{t(`v2.orden.${orden}_ayuda` as ClaveTexto)}</p>}
-        <div className="fila mt-2.5 border-t border-[var(--borde)] pt-3">
-          <div className="relative min-w-[220px] flex-1">
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("v2.buscar")} aria-label={t("v2.buscar_aria")} className="!pl-9" />
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 !h-3.5 !w-3.5 -translate-y-1/2 text-[var(--texto-3)]" />
-          </div>
+        {orden !== "recientes" && <p className="xs" role="status">{t(`v2.orden.${orden}_ayuda` as ClaveTexto)}</p>}
+        <div className="relative">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("v2.buscar")} aria-label={t("v2.buscar_aria")} className="!pl-10" />
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 !h-4 !w-4 -translate-y-1/2 text-[var(--texto-3)]" />
         </div>
       </div>
 
-      <section className="vidrio tarjeta" aria-labelledby="v2-tus-clips">
+      <section aria-labelledby="v2-tus-clips">
         <div className="fila mb-3.5">
-          <h2 id="v2-tus-clips" className="titulo-seccion">{t("v2.tus_clips")}</h2>
+          <h2 id="v2-tus-clips">{t("v2.tus_clips")}</h2>
           <span className="sp" />
           {/* F4a: solo en modo central, para quien edita pero aún no publica directo (clipper en prueba). */}
           <BotonEnviarRevision galeria={galeria} />
@@ -131,7 +129,7 @@ export function VGaleria({ galeria, alAbrir }: { galeria: BrutoGaleria[]; alAbri
                       <p className="sub">{info}</p>
                     </div>
                     <span className="sp" />
-                    <Link className="btn btn-borde btn-peq" href={`/videos?bruto=${encodeURIComponent(b.id)}`}>
+                    <Link className="btn btn-texto btn-peq" href={`/videos?bruto=${encodeURIComponent(b.id)}`}>
                       <Scissors aria-hidden="true" className="!h-3.5 !w-3.5" />
                       {t("v2.recortar_mas")}
                     </Link>

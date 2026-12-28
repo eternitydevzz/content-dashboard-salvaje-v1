@@ -79,7 +79,7 @@ describe("F4-5 · el botón de Jugo en el clip de Editar", () => {
       return json({ gasto: { llamadas_claude: 3, llamadas_claude_max: 6 }, aviso: null, token_confirmacion: "T" });
     }));
     const nada = () => {};
-    await pintar(createElement(VClipCabecera, { clipId: "C1", titulo: "Mi clip", tarjeta: null, gancho: null, ediciones: null, bloqueado: false, alIrAClip: nada, alEstudio: nada, alEditarOtro: nada }));
+    await pintar(createElement(VClipCabecera, { clipId: "C1", titulo: "Mi clip", tarjeta: null, gancho: null, ediciones: null, bloqueado: false, alIrAClip: nada, alEstudio: nada, alEditarOtro: nada, alCambiarClip: nada }));
     expect(boton(traducir("es", "jugo.boton"))).not.toBeNull();
     await act(async () => boton(traducir("es", "jugo.boton"))!.click());
     await esperar(() => caja.textContent?.includes("3 llamadas"), "el gasto");
