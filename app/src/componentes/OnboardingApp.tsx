@@ -12,6 +12,7 @@ import { marcaApp } from "@/lib/marca-app";
 import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx, sonar } from "@/lib/sfx";
+import { marcarTutorialVisto, tutorialVisto } from "@/lib/tutorial";
 import { EVENTO_LOGO, LogoMaestria } from "./Cabecera";
 import { Cargando } from "./Estados";
 import { useIdioma } from "./Idioma";
@@ -87,6 +88,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [mudo, setMudo] = useState(false);
+  const [yaVisto] = useState(() => typeof window !== "undefined" && tutorialVisto(window.localStorage));
   const titulo = useRef<HTMLHeadingElement>(null);
 
   const actual = PASOS_APP[paso] as (typeof PASOS_APP)[number] | undefined;
@@ -333,8 +335,8 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
   }
 
   return (
-    <section className="cmb">
-      <div className={`cm-card vidrio${id === "conexiones" ? " ancha" : ""}`}>
+    <section className="cmb entrada">
+      <div className="cm-card ventana an">
         {paso === -1 && (
           <div className="text-center">
             <LogoMaestria className="mx-auto mb-5 h-16 w-16 !rounded-[18px]" />
@@ -398,7 +400,16 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
               <div><dt>{t("onbc.fin_logo")}</dt><dd>{t(logoSubido ? "onbc.fin_subido" : "onbc.fin_pendiente")}</dd></div>
               <div><dt>Instagram</dt><dd>{igGuardada ? `@${igGuardada}` : t("onbc.fin_pendiente")}</dd></div>
             </dl>
-            {seguir("onbc.fin_boton", () => window.location.assign("/"))}
+            {yaVisto ? (
+              seguir("onbc.fin_boton", () => window.location.assign("/"))
+            ) : (
+              <>
+                <p className="s mb-4">{t("d7.ajustes.fin_pregunta")}</p>
+                {/* El recorrido sale solo en Inicio la primera vez (Tutorial.tsx). */}
+                {seguir("d7.ajustes.fin_ensename", () => window.location.assign("/"))}
+                <button type="button" className="btn btn-texto mt-2 w-full" onClick={() => { marcarTutorialVisto(window.localStorage); window.location.assign("/"); }}>{t("d7.ajustes.fin_sin")}</button>
+              </>
+            )}
           </div>
         )}
       </div>

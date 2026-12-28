@@ -68,13 +68,16 @@ function Pasos({ actual }: { actual: Paso }) {
   const orden: [Paso, ClaveTexto][] = ORDEN_PASOS.map((p) => [p, TEXTO_PASO[p]]);
   const indice = orden.findIndex(([p]) => p === (actual === "recuperar" || actual === "unirme" || actual === "contrasena_inv" ? "cuenta" : actual));
   return (
-    <ol className="flex flex-wrap justify-center gap-2" aria-label={t("a3.pasos")}>
-      {orden.map(([p, clave], i) => (
-        <li key={p} className={`chip ${i < indice ? "ok" : i === indice ? "" : "gris"}`} aria-current={i === indice ? "step" : undefined}>
-          {i + 1}. {t(clave)}
-        </li>
-      ))}
-    </ol>
+    <>
+      <div className="avance !mb-2" aria-hidden="true">{orden.map(([p], i) => <i key={p} className={i <= indice ? "si" : undefined} />)}</div>
+      <ol className="flex justify-between gap-2" aria-label={t("a3.pasos")}>
+        {orden.map(([p, clave], i) => (
+          <li key={p} className={i === indice ? "xs !text-[var(--enfasis)] font-semibold" : "xs max-sm:sr-only"} aria-current={i === indice ? "step" : undefined}>
+            {i + 1}. {t(clave)}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -105,7 +108,7 @@ function Aviso({ texto, tipo = "error" }: { texto: string; tipo?: "error" | "inf
 }
 
 /** Botón principal de la entrada como en la maqueta: a todo el ancho, 46 px de alto y con la flecha. */
-const PRIMARIO_ANCHO = "btn btn-primario mt-[18px] !min-h-[46px] w-full";
+const PRIMARIO_ANCHO = "btn btn-primario mt-[18px] w-full";
 
 /** Último paso: la salida natural es Inicio; Logs queda como segunda opción. */
 export function PasoListo() {
@@ -734,7 +737,7 @@ export function EncabezadoBienvenida({ marca }: { marca: MarcaPublica | null }) 
       ) : (
         <LogoMaestria className="h-16 w-16 !rounded-[18px]" />
       )}
-      <h1 className="mt-4 min-w-0 break-words text-[23px] font-bold leading-tight tracking-tight">{nombre ? t("n7.bienvenida_marca", { nombre }) : t("onb.titulo")}</h1>
+      <h1 className="mt-4 min-w-0 break-words">{nombre ? t("n7.bienvenida_marca", { nombre }) : t("onb.titulo")}</h1>
     </div>
   );
 }
@@ -853,12 +856,12 @@ export function Onboarding() {
     return () => window.removeEventListener("beforeunload", alSalir);
   }, [avisar]);
 
-  // Las conexiones (lista de servicios y requisitos) no caben en 460 px: misma caja, más ancha.
+  // Las conexiones (lista de servicios y requisitos) no caben en 460 px: misma ventana, más ancha.
   const ancha = paso === "conexiones";
   return (
     <>
-    <section ref={caja} className="entrar" inert={capa !== "no" || undefined}>
-      <div className={`caja vidrio${ancha ? " !w-[min(760px,100%)]" : ""}`}>
+    <section ref={caja} className="entrada" inert={capa !== "no" || undefined}>
+      <div className={`ventana${ancha ? " an" : ""}`}>
       <EncabezadoBienvenida marca={marca} />
       <IntroEntrada paso={paso} central={central} />
       <div className="mt-4 border-t border-[var(--borde)] pt-2 text-left">

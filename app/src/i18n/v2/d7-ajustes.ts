@@ -58,6 +58,13 @@ export const es = {
   "d7.ajustes.fondo_grande": "El fondo pasa de 2 MB. Usa una imagen más ligera.",
   "a5.act.marca_subir_fondo": "Subir el fondo",
   "a5.act.marca_quitar_fondo": "Quitar el fondo",
+  // Entrada y equipo
+  "d7.ajustes.fin_pregunta": "¿Te enseño la app? Es un minuto y puedes salir cuando quieras.",
+  "d7.ajustes.fin_ensename": "Enséñame la app",
+  "d7.ajustes.fin_sin": "Empezar sin recorrido",
+  "d7.ajustes.clientes_sub": "Abre uno para trabajar en él.",
+  "d7.ajustes.personas_sub": "Quién trabaja contigo y qué puede hacer.",
+  "d7.ajustes.solo_admin": "Solo para quien administra",
 };
 
 export const en: typeof es = {
@@ -116,4 +123,10 @@ export const en: typeof es = {
   "d7.ajustes.fondo_grande": "The background is over 2 MB. Use a lighter image.",
   "a5.act.marca_subir_fondo": "Upload the background",
   "a5.act.marca_quitar_fondo": "Remove the background",
+  "d7.ajustes.fin_pregunta": "Shall I show you the app? It takes a minute and you can leave whenever you want.",
+  "d7.ajustes.fin_ensename": "Show me the app",
+  "d7.ajustes.fin_sin": "Start without the tour",
+  "d7.ajustes.clientes_sub": "Open one to work on it.",
+  "d7.ajustes.personas_sub": "Who works with you and what they can do.",
+  "d7.ajustes.solo_admin": "Only for whoever manages",
 };

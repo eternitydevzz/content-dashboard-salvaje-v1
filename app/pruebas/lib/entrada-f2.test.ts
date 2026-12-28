@@ -1,4 +1,4 @@
-// F2 · Entrada y onboarding como la maqueta v1: caja de vidrio centrada (.entrar > .caja.vidrio) y capa «Bienvenida» al entrar.
+// F2 · Entrada y onboarding como la maqueta v1: una ventana sobre el fondo de la marca (.entrada > .ventana) y capa «Bienvenida» al entrar.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,10 +13,10 @@ const pintar = (hijo: ReactElement) => {
 };
 
 describe("F2 · la entrada", () => {
-  it("va en la caja de vidrio centrada de la maqueta", () => {
+  it("va en una ventana sobre el fondo de la marca, como la maqueta (D.7)", () => {
     const h = pintar(createElement(Onboarding));
-    expect(h).toMatch(/<section class="entrar[^"]*"/);
-    expect(h).toMatch(/class="caja vidrio[^"]*"/);
+    expect(h).toMatch(/<section class="entrada"/);
+    expect(h).toMatch(/class="ventana[^"]*"/);
   });
 
   it("el título se ve (no es solo para lectores de pantalla) y el logo mide 64 px con radio 18 px", () => {
@@ -24,7 +24,7 @@ describe("F2 · la entrada", () => {
     const titulo = h.match(/<h1 class="([^"]*)">([^<]*)<\/h1>/);
     expect(titulo?.[2]).toBe("Bienvenida a Content Dashboard Maestria");
     expect(titulo?.[1]).not.toContain("sr-only");
-    expect(titulo?.[1]).toContain("text-[23px]");
+    expect(titulo?.[1]).not.toMatch(/text-\[/); // el tamaño lo pone .entrada h1
     expect(h).toMatch(/class="logo-maestria [^"]*h-16 w-16 !rounded-\[18px\]/);
   });
 

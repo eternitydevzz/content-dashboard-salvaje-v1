@@ -85,6 +85,9 @@ export function OnboardingV2Cuerpo({
   return (
     <>
       <p className="sub" style={{ margin: "4px 0 12px" }}>{t("v2.f9.onb_sub")}</p>
+      <div className="prog mb-4" role="progressbar" aria-label={t("v2.f9.onb_progreso", { n: progreso.hechos.length, total: PASOS_ONBOARDING.length })} aria-valuemin={0} aria-valuemax={PASOS_ONBOARDING.length} aria-valuenow={progreso.hechos.length}>
+        <i style={{ width: `${(progreso.hechos.length / PASOS_ONBOARDING.length) * 100}%` }} />
+      </div>
       <div className="pestanas" role="tablist" aria-label={t("v2.f9.onb_sistema")}>
         {plataformas.map(([p, Icono]) => (
           <button key={p} type="button" role="tab" aria-selected={progreso.plataforma === p} className={progreso.plataforma === p ? "on" : undefined} onClick={() => alPlataforma(p)}>
@@ -257,8 +260,8 @@ export function OnboardingV2({ automatico = false, alCerrar, alCambiar }: { auto
         <h2 id="onb-v2-titulo">
           <Sparkles aria-hidden="true" />
           {t("v2.f9.onb_titulo")}
-          <button ref={cerrarRef} type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.f9.cerrar")} onClick={cerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrarRef} type="button" className="redondo cerrar" aria-label={t("v2.f9.cerrar")} onClick={cerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         <OnboardingV2Cuerpo

@@ -4,12 +4,12 @@
 // Los tokens se quitan enseguida de la barra de direcciones (y del historial) y solo viajan a POST /api/central/contrasena-nueva.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, KeyRound, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
 import { useIdioma } from "./Idioma";
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 const MIN = 8;
 const MAX = 72;
 
@@ -70,26 +70,26 @@ export function ContrasenaNueva() {
   const mal = (c: "contrasena" | "repetir") => (aviso?.campo === c ? true : undefined);
 
   return (
-    <main className="entra mx-auto flex w-full max-w-md flex-col gap-4 py-6" data-contrasena-nueva>
-      <div className="vidrio tarjeta">
+    <section className="entrada" data-contrasena-nueva>
+      <div className="ventana">
         {estado.fase === "leyendo" ? (
           <p className="sub" role="status">{t("v2.e4.cn_leyendo")}</p>
         ) : estado.fase === "caducado" ? (
           <div className="flex flex-col gap-3">
-            <h1 ref={titulo} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold outline-none"><KeyRound />{t("v2.e4.cn_titulo")}</h1>
+            <h1 ref={titulo} tabIndex={-1} className="outline-none">{t("v2.e4.cn_titulo")}</h1>
             <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{t("v2.e4.cn_caducado")}</p>
             <p className="sub">{t("v2.e4.cn_caducado_sub")}</p>
-            <div className="fila"><span className="sp" /><Link href="/ajustes#contrasena" className="btn btn-borde"><RotateCcw />{t("v2.e4.cn_ir_ajustes")}</Link></div>
+            <div><Link href="/ajustes#contrasena" className="btn btn-primario w-full"><RotateCcw />{t("v2.e4.cn_ir_ajustes")}</Link></div>
           </div>
         ) : estado.fase === "hecho" ? (
           <div className="flex flex-col gap-3">
-            <h1 ref={titulo} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold outline-none"><KeyRound />{t("v2.e4.cn_titulo")}</h1>
+            <h1 ref={titulo} tabIndex={-1} className="outline-none">{t("v2.e4.cn_titulo")}</h1>
             <p role="status" className="aviso-caja info">{t("v2.e4.cn_hecho")}</p>
-            <div className="fila"><span className="sp" /><Link href="/bienvenida" className="btn btn-primario">{t("v2.e4.cn_ir_entrar")}<ArrowRight /></Link></div>
+            <div><Link href="/bienvenida" className="btn btn-primario w-full">{t("v2.e4.cn_ir_entrar")}<ArrowRight /></Link></div>
           </div>
         ) : (
           <form className="flex flex-col gap-3" onSubmit={(e) => void guardar(e)} noValidate>
-            <h1 ref={titulo} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold outline-none"><KeyRound />{t("v2.e4.cn_titulo")}</h1>
+            <h1 ref={titulo} tabIndex={-1} className="outline-none">{t("v2.e4.cn_titulo")}</h1>
             <p className="sub">{t("v2.e4.cn_sub")}</p>
             <label className="flex flex-col gap-1.5">
               <span className={ET}>{t("v2.e4.cn_contrasena")}</span>
@@ -100,11 +100,11 @@ export function ContrasenaNueva() {
               <span className={ET}>{t("v2.e4.cn_repetir")}</span>
               <CampoContrasena name="repetir" autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} maxLength={MAX} aria-invalid={mal("repetir")} aria-describedby={mal("repetir") ? "cn-aviso" : undefined} />
             </label>
-            <div className="fila"><span className="sp" /><button type="submit" className="btn btn-primario" disabled={guardando}><KeyRound />{guardando ? t("v2.e4.cn_guardando") : t("v2.e4.cn_guardar")}</button></div>
+            <div><button type="submit" className="btn btn-primario w-full" disabled={guardando}>{guardando ? t("v2.e4.cn_guardando") : t("v2.e4.cn_guardar")}</button></div>
             {aviso && <p id="cn-aviso" role="alert" className="aviso-caja [overflow-wrap:anywhere]">{aviso.texto}</p>}
           </form>
         )}
       </div>
-    </main>
+    </section>
   );
 }
