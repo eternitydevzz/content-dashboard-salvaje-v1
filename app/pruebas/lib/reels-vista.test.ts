@@ -41,7 +41,7 @@ describe("ReelsVista", () => {
 
   it("dispersión y mapa de calor, cada uno con resumen para lectores de pantalla", () => {
     const html = pintar(reels);
-    expect(html).toContain(traducir("es", "rl.disp_titulo"));
+    expect(html).toContain(traducir("es", "d7.publicar.rl_disp"));
     expect(html).toContain(traducir("es", "rl.calor_titulo"));
     expect(html.split('role="img"').length - 1).toBe(1); // la dispersión; el mapa es una tabla
     expect(html).toContain("<table");
@@ -78,7 +78,18 @@ describe("ReelsVista", () => {
     const html = pintar([]);
     expect(html).toContain(traducir("es", "rl.vacio"));
     expect(html).toContain('href="/publicar"');
-    expect(html).not.toContain(traducir("es", "rl.disp_titulo"));
+    expect(html).not.toContain("titulo-rl-disp");
+  });
+});
+
+describe("ReelsVista · el que triplica (D.7)", () => {
+  it("sale arriba con el único botón azul, a Publicar con su versión; si ninguno triplica, no sale", () => {
+    const html = pintar([...["1", "2", "3", "4", "5"].map((n) => r(n, { vistas: 100 })), r("9", { vistas: 2000 })]);
+    expect(html).toContain(traducir("es", "d7.publicar.rl_triplica_1"));
+    expect(html).toContain("Gancho 9");
+    expect(html).toMatch(/btn btn-primario" href="\/publicar\?version=V9"/);
+    expect(html.split("btn-primario").length - 1).toBe(1);
+    expect(pintar([r("1", { vistas: 100 }), r("2", { vistas: 120 })])).not.toContain("aviso-fila");
   });
 });
 

@@ -766,7 +766,7 @@ export function CPublicar() {
 
       {vista && (
         <div className="caja flex scroll-mt-4 flex-col gap-3" role="region" aria-labelledby="titulo-vista">
-          <h2 id="titulo-vista" className="flex items-center gap-2"><Eye />{t(reintento ? "pub3.reintento_titulo" : "c.pub_vista_titulo")}</h2>
+          <h2 id="titulo-vista" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><Eye />{t(reintento ? "pub3.reintento_titulo" : "c.pub_vista_titulo")}</h2>
           {versionVista && <video key={versionVista} src={urlVideoVersion(versionVista)} controls playsInline preload="metadata" aria-label={t("c.pub_vista_video")} className="max-h-[60vh] w-auto max-w-full self-start rounded-xl bg-black" />}
           <p className="[overflow-wrap:anywhere]">{textoIdioma(vista.que_pasara, (vista as VistaPrevia & { que_pasara_en?: string }).que_pasara_en, idioma)}</p>
           {reintento && <p className="aviso-caja info" role="note">{t("pub3.reintento_ayuda")}</p>}

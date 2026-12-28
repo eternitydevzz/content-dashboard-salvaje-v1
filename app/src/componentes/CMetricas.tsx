@@ -1,5 +1,6 @@
 "use client";
-// Pantalla Métricas (zona C): lecturas por publicación, «Leer ahora» y aviso claro cuando aún no hay datos.
+// Pantalla Métricas (zona C; D.7, docs/maqueta-nueva.html `metricas`): cómo voy (3 cifras de 7 días), las vistas de cada día, lo
+// que mejor va, metas y ganadores; lo demás (tabla, ganchos, gráficos, umbral), plegado. «Mis reels» es su otra pestaña.
 // Lo que Zernio no entrega llega como null y se muestra «no disponible» (nunca como 0).
 // Ganadores (FR-032) y «pegando» (FR-030) salen de GET /api/ganadores; marcar a mano es POST /api/ganadores { publicacion_id }.
 // «Tus ganchos» (decisión 3.6) sale de GET /api/ganchos/aprenden (TarjetaTusGanchos, el mismo bloque que Ajustes).
@@ -7,22 +8,30 @@ import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type R
 import Link from "next/link";
 import { llamar } from "@/lib/llamar";
 import { formatoMetrica, formatoRetencion, marcasPublicacion, filasConBotonGanador, textoIdioma, leerUmbral, type DatosGanadores } from "@/lib/publicar-ui";
-import { ChartColumn, ChevronDown, ChevronUp, Flame, RefreshCw, Repeat, Send, TrendingDown, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { Bell, ChartColumn, ChartLine, ChevronDown, ChevronUp, Clock, RefreshCw, Repeat, Sparkles, TrendingDown, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { MiniLinea } from "./MiniLinea";
 import { AvisoFallo, Vacio } from "./Estados";
 import { Esqueleto } from "./Logs";
-import { useCarga } from "./useCarga";
+import { useCarga, useCargaConPermiso } from "./useCarga";
+import { Pantalla } from "./Pantalla";
+import { PosterReel } from "./PosterReel";
+import { MetasDelMes } from "./InicioMetas";
 import { AnaliticaZernio, GraficosMetricas, VistasPorDia } from "./CGraficosMetricas";
 import { GraficosMas } from "./CGraficosMas";
 import { diaLocal, fechasDe, type FechasPublicacion } from "@/lib/crecimiento";
 import type { AnaliticaZernio as AnaliticaZernioDatos } from "@/lib/metricas";
 import { agruparLecturas, trozo, PASO_HISTORIAL, TOPE_PUBLICACIONES, type GrupoLecturas } from "@/lib/metricas-tabla";
+import { ultimaPorVideo } from "@/lib/metricas-graficos";
+import { horasLocales } from "@/lib/metricas-mas";
+import { resumenPeriodo } from "@/lib/rendimiento";
+import { actualMes, type Metas } from "@/lib/metas-calculos";
+import { localDe, numero, porcentaje } from "@/lib/formato-graficos";
 import { useIdioma } from "./Idioma";
-import { TarjetaTusGanchos } from "./TusGanchos";
+import { TarjetaTusGanchos, type DatosGanchos } from "./TusGanchos";
 import { BotonReintentar, useFalloRed } from "./Conexion";
 
 interface Metrica { id: string; publicacion_id: string; leida_en: string; vistas: number | null; likes: number | null; comentarios: number | null; compartidos: number | null; guardados: number | null; retencion: number | null }
-interface Pub { id: string; estado: string; version_id: string | null; cuenta_social_id: string; publicada_en: string | null; creado_en: string }
+interface Pub { id: string; estado: string; version_id: string | null; cuenta_social_id: string; publicada_en: string | null; creado_en: string; gancho?: string | null }
 interface ResultadoLectura { lecturas: number; sin_datos: string[]; actualizadas: number }
 type Traducir = (clave: string, vars?: Record<string, string | number>) => string;
 
@@ -58,9 +67,9 @@ export function PublicadasVista({ pubs, nombre, red }: { pubs: Pub[]; nombre: (i
   const lista = publicadasParaResubir(pubs);
   if (!lista.length) return null;
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-publicadas">
-      <h2 id="titulo-publicadas" className="text-base font-bold">{t("n2.publicadas_titulo")}</h2>
-      <ul className="mt-2 flex flex-col">
+    <details className="mas">
+      <summary><Repeat aria-hidden="true" /><span>{t("d7.publicar.met_publicadas")}</span><ChevronDown aria-hidden="true" /></summary>
+      <ul className="px-[18px] pb-[18px]">
         {lista.map((p) => {
           const sigla = SIGLA_RED[red?.(p.id) ?? "instagram"] ?? "ig";
           return (
@@ -68,12 +77,41 @@ export function PublicadasVista({ pubs, nombre, red }: { pubs: Pub[]; nombre: (i
             <span className={`red ${sigla} flex-none`} aria-hidden="true">{sigla.toUpperCase()}</span>
             <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{nombre(p.id)}</span>
             {p.enlace && <Link className="btn btn-borde btn-peq" href={p.enlace} aria-label={t("n2.resubir_aria", { nombre: nombre(p.id) })}><Repeat className="i14" />{t("n2.resubir")}</Link>}
-            {sigla === "ig" && <p className="sub basis-full [overflow-wrap:anywhere]">{t("n2.feed")}</p>}
+            {sigla === "ig" && <p className="sub basis-full [overflow-wrap:anywhere]">{t("d7.publicar.met_perfil")}</p>}
           </li>
           );
         })}
       </ul>
-    </div>
+    </details>
+  );
+}
+
+/** «Cómo voy» y «Mis reels»: las dos pestañas de Métricas (cada una es su ruta; Reels ya no está en el menú). */
+export function PestanasMetricas({ actual }: { actual: "/metricas" | "/reels" }) {
+  const { t } = useIdioma();
+  return (
+    <nav className="tabs" aria-label={t("d7.publicar.met_pestanas")}>
+      {([["/metricas", "d7.publicar.met_como_voy"], ["/reels", "d7.publicar.met_mis_reels"]] as const).map(([ruta, nombre]) => (
+        <Link key={ruta} href={ruta} aria-current={ruta === actual ? "page" : undefined}>{t(nombre)}</Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Una cifra de los últimos 7 días y su cambio frente a los 7 de antes (sin dato: «—», nunca 0). */
+function Cifra({ valor, texto, cambio, antes }: { valor: string; texto: string; cambio: number | null; antes: number | null }) {
+  const { t, idioma } = useIdioma();
+  const igual = cambio !== null && Math.abs(cambio) < 0.0005;
+  const nota =
+    cambio === null ? t(antes === 0 ? "d7.publicar.met_desde_cero" : "d7.publicar.met_sin_antes")
+    : igual ? t("d7.publicar.met_igual")
+    : t(cambio > 0 ? "d7.publicar.met_mas" : "d7.publicar.met_menos", { pct: porcentaje(Math.abs(cambio), idioma, 0) });
+  return (
+    <section className="caja">
+      <p className="cifra">{valor}</p>
+      <p className="s mt-2.5">{texto}</p>
+      <p className={`xs ${cambio === null || igual ? "" : cambio > 0 ? "!text-[var(--ok)]" : "!text-[var(--mal)]"}`}>{nota}</p>
+    </section>
   );
 }
 interface Cuenta { id: string; usuario: string; red?: string }
@@ -193,7 +231,7 @@ export function TablaLecturas({ lecturas, fechas, nombre, marcas }: { lecturas: 
                   <dt className="sub">{t("c.met_col_comentarios")}</dt><dd>{num(m.comentarios)}</dd>
                   <dt className="sub">{t("c.met_col_compartidos")}</dt><dd>{num(m.compartidos)}</dd>
                   <dt className="sub">{t("c.met_col_guardados")}</dt><dd>{num(m.guardados)}</dd>
-                  <dt className="sub">{t("c.met_col_retencion")}</dt><dd>{formatoRetencion(m.retencion, idioma) ?? nd}</dd>
+                  <dt className="sub">{t("d7.publicar.tri_vistos_3s")}</dt><dd>{formatoRetencion(m.retencion, idioma) ?? nd}</dd>
                 </dl>
                 {g.anteriores.length > 0 && <div className="mt-2">{botonHistorial(g)}</div>}
                 {hist && (
@@ -208,7 +246,7 @@ export function TablaLecturas({ lecturas, fechas, nombre, marcas }: { lecturas: 
                             <div><dt className="sub text-[11.5px]">{t("c.met_col_comentarios")}</dt><dd>{num(h.comentarios)}</dd></div>
                             <div><dt className="sub text-[11.5px]">{t("c.met_col_compartidos")}</dt><dd>{num(h.compartidos)}</dd></div>
                             <div><dt className="sub text-[11.5px]">{t("c.met_col_guardados")}</dt><dd>{num(h.guardados)}</dd></div>
-                            <div><dt className="sub text-[11.5px]">{t("c.met_col_retencion")}</dt><dd>{formatoRetencion(h.retencion, idioma) ?? nd}</dd></div>
+                            <div><dt className="sub text-[11.5px]">{t("d7.publicar.tri_vistos_3s")}</dt><dd>{formatoRetencion(h.retencion, idioma) ?? nd}</dd></div>
                           </dl>
                         </li>
                       ))}
@@ -235,7 +273,7 @@ export function TablaLecturas({ lecturas, fechas, nombre, marcas }: { lecturas: 
                 <th scope="col">{t("c.met_col_comentarios")}</th>
                 <th scope="col">{t("c.met_col_compartidos")}</th>
                 <th scope="col">{t("c.met_col_guardados")}</th>
-                <th scope="col">{t("c.met_col_retencion")}</th>
+                <th scope="col">{t("d7.publicar.tri_vistos_3s")}</th>
               </tr>
             </thead>
             <tbody>
@@ -292,6 +330,8 @@ export function CMetricas() {
   const cuentas = useCarga<{ cuentas: Cuenta[] }>("/api/cuentas");
   // A5: si Zernio no da la analítica (sin contratar o falla), llega null o falla la carga y no sale nada.
   const zernio = useCarga<{ analitica: AnaliticaZernioDatos }>("/api/metricas/zernio");
+  const metas = useCarga<{ metas: Metas }>("/api/metas"); // si falla, las metas no salen (como en Inicio)
+  const ganchos = useCargaConPermiso<DatosGanchos>("/api/ganchos/aprenden");
   const [leyendo, setLeyendo] = useState(false);
   // Día local de hoy para las series por día; se recalcula tras «Leer ahora» (la visita puede cruzar la medianoche).
   const [hoy, setHoy] = useState(() => diaLocal(new Date().toISOString()));
@@ -391,11 +431,21 @@ export function CMetricas() {
   const datosGan: DatosGanadores | null = ganadores.carga.cargando ? null : (ganadores.carga.datos ?? null);
   const conBoton = filasConBotonGanador(lista, datosGan);
 
-  const cuenta = (n: number) => formatoMetrica(n, idioma) ?? String(n);
-  const kpiPublicadas = pubs.carga.cargando ? null : pubs.carga.fallo ? "—" : cuenta(publicadasParaResubir(pubs.carga.datos.publicaciones).length);
-  const kpiLecturas = metricas.carga.cargando ? null : metricas.carga.fallo ? "—" : cuenta(lista.length);
-  const kpiGanadores = ganadores.carga.cargando ? null : ganadores.carga.fallo ? "—" : cuenta(ganadores.carga.datos.ganadores.length);
-  const kpiPegando = ganadores.carga.cargando ? null : ganadores.carga.fallo ? "—" : cuenta(ganadores.carga.datos.pegando.length);
+  const num = (n: number | null) => numero(n, idioma);
+  const umbral = formatoMetrica(umbralActual ?? 10_000, idioma) ?? "10.000";
+  // Con las publicaciones aún cargando no se sabe su fecha y un reel antiguo inflaría las cifras: se espera a tenerlas.
+  const semana = metricas.carga.cargando || pubs.carga.cargando || !lista.length ? null : resumenPeriodo({ lecturas: lista, publicaciones: listaPubs ?? null, hoy, dias: 7 });
+  const ganchoPub = (id: string) => pubPorId.get(id)?.gancho?.trim() || nombrePub(id);
+
+  // «Lo que mejor te va»: solo lo que ya dicen los datos; lo que falte, no sale.
+  const mejorHora = zernio.carga.cargando ? undefined : horasLocales(zernio.carga.datos?.analitica?.horas ?? [])[0];
+  const mejorGancho = ganchos.carga.cargando ? undefined : ganchos.carga.datos?.mejores[0];
+  const mejorVideo = ultimaPorVideo(lista).filter((x) => x.vistas !== null).sort((a, b) => (b.vistas as number) - (a.vistas as number))[0];
+  // El 1 de enero de 2024 fue lunes, y `dia` 0 es lunes.
+  const diaSemana = (dia: number) => {
+    const d = new Date(Date.UTC(2024, 0, 1 + dia)).toLocaleDateString(localDe(idioma), { weekday: "long", timeZone: "UTC" });
+    return d.charAt(0).toUpperCase() + d.slice(1);
+  };
 
   /** Chips de ganador y «pegando» de una publicación y, en su lectura más reciente, el botón para marcarla a mano (sin caja: la pone la tabla). */
   const marcas = (m: Metrica) => {
@@ -407,7 +457,7 @@ export function CMetricas() {
     return (
       <>
         {ganador && <span className="chip ok">{t(ganador === "p80" ? "p.gan_chip_p80" : "p.gan_chip_manual")}</span>}
-        {pegando && <span className="chip aviso">{t("p.gan_chip_pegando")}</span>}
+        {pegando && <span className="chip aviso">{t("d7.publicar.tri_despegando")}</span>}
         {boton && (
           <button className="btn btn-borde btn-peq" disabled={marcando !== null} onClick={() => void marcarGanador(m.publicacion_id)}>
             <Trophy className="i14" />
@@ -419,29 +469,13 @@ export function CMetricas() {
   };
 
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 id="titulo-pantalla" className="sr-only">{t("c.titulo_metricas")}</h1>
-        <p className="sub">{t("c.met_sub")}</p>
-      </div>
-
-      <div className="fila">
-        {resultado && (
-          <p role="status" className="sub min-w-0 flex-1">{textoResultadoLectura(resultado, t as Traducir)}</p>
-        )}
-        <span className="sp" />
-        {proximaLectura && <span className="sub">{proximaLectura}</span>}
-        <button className="btn btn-primario" disabled={leyendo} onClick={() => void leerAhora()}><RefreshCw />{leyendo ? t("c.met_leyendo") : t("c.met_leer")}</button>
-      </div>
-
-      {/* KPIs con los datos que ya trae la pantalla (nada inventado): «—» si su lectura falló. */}
-      <div className="rejilla g4" role="group" aria-label={t("f5.met_resumen")}>
-        <Kpi icono={Send} rotulo={t("f5.met_kpi_publicadas")} valor={kpiPublicadas} nota={t("f5.met_kpi_publicadas_nota")} />
-        <Kpi icono={ChartColumn} rotulo={t("f5.met_kpi_lecturas")} valor={kpiLecturas} nota={t("f5.met_kpi_lecturas_nota")} />
-        <Kpi icono={Trophy} rotulo={t("f5.met_kpi_ganadores")} valor={kpiGanadores} nota={t("f5.met_kpi_ganadores_nota")} />
-        <Kpi icono={Flame} rotulo={t("f5.met_kpi_pegando")} valor={kpiPegando} nota={t("f5.met_kpi_pegando_nota", { n: formatoMetrica(umbralActual ?? 10_000, idioma) ?? "10.000" })} />
-      </div>
+    <Pantalla
+      titulo="c.titulo_metricas"
+      texto={proximaLectura ? `${t("d7.publicar.met_sub")} ${proximaLectura}.` : t("d7.publicar.met_sub")}
+      acciones={<button type="button" className="btn btn-primario" disabled={leyendo} onClick={() => void leerAhora()}><RefreshCw />{t(leyendo ? "d7.publicar.met_actualizando" : "d7.publicar.met_actualizar")}</button>}
+    >
+      <PestanasMetricas actual="/metricas" />
+      {resultado && <p role="status" className="aviso-caja info">{textoResultadoLectura(resultado, t as Traducir)}</p>}
       {fallo && (
         <div role="alert" className="aviso-caja flex flex-wrap items-center gap-3 [overflow-wrap:anywhere]">
           <span className="min-w-0 flex-1">{fallo}</span>
@@ -450,88 +484,126 @@ export function CMetricas() {
       )}
       {marcada && <p role="status" className="aviso-caja info">{t("p.gan_marcado")}</p>}
 
-      {/* Gráficos (diseño 2026-12-14-graficos-metricas): sin lecturas no salen; si la lectura falló, lo dice la tabla. */}
       {metricas.carga.cargando ? (
         <>
+          <div className="tres" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="esqueleto h-[140px]" />)}</div>
           <div className="esqueleto h-[290px]" aria-hidden="true" />
-          <div className="rejilla g2" aria-hidden="true"><div className="esqueleto h-[300px]" /><div className="esqueleto h-[300px]" /></div>
         </>
-      ) : !fallido && (
+      ) : fallido ? (
+        <AvisoFallo tipo={fallido} reintentar={metricas.recargar} />
+      ) : lista.length === 0 ? (
+        <Vacio texto={t("c.met_vacio")} boton={t("vacio.ir_publicar")} href="/publicar" />
+      ) : (
         <>
-          <VistasPorDia lecturas={lista} hoy={hoy} fechas={fechas} />
-          <AnaliticaZernio datos={zernio.carga.cargando ? null : (zernio.carga.datos?.analitica ?? null)} />
-          <GraficosMetricas lecturas={lista} nombre={nombrePub} corto={fechaPub} />
-          {/* Las gráficas de Arko que faltaban (diseño 2026-12-14-metricas-todas-las-graficas). */}
-          <GraficosMas
-            lecturas={lista}
-            pubs={publicadas}
-            hoy={hoy}
-            fechas={fechas}
-            nombre={nombrePub}
-            corto={fechaPub}
-          />
+          {semana && (
+            <div className="tres" role="group" aria-label={t("d7.publicar.met_semana")}>
+              <Cifra valor={num(semana.actual.vistas)} texto={t("d7.publicar.met_vistas")} cambio={semana.cambio.vistas} antes={semana.anterior.vistas} />
+              <Cifra valor={num(semana.actual.interacciones)} texto={t("d7.publicar.met_reacciones")} cambio={semana.cambio.interacciones} antes={semana.anterior.interacciones} />
+              <Cifra valor={semana.actual.engagement === null ? "—" : porcentaje(semana.actual.engagement, idioma)} texto={t("d7.publicar.met_reaccion")} cambio={semana.cambio.engagement} antes={semana.anterior.engagement} />
+            </div>
+          )}
+          <div className={mejorHora || mejorGancho || mejorVideo ? "dos a" : undefined}>
+            <VistasPorDia lecturas={lista} hoy={hoy} fechas={fechas} />
+            {(mejorHora || mejorGancho || mejorVideo) && (
+              <section className="caja" aria-labelledby="titulo-mejor">
+                <h2 id="titulo-mejor">{t("d7.publicar.met_mejor")}</h2>
+                <ul className="lista mt">
+                  {mejorHora && (
+                    <li><Clock aria-hidden="true" /><div className="crece"><b>{t("d7.publicar.met_mejor_hora", { dia: diaSemana(mejorHora.dia), hora: `${mejorHora.hora}:00` })}</b><p className="xs">{t("d7.publicar.met_mejor_hora_linea")}</p></div></li>
+                  )}
+                  {mejorGancho && (
+                    <li><Sparkles aria-hidden="true" /><div className="crece [overflow-wrap:anywhere]"><b>{mejorGancho.gancho}</b><p className="xs">{t("d7.publicar.met_mejor_gancho", { n: num(mejorGancho.vistas_24h) })}</p></div></li>
+                  )}
+                  {mejorVideo && (
+                    <li><Trophy aria-hidden="true" /><div className="crece [overflow-wrap:anywhere]"><b>{ganchoPub(mejorVideo.publicacion_id)}</b><p className="xs">{t("d7.publicar.met_mejor_video", { n: num(mejorVideo.vistas) })}</p></div></li>
+                  )}
+                </ul>
+                <Link className="btn btn-borde mt w-full" href="/calendario">{t("d7.publicar.met_ir_calendario")}</Link>
+              </section>
+            )}
+          </div>
         </>
       )}
 
-      <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-ganadores">
-        <h2 id="titulo-ganadores" className="flex items-center gap-2 text-base font-bold"><Trophy />{t("p.gan_titulo")}</h2>
-        <p className="sub mt-1">{t("pub3.gan_sub", { n: formatoMetrica(umbralActual ?? 10_000, idioma) ?? "10.000" })}</p>
-        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (!guardandoUmbral) void guardarUmbral(); }}>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("pub3.umbral_titulo")}</span>
-            <input type="text" inputMode="numeric" className="w-40" value={umbralTexto} onChange={(e) => { setUmbralTexto(e.target.value); setUmbralMensaje(null); }} aria-describedby="ayuda-umbral" disabled={umbralActual === undefined} />
-          </label>
-          <button type="submit" className="btn btn-borde" disabled={guardandoUmbral || umbralActual === undefined}>{guardandoUmbral ? t("pub3.umbral_guardando") : t("pub3.umbral_guardar")}</button>
-          <span id="ayuda-umbral" className="sub basis-full">{t("pub3.umbral_ayuda")}</span>
-          {umbralMensaje && <span role={umbralMensaje.ok ? "status" : "alert"} className={`basis-full ${umbralMensaje.ok ? "sub" : "aviso-caja"}`}>{umbralMensaje.texto}</span>}
-        </form>
-        <div className="mt-3">
+      {/* La key rehace el estado local si las metas guardadas cambian (como en Inicio). */}
+      {!metas.carga.cargando && metas.carga.datos?.metas && !metricas.carga.cargando && !fallido && !pubs.carga.cargando && (
+        <MetasDelMes key={JSON.stringify(metas.carga.datos.metas)} metas={metas.carga.datos.metas} actual={actualMes({ lecturas: lista, publicaciones: listaPubs ?? null, hoy })} hoy={hoy} />
+      )}
+
+      <section className="caja" aria-labelledby="titulo-ganadores">
+        <h2 id="titulo-ganadores">{t("p.gan_titulo")}</h2>
+        <p className="xs">{t("d7.publicar.met_ganadores_linea")}</p>
+        <div className="mt">
           {ganadores.carga.cargando ? (
             <Esqueleto filas={2} />
           ) : ganadores.carga.fallo ? (
             <AvisoFallo tipo={ganadores.carga.fallo} reintentar={ganadores.recargar} />
           ) : (
             <>
-              {Object.keys(ganadores.carga.datos.p80).length > 0 && <p className="sub mb-2">{t("p.gan_umbral", { n: Object.entries(ganadores.carga.datos.p80).map(([red, v]) => `${formatoMetrica(v, idioma) ?? "—"} (${red})`).join(" · ") })}</p>}
               {ganadores.carga.datos.aviso && <p className="aviso-caja info mb-2 [overflow-wrap:anywhere]" role="note">{textoIdioma(ganadores.carga.datos.aviso, ganadores.carga.datos.aviso_en, idioma)}</p>}
               {ganadores.carga.datos.ganadores.length === 0 ? (
                 <p className="vacio !py-5">{t("p.gan_vacio")}</p>
               ) : (
-                <ul className="flex flex-col">
-                  {ganadores.carga.datos.ganadores.map((g) => (
-                    <li key={`${g.huella_dhash}-${g.motivo}`} className="flex flex-wrap items-center gap-2 border-b border-[var(--borde)] py-3 last:border-b-0">
-                      <span className="chip ok">{t(g.motivo === "p80" ? "p.gan_chip_p80" : "p.gan_chip_manual")}</span>
-                      {g.pegando && <span className="chip aviso">{t("p.gan_chip_pegando")}</span>}
-                      <span className="font-semibold [overflow-wrap:anywhere]">{g.publicacion_id ? nombrePub(g.publicacion_id) : t("pub3.gan_sin_pub")}</span>
-                      {g.vistas !== null && <span className="sub sm:ml-auto">{t("p.gan_vistas", { n: formatoMetrica(g.vistas, idioma) ?? "—" })}</span>}
-                    </li>
-                  ))}
+                <ul className="lista">
+                  {ganadores.carga.datos.ganadores.map((g) => {
+                    const version = g.publicacion_id ? (pubPorId.get(g.publicacion_id)?.version_id ?? null) : null;
+                    const nombre = g.publicacion_id ? ganchoPub(g.publicacion_id) : t("pub3.gan_sin_pub");
+                    return (
+                      <li key={`${g.huella_dhash}-${g.motivo}`}>
+                        <PosterReel versionId={version} className="h-[78px] w-[44px] rounded-[10px]" />
+                        <div className="crece [overflow-wrap:anywhere]">
+                          <b>{nombre}</b>
+                          <p className="xs">{[g.vistas !== null && t("p.gan_vistas", { n: num(g.vistas) }), g.publicacion_id && nombre !== nombrePub(g.publicacion_id) && nombrePub(g.publicacion_id)].filter(Boolean).join(" · ")}</p>
+                        </div>
+                        <span className="chip ok">{t(g.motivo === "p80" ? "d7.publicar.met_ganador" : "d7.publicar.met_marcado")}</span>
+                        {g.pegando && <span className="chip aviso">{t("d7.publicar.tri_despegando")}</span>}
+                        {version && <Link className="btn btn-borde btn-peq" href={`/publicar?version=${encodeURIComponent(version)}`} aria-label={t("d7.publicar.met_volver_subir_aria", { nombre })}>{t("d7.publicar.met_volver_subir")}</Link>}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
+              {Object.keys(ganadores.carga.datos.p80).length > 0 && <p className="ay">{t("p.gan_umbral", { n: Object.entries(ganadores.carga.datos.p80).map(([red, v]) => `${formatoMetrica(v, idioma) ?? "—"} (${red})`).join(" · ") })}</p>}
             </>
           )}
         </div>
+      </section>
+
+      <div className="pila j">
+        {lista.length > 0 && (
+          <details className="mas">
+            <summary><ChartColumn aria-hidden="true" /><span>{t("d7.publicar.met_todas")} <small>{t("d7.publicar.met_todas_nota")}</small></span><ChevronDown aria-hidden="true" /></summary>
+            <div><TablaLecturas lecturas={lista} fechas={fechas} nombre={nombrePub} marcas={marcas} /></div>
+          </details>
+        )}
+        {/* Decisión 3.6 (diseño 2026-12-16-ganchos-que-aprenden §6): «Tus ganchos», el mismo bloque que Ajustes. Solo lee. */}
+        <TarjetaTusGanchos {...ganchos} />
+        {!metricas.carga.cargando && !fallido && (
+          <details className="mas">
+            <summary><ChartLine aria-hidden="true" /><span>{t("d7.publicar.met_graficos")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div className="flex flex-col gap-4">
+              <AnaliticaZernio datos={zernio.carga.cargando ? null : (zernio.carga.datos?.analitica ?? null)} />
+              <GraficosMetricas lecturas={lista} nombre={nombrePub} corto={fechaPub} />
+              <GraficosMas lecturas={lista} pubs={publicadas} hoy={hoy} fechas={fechas} nombre={nombrePub} corto={fechaPub} />
+            </div>
+          </details>
+        )}
+        {listaPubs && <PublicadasVista pubs={listaPubs} nombre={nombrePub} red={redPub} />}
+        <details className="mas">
+          <summary><Bell aria-hidden="true" /><span>{t("d7.publicar.met_umbral")} <small>{t("d7.publicar.met_umbral_nota", { n: umbral })}</small></span><ChevronDown aria-hidden="true" /></summary>
+          <div>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (!guardandoUmbral) void guardarUmbral(); }}>
+              <label className="flex min-w-0 flex-col">
+                <span className="et">{t("d7.publicar.met_umbral_campo")}</span>
+                <input type="text" inputMode="numeric" className="campo !w-40" value={umbralTexto} onChange={(e) => { setUmbralTexto(e.target.value); setUmbralMensaje(null); }} aria-describedby="ayuda-umbral" disabled={umbralActual === undefined} />
+              </label>
+              <button type="submit" className="btn btn-borde" disabled={guardandoUmbral || umbralActual === undefined}>{guardandoUmbral ? t("pub3.umbral_guardando") : t("pub3.umbral_guardar")}</button>
+              <span id="ayuda-umbral" className="xs basis-full">{t("d7.publicar.met_umbral_ayuda")}</span>
+              {umbralMensaje && <span role={umbralMensaje.ok ? "status" : "alert"} className={`basis-full ${umbralMensaje.ok ? "sub" : "aviso-caja"}`}>{umbralMensaje.texto}</span>}
+            </form>
+          </div>
+        </details>
       </div>
-
-      {/* Decisión 3.6 (diseño 2026-12-16-ganchos-que-aprenden §6): «Tus ganchos», el mismo bloque que Ajustes. Solo lee. */}
-      <TarjetaTusGanchos />
-
-      {!pubs.carga.cargando && pubs.carga.datos && <PublicadasVista pubs={pubs.carga.datos.publicaciones} nombre={nombrePub} red={redPub} />}
-
-      <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-lecturas">
-        <h2 id="titulo-lecturas" className="flex items-center gap-2 text-base font-bold"><ChartColumn />{t("c.met_tabla_titulo")}</h2>
-        <div className="mt-2">
-          {metricas.carga.cargando ? (
-            <Esqueleto filas={4} />
-          ) : fallido ? (
-            <AvisoFallo tipo={fallido} reintentar={metricas.recargar} />
-          ) : lista.length === 0 ? (
-            <Vacio texto={t("c.met_vacio")} boton={t("vacio.ir_publicar")} href="/publicar" />
-          ) : (
-            <TablaLecturas lecturas={lista} fechas={fechas} nombre={nombrePub} marcas={marcas} />
-          )}
-        </div>
-      </div>
-    </section>
+    </Pantalla>
   );
 }

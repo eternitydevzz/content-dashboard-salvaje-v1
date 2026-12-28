@@ -56,10 +56,10 @@ export function VistasPorDia({ lecturas, hoy, fechas, diaDe = diaLocal }: { lect
   const total = conDato.reduce((s, p) => s + (p.vistas as number), 0);
   const num = (n: number) => numero(n, idioma);
   return (
-    <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-graf-dia">
+    <div className="caja" role="region" aria-labelledby="titulo-graf-dia">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 id="titulo-graf-dia" className="flex items-center gap-2 text-base font-bold"><CalendarDays className="i14" />{t("f5.dia_titulo")}</h2>
+          <h2 id="titulo-graf-dia" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><CalendarDays className="i14" />{t("f5.dia_titulo")}</h2>
           <p className="sub mt-1">{t("f5.dia_sub")}</p>
         </div>
         {conDato.length > 0 && (
@@ -111,8 +111,8 @@ export function GraficosMetricas({ lecturas, nombre, corto }: { lecturas: Lectur
 
   return (
     <div className="rejilla g2">
-      <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-graf-crec">
-        <h2 id="titulo-graf-crec" className="flex items-center gap-2 text-base font-bold"><ChartArea className="i14" />{t("f5.graf_crec_titulo")}</h2>
+      <div className="caja" role="region" aria-labelledby="titulo-graf-crec">
+        <h2 id="titulo-graf-crec" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><ChartArea className="i14" />{t("f5.graf_crec_titulo")}</h2>
         <p className="sub mt-1">{t("f5.graf_crec_sub")}</p>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex min-w-0 flex-col gap-1">
@@ -160,8 +160,8 @@ export function GraficosMetricas({ lecturas, nombre, corto }: { lecturas: Lectur
         )}
       </div>
 
-      <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-graf-comp">
-        <h2 id="titulo-graf-comp" className="flex items-center gap-2 text-base font-bold"><ChartBarBig className="i14" />{t("f5.graf_comp_titulo")}</h2>
+      <div className="caja" role="region" aria-labelledby="titulo-graf-comp">
+        <h2 id="titulo-graf-comp" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><ChartBarBig className="i14" />{t("f5.graf_comp_titulo")}</h2>
         <p className="sub mt-1">{t("f5.graf_comp_sub")}</p>
         {filas.length === 0 ? (
           <p className="vacio !py-8">{t("f5.graf_sin_vistas")}</p>
@@ -218,8 +218,8 @@ export function AnaliticaZernio({ datos, local = horaLocal }: { datos: DatosZern
   return (
     <div className="rejilla g2">
       {horas.length > 0 && (
-        <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-zer-horas">
-          <h2 id="titulo-zer-horas" className="flex items-center gap-2 text-base font-bold"><Clock className="i14" />{t("f5.zer_horas_titulo")}</h2>
+        <div className="caja" role="region" aria-labelledby="titulo-zer-horas">
+          <h2 id="titulo-zer-horas" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><Clock className="i14" />{t("f5.zer_horas_titulo")}</h2>
           <p className="sub mt-1">{t("f5.zer_horas_sub")}</p>
           <ol className="mt-3 flex flex-col gap-2">
             {horas.map((h) => (
@@ -232,10 +232,10 @@ export function AnaliticaZernio({ datos, local = horaLocal }: { datos: DatosZern
         </div>
       )}
       {seg && (
-        <div className="vidrio tarjeta" role="region" aria-labelledby="titulo-zer-seg">
+        <div className="caja" role="region" aria-labelledby="titulo-zer-seg">
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h2 id="titulo-zer-seg" className="flex items-center gap-2 text-base font-bold"><UserPlus className="i14" />{t("f5.zer_seg_titulo")}</h2>
+              <h2 id="titulo-zer-seg" className="flex items-center gap-2 text-[length:var(--t-18)] font-semibold"><UserPlus className="i14" />{t("f5.zer_seg_titulo")}</h2>
               <p className="sub mt-1">{t("f5.zer_seg_sub")}</p>
             </div>
             <p className="text-right">
