@@ -181,8 +181,8 @@ describe("(b) lecturas de métricas encadenadas → ganadores (P80), «pegando»
   /** Zernio falso de analíticas: en cada lectura, las vistas que diga `vistas` para cada post. */
   function analiticas(vistas: Record<string, number>) {
     return fetchFalso((metodo, url) => {
-      if (url.pathname.endsWith("/v1/analytics")) {
-        return grabada(200, { overview: {}, posts: Object.entries(vistas).map(([_id, views]) => ({ _id, platform: "instagram", analytics: { views, likes: 1, comments: 0, shares: 0, saves: 0 } })) });
+      if (url.pathname.endsWith("/v2/metrics/posts")) {
+        return grabada(200, { data: Object.entries(vistas).map(([postId, views]) => ({ postId, platform: "instagram", metrics: { views, likes: 1, comments: 0, shares: 0, saves: 0 } })), pagination: { nextCursor: null, hasMore: false } });
       }
       return grabada(404, { error: "no previsto" });
     });

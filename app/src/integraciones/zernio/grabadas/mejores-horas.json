@@ -1,11 +1,36 @@
 {
-  "_origen": "Ejemplo de https://zernio.com/openapi.json (GET /v1/analytics/best-time, consultado el 21-dic-2026). NO es una respuesta real. day_of_week 0 = lunes; hour en UTC.",
+  "_origen": "GET /v2/metrics/posts?groupBy=dayOfWeek,hour → 200 { data: PostMetricSlot[], pagination, meta } (get-post-metrics): dayOfWeek 1 = lunes, hour en UTC, metrics.engagement es la SUMA de la franja. Los mismos datos que la grabada de v1 (la suma sale de media × publicaciones). Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
   "status": 200,
   "cuerpo": {
-    "slots": [
-      { "day_of_week": 2, "hour": 18, "avg_engagement": 510.3, "post_count": 15 },
-      { "day_of_week": 0, "hour": 9, "avg_engagement": 342.5, "post_count": 12 },
-      { "day_of_week": 4, "hour": 12, "avg_engagement": 289.1, "post_count": 8 }
-    ]
+    "data": [
+      {
+        "dayOfWeek": 3,
+        "hour": 18,
+        "postCount": 15,
+        "metrics": {
+          "engagement": 7654.5
+        }
+      },
+      {
+        "dayOfWeek": 1,
+        "hour": 9,
+        "postCount": 12,
+        "metrics": {
+          "engagement": 4110
+        }
+      },
+      {
+        "dayOfWeek": 5,
+        "hour": 12,
+        "postCount": 8,
+        "metrics": {
+          "engagement": 2312.8
+        }
+      }
+    ],
+    "pagination": {
+      "nextCursor": null,
+      "hasMore": false
+    }
   }
 }

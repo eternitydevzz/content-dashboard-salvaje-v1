@@ -67,11 +67,11 @@ describe('Zernio · hora real y Reel borrado', () => {
 });
 
 describe('Zernio · retención (hallazgo 5 del ensayo real)', () => {
-  // openapi.json: en /v1/analytics, completionRate es «TikTok business lane … 0 elsewhere»: en Instagram ese 0 no es un dato.
+  // completionRate es de TikTok: en Instagram un 0 no sería un dato.
   it('en Instagram completionRate no cuenta (null = no disponible); en TikTok sí', async () => {
     const respuesta = (platform: string, completionRate: number) =>
-      cliente(() => g({ posts: [{ _id: 'A', platform, analytics: { views: 0, likes: 0, completionRate } }] })).c;
-    expect((await respuesta('instagram', 0).leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-12', hasta: '2026-12-12' }))[0].retencion).toBeNull();
-    expect((await respuesta('tiktok', 0.18).leerAnaliticas({ plataforma: 'tiktok', desde: '2026-12-12', hasta: '2026-12-12' }))[0].retencion).toBe(0.18);
+      cliente(() => g({ data: [{ postId: 'A', platform, metrics: { views: 0, likes: 0, completionRate } }], pagination: { nextCursor: null, hasMore: false } })).c;
+    expect((await respuesta('instagram', 0).leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-12', hasta: '2026-12-12' })).posts[0].retencion).toBeNull();
+    expect((await respuesta('tiktok', 0.18).leerAnaliticas({ plataforma: 'tiktok', desde: '2026-12-12', hasta: '2026-12-12' })).posts[0].retencion).toBe(0.18);
   });
 });

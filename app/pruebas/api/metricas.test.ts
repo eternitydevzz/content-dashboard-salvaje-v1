@@ -124,12 +124,12 @@ describe("P3-1 (regla 41): sin la clave de Zernio, métricas da el mismo sin_cla
 });
 
 describe("H28: tope de páginas de analíticas", () => {
-  /** Zernio falso: cada página de GET /v1/analytics trae 50 posts (ninguno nuestro) o los que se digan. */
+  /** Zernio falso: cada página de GET /v2/metrics/posts trae 50 posts (ninguno nuestro) o los que se digan. */
   function analiticas(porPagina: (pagina: number) => number) {
     return fetchFalso((_m, url) => {
-      const pagina = Number(url.searchParams.get("page") ?? 1);
-      const posts = Array.from({ length: porPagina(pagina) }, (_, i) => ({ _id: `OTRO-${pagina}-${i}`, analytics: { views: 1 } }));
-      return { _origen: "prueba", status: 200, cuerpo: { posts, pagination: { page: pagina, limit: 50, total: 9999, pages: 200 } } };
+      const pagina = Number(url.searchParams.get("cursor") ?? 1);
+      const posts = Array.from({ length: porPagina(pagina) }, (_, i) => ({ postId: `OTRO-${pagina}-${i}`, metrics: { views: 1 } }));
+      return { _origen: "prueba", status: 200, cuerpo: { data: posts, pagination: { nextCursor: porPagina(pagina) < 50 ? null : String(pagina + 1), hasMore: porPagina(pagina) >= 50 } } };
     });
   }
   const avisos = () => db.prepare("SELECT texto FROM error_app WHERE sitio = 'metricas.leer'").all() as { texto: string }[];
@@ -139,11 +139,24 @@ describe("H28: tope de páginas de analíticas", () => {
     const p = publicacion({ publicada_hace_h: 5, zernio: "NO-LLEGA" });
     const f = analiticas(() => 50);
     const r = await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false, ahora: AHORA });
-    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/analytics"))).toHaveLength(10); // R3-11: antes va la consulta de Reels borrados
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/metrics/posts"))).toHaveLength(10); // R3-11: antes va la consulta de Reels borrados
     expect(r.sin_datos).toEqual([p]);
     const a = avisos();
     expect(a).toHaveLength(1);
     expect(a[0].texto).toMatch(/10 páginas/);
+  });
+
+  it("6.4: sigue el cursor aunque una página venga corta: una publicación de la segunda página también se lee", async () => {
+    guardarClave(db, ids, "zernio", "zk_clave_de_prueba_9999");
+    const p = publicacion({ publicada_hace_h: 5, zernio: "EN-LA-2" });
+    const f = fetchFalso((_m, url) => ({
+      _origen: "prueba", status: 200,
+      cuerpo: url.searchParams.get("cursor") === "c2"
+        ? { data: [{ postId: "EN-LA-2", platform: "instagram", metrics: { views: 77 } }], pagination: { nextCursor: null, hasMore: false } }
+        : { data: [], pagination: { nextCursor: "c2", hasMore: true } },
+    }));
+    expect((await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false, ahora: AHORA })).sin_datos).toEqual([]);
+    expect((db.prepare("SELECT vistas FROM metrica WHERE publicacion_id = ?").get(p) as { vistas: number }).vistas).toBe(77);
   });
 
   it("si la última página no está llena, no hay aviso", async () => {
@@ -151,14 +164,14 @@ describe("H28: tope de páginas de analíticas", () => {
     publicacion({ publicada_hace_h: 5, zernio: "NO-LLEGA" });
     const f = analiticas((pagina) => (pagina < 3 ? 50 : 7));
     await leerMetricasAhora(db, ids, { fetch: f.fetch, simular: false, ahora: AHORA });
-    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v1/analytics"))).toHaveLength(3);
+    expect(f.llamadas.filter((l) => l.url.pathname.endsWith("/v2/metrics/posts"))).toHaveLength(3);
     expect(avisos()).toHaveLength(0);
   });
 });
 
 describe("regla 37: publicaciones que se quedan en «pendiente»", () => {
   const estadoDe = (id: string) => db.prepare("SELECT estado, publicada_en, error_id FROM publicacion WHERE id = ?").get(id) as { estado: string; publicada_en: string | null; error_id: string | null };
-  /** Zernio falso: GET /v2/posts devuelve `posts` y GET /v1/analytics, la grabada. */
+  /** Zernio falso: GET /v2/posts devuelve `posts` y GET /v2/metrics/posts, la grabada. */
   function zernioFalso(posts: Record<string, unknown>[]) {
     return fetchFalso((_m, url) =>
       url.pathname.endsWith("/v2/posts")

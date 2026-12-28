@@ -239,12 +239,12 @@ describe('Zernio · modo simulado', () => {
       const b = (await c.crearPublicacion(base)).postId!;
       const carrusel = (await c.crearPublicacion({ ...base, videoUrl: undefined, imagenes: ['https://x/1.jpg'] })).postId!;
       const pedir = { plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' };
-      const r = await c.leerAnaliticas({ ...pedir, ids: [a, b, carrusel] });
+      const { posts: r } = await c.leerAnaliticas({ ...pedir, ids: [a, b, carrusel] });
       for (const id of [a, b]) expect(r.find((x) => x.postId === id)).toMatchObject({ vistas: 14800, likes: 342, comentarios: 28, compartidos: 12, guardados: 45 });
       // La grabada de analíticas no trae el carrusel: como antes, sin datos.
       expect(r.find((x) => x.postId === carrusel)).toBeUndefined();
-      expect(r.find((x) => x.postId === analiticas.cuerpo.posts[0]._id)?.vistas).toBe(14800);
-      expect((await c.leerAnaliticas(pedir)).map((x) => x.postId)).toEqual([analiticas.cuerpo.posts[0]._id]);
+      expect(r.find((x) => x.postId === analiticas.cuerpo.data[0].externalPostId)?.vistas).toBe(14800);
+      expect((await c.leerAnaliticas(pedir)).posts.map((x) => x.postId)).toEqual([analiticas.cuerpo.data[0].externalPostId]);
     });
   });
 });
@@ -256,7 +256,7 @@ describe('Zernio · listar publicaciones y evitar duplicados', () => {
     expect(llamadas[0].url.pathname).toBe('/v2/posts');
     expect(Object.fromEntries(llamadas[0].url.searchParams)).toEqual({ sort: 'created-desc', limit: '100', accountId: 'Z1', cursor: 'c1' });
     expect(r.posts).toHaveLength(2);
-    expect(r.hayMas).toBe(false);
+    expect(r.cursor).toBeNull();
   });
 
   it('encuentra un duplicado por cuenta + texto + vídeo y no cuenta los fallidos', async () => {
@@ -321,9 +321,15 @@ describe('Zernio · buscarDuplicado mira toda la lista (6.2)', () => {
   });
 
   it('si llega al tope (50 páginas) sin acabar la lista, lanza: no se sabe si está', async () => {
-    const { c, llamadas } = cliente(() => lista([], 'otra'));
+    const { c, llamadas } = cliente((_m, u) => lista([], `c${Number(u.searchParams.get('cursor')?.slice(1) ?? 0) + 1}`));
     await expect(c.buscarDuplicado(a)).rejects.toMatchObject({ codigo: 'busqueda_incompleta' });
     expect(llamadas).toHaveLength(50);
+  });
+
+  it('6.4: un cursor repetido no deja un bucle sin fin: lanza a la segunda y no se lee como «no está»', async () => {
+    const { c, llamadas } = cliente(() => lista([], 'otra'));
+    await expect(c.buscarDuplicado(a)).rejects.toMatchObject({ codigo: 'respuesta_rara' });
+    expect(llamadas).toHaveLength(2);
   });
 
   it.each([{}, { data: [] }, { posts: [], pagination: { page: 1, pages: 1 } }, { data: [], pagination: { nextCursor: null, hasMore: true } }])('una respuesta sin lista o sin paginación legible (%j) lanza: no se lee como «no está»', async (cuerpo) => {
@@ -357,7 +363,7 @@ describe('Zernio · buscar publicaciones por id (regla 37)', () => {
   });
 
   it('con un tope de páginas (5 por defecto): lo que no aparece no se busca más', async () => {
-    const { c, llamadas } = cliente(() => pagina(['otro'], 'mas'));
+    const { c, llamadas } = cliente((_m, u) => pagina(['otro'], `c${Number(u.searchParams.get('cursor')?.slice(1) ?? 0) + 1}`));
     expect(await c.buscarPublicaciones({ ids: ['NO'] })).toEqual([]);
     expect(llamadas).toHaveLength(5);
   });
@@ -372,11 +378,13 @@ describe('Zernio · buscar publicaciones por id (regla 37)', () => {
 });
 
 describe('Zernio · analíticas', () => {
-  it('llama a GET /v1/analytics con platform, fromDate y toDate y traduce a la Métrica de la app', async () => {
+  it('llama a GET /v2/metrics/posts con syncStatus, platform, fromDate y toDate y traduce a la Métrica de la app', async () => {
     const { c, llamadas } = cliente(() => analiticas);
-    const r = await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' });
+    const { posts: r, cursor } = await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' });
+    expect(cursor).toBeNull();
     const q = llamadas[0].url.searchParams;
-    expect(llamadas[0].url.pathname).toBe('/api/v1/analytics');
+    expect(llamadas[0].url.pathname).toBe('/v2/metrics/posts');
+    expect(q.get('syncStatus')).toBe('synced');
     expect([q.get('platform'), q.get('fromDate'), q.get('toDate')]).toEqual(['instagram', '2026-12-01', '2026-12-08']);
     expect(r[0]).toEqual({
       postId: '65f1c0a9e2b5af0012ab34cd',
@@ -396,9 +404,9 @@ describe('Zernio · analíticas', () => {
 
   it('un campo que Zernio no manda llega como null (la interfaz muestra «no disponible»)', async () => {
     const sinGuardados = structuredClone(analiticas);
-    delete (sinGuardados.cuerpo.posts[0].analytics as Record<string, unknown>).saves;
+    delete (sinGuardados.cuerpo.data[0].metrics as Record<string, unknown>).saves;
     const { c } = cliente(() => sinGuardados);
-    const [m] = await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' });
+    const { posts: [m] } = await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' });
     expect(m.guardados).toBeNull();
   });
 });
@@ -412,7 +420,7 @@ describe('Zernio · modo simulado (MCLIPS_SIMULAR=1)', () => {
       cuentaId: 'x', texto: 't', videoUrl: 'u', trial: 'MANUAL', claveIdempotencia: 'k',
     })).estado).toBe('pendiente');
     expect((await c.listarPublicaciones({})).posts.length).toBeGreaterThan(0);
-    expect((await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' }))[0].vistas).toBe(14800);
+    expect((await c.leerAnaliticas({ plataforma: 'instagram', desde: '2026-12-01', hasta: '2026-12-08' })).posts[0].vistas).toBe(14800);
   });
 
   it('sin simular y sin clave, no llama y avisa en español', async () => {

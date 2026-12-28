@@ -58,8 +58,8 @@ function zernioFalso(zernios: string[]) {
   return fetchFalso((metodo, url) => {
     const m = url.pathname.match(/^\/v2\/posts\/([^/]+)$/);
     if (metodo === "GET" && m) return g(200, { id: decodeURIComponent(m[1]), status: "published", platforms: [{ platform: "instagram", status: "published" }] });
-    if (url.pathname === "/api/v1/analytics")
-      return g(200, { posts: zernios.map((id) => ({ _id: id, platform: "instagram", analytics: { views: 200, likes: 9, comments: 2, shares: 1, saves: 3 } })), pagination: { page: 1, limit: 50, total: zernios.length, pages: 1 } });
+    if (url.pathname === "/v2/metrics/posts")
+      return g(200, { data: zernios.map((id) => ({ postId: id, platform: "instagram", metrics: { views: 200, likes: 9, comments: 2, shares: 1, saves: 3 } })), pagination: { nextCursor: null, hasMore: false } });
     return g(404, { error: "no previsto" });
   });
 }
@@ -79,7 +79,7 @@ describe("leerMetricasAhora con cadencia", () => {
     expect(filasDe(reciente)).toBe(1); // viene en la respuesta, pero no le tocaba: sin fila nueva
     expect(filasDe(nueva)).toBe(1);
     expect(filasDe(vieja)).toBe(2);
-    const analiticas = f.llamadas.find((l) => l.url.pathname === "/api/v1/analytics")!;
+    const analiticas = f.llamadas.find((l) => l.url.pathname === "/v2/metrics/posts")!;
     expect(analiticas.url.searchParams.get("fromDate")).toBe(hace(100).slice(0, 10));
   });
 

@@ -1,17 +1,19 @@
 {
-  "_origen": "Construida a partir de la documentación de Zernio (docs_search, 8 dic 2026). NO es una respuesta real. Forma de GET /v1/analytics (overview + posts[].analytics). Instagram ofrece impressions, reach, likes, comments, shares, saves y views según la tabla de métricas; la documentación NO menciona retención para Instagram.",
+  "_origen": "GET /v2/metrics/posts?syncStatus=synced → 200 { data: PostMetricRow[], pagination, meta } (get-post-metrics). Fila acortada a lo que lee la app; las mismas cifras que la grabada de v1. Construida con docs.zernio.com (28 dic 2026). NO es una respuesta real: nada probado contra la API.",
   "status": 200,
   "cuerpo": {
-    "overview": { "totalPosts": 1, "publishedPosts": 1, "scheduledPosts": 0, "lastSync": "2026-12-08T20:30:00Z" },
-    "posts": [
+    "data": [
       {
-        "_id": "65f1c0a9e2b5af0012ab34cd",
-        "latePostId": "65f1c0a9e2b5af0012ab34ab",
-        "content": "Texto del Trial Reel de prueba",
-        "publishedAt": "2026-12-08T18:00:05Z",
+        "postId": "65f1c0a9e2b5af0012ab34ab",
+        "externalPostId": "65f1c0a9e2b5af0012ab34cd",
+        "accountId": "66b2e19d8c3f5a7e9d0b1c2d",
         "platform": "instagram",
+        "platformPostId": "17900000000000000",
         "platformPostUrl": "https://www.instagram.com/reel/ABC123xyz/",
-        "analytics": {
+        "publishedAt": "2026-12-08T18:00:05Z",
+        "lastSyncedAt": "2026-12-08T20:30:00Z",
+        "syncStatus": "synced",
+        "metrics": {
           "impressions": 15420,
           "reach": 12000,
           "likes": 342,
@@ -19,10 +21,13 @@
           "shares": 12,
           "saves": 45,
           "views": 14800,
-          "lastUpdated": "2026-12-08T20:30:00Z"
+          "completionRate": null
         }
       }
     ],
-    "pagination": { "page": 1, "limit": 50, "total": 1, "pages": 1 }
+    "pagination": {
+      "nextCursor": null,
+      "hasMore": false
+    }
   }
 }
