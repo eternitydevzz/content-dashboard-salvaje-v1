@@ -22,6 +22,7 @@ import {
   Radar,
   Scissors,
   ScrollText,
+  Sparkles,
   Send,
   TriangleAlert,
   Users,
@@ -38,7 +39,7 @@ type Pantalla =
   | "inicio" | "competencia" | "guiones" | "publicar" | "metricas" | "reels" | "marca" | "clientes" | "equipo" | "clippers" | "cuentas"
   | "videos" | "editar" | "estilos" | "carruseles" | "jugo" | "fijados" | "calendario" | "brutos"
   | "revision" | "trials" | "publicado"
-  | "pagos" | "formacion" | "logs" | "errores" | "claves" | "ajustes";
+  | "pagos" | "formacion" | "logs" | "errores" | "claves" | "maestro" | "ajustes";
 type Grupo = "|Ideas" | "|Crear" | "|Publicar" | "|Equipo" | "|Lo mío";
 
 const PANTALLAS: Record<Pantalla, EnlaceNav> = {
@@ -71,6 +72,7 @@ const PANTALLAS: Record<Pantalla, EnlaceNav> = {
   logs: { href: "/logs", clave: "nav.logs", icono: ScrollText },
   errores: { href: "/logs?pestana=errores", clave: "f1.errores", icono: TriangleAlert },
   claves: { href: "/sistema", clave: "f1.claude_mcp", icono: KeyRound },
+  maestro: { href: "/maestro", clave: "d7.maestro.nav", icono: Sparkles },
   ajustes: AJUSTES,
 };
 
@@ -97,12 +99,12 @@ const MENU: Record<Rol, (Pantalla | Grupo)[]> = {
 
 /** Lo que el rol puede abrir aunque no salga en su menú. Quitar algo de aquí le CORTA la pantalla. */
 const SIN_ENTRADA: Record<Rol, Pantalla[]> = {
-  superadmin: ["editar", "reels", "cuentas", "marca", "claves", "logs", "errores"],
-  admin: ["editar", "reels", "cuentas", "marca", "logs", "errores"],
-  director: ["editar", "reels", "cuentas", "marca"],
-  admin_clippers: ["cuentas"],
-  clipper: ["editar", "cuentas"],
-  usuario: ["cuentas"],
+  superadmin: ["editar", "reels", "cuentas", "marca", "claves", "logs", "errores", "maestro"],
+  admin: ["editar", "reels", "cuentas", "marca", "logs", "errores", "maestro"],
+  director: ["editar", "reels", "cuentas", "marca", "maestro"],
+  admin_clippers: ["cuentas", "maestro"],
+  clipper: ["editar", "cuentas", "maestro"],
+  usuario: ["cuentas", "maestro"],
 };
 
 /** Nombres propios por rol, como `nombre()` de la maqueta: el clipper ve «Hoy», «Mis cuentas», «Mis pagos»; el usuario, «Mi panel». */

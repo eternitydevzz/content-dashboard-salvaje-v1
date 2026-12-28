@@ -5,7 +5,7 @@ import { prepararApp, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as maestro from "@/app/api/maestro/route";
 import { fijarEjecutorIA } from "@/lib/ia";
-import { MAX_PREGUNTA } from "@/lib/maestro";
+import { MAX_PREGUNTA, TOPE_MAESTRO } from "@/lib/maestro";
 import type { Ejecutor } from "@/integraciones/comun/ejecutor";
 
 let cookie: string;
@@ -35,7 +35,7 @@ describe("POST /api/maestro", () => {
     const prompts = claudeFalso();
     const r = await preguntar({ pregunta: "  ¿Cómo subo un vídeo?  ", historial: [{ rol: "persona", texto: "Hola" }, { rol: "maestro", texto: "Hola, ¿en qué te ayudo?" }] });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ respuesta: "Ve a Vídeos y pulsa «Subir vídeo»." });
+    expect(await r.json()).toEqual({ respuesta: "Ve a Vídeos y pulsa «Subir vídeo».", usados: 1, tope: TOPE_MAESTRO });
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain("¿Cómo subo un vídeo?");
     expect(prompts[0]).toContain("Hola, ¿en qué te ayudo?");
@@ -60,6 +60,24 @@ describe("POST /api/maestro", () => {
       expect((await r.json()).error.codigo).toBe("pregunta_invalida");
     }
     expect(prompts).toHaveLength(0);
+  });
+
+  it("tope del día: 10 preguntas contestadas; la siguiente → 429 sin llamar a Claude, y GET dice cuántas van", async () => {
+    const prompts = claudeFalso();
+    const usos = async () => (await (await maestro.GET(peticion("GET", "/api/maestro", { cookie }))).json()) as { usados: number; tope: number };
+    expect(await usos()).toEqual({ usados: 0, tope: TOPE_MAESTRO });
+    for (let i = 0; i < TOPE_MAESTRO; i++) expect((await preguntar({ pregunta: `¿Duda ${i}?` })).status).toBe(200);
+    expect(await usos()).toEqual({ usados: TOPE_MAESTRO, tope: TOPE_MAESTRO });
+    const r = await preguntar({ pregunta: "¿Una más?" });
+    expect(r.status).toBe(429);
+    expect((await r.json()).error.codigo).toBe("tope_maestro");
+    expect(prompts).toHaveLength(TOPE_MAESTRO);
+  });
+
+  it("una pregunta que falla no gasta uso", async () => {
+    claudeFalso({ respuesta: JSON.stringify({ respuesta: "" }) });
+    expect((await preguntar({ pregunta: "¿Hola?" })).status).toBe(502);
+    expect(await (await maestro.GET(peticion("GET", "/api/maestro", { cookie }))).json()).toMatchObject({ usados: 0 });
   });
 
   it("sin sesión → 401", async () => {

@@ -60,8 +60,8 @@ describe("D.7: salir del menú no quita acceso (ni lo da)", () => {
     clipper: ["/", "/competencia", "/guiones", "/versiones", "/carruseles", "/fijados", "/calendario", "/publicar", "/revision", "/cuentas", "/pagos", "/formacion", "/ajustes"],
     usuario: ["/", "/publicado", "/brutos", "/cuentas", "/ajustes"],
   };
-  /** Las de la v1: no se cortan a nadie, antes ni ahora. */
-  const SIN_CORTE = ["/", "/competencia", "/guiones", "/publicar", "/metricas", "/reels", "/marca", "/videos", "/bienvenida", "/contrasena-nueva"];
+  /** Las de la v1 y Maestro: no se cortan a nadie. */
+  const SIN_CORTE = ["/", "/competencia", "/guiones", "/publicar", "/metricas", "/reels", "/marca", "/videos", "/bienvenida", "/contrasena-nueva", "/maestro"]; // /maestro (28-dic): pantalla nueva, para todos los roles
   /** Todas las rutas de la app, de sus carpetas (las de detalle, con un id cualquiera). */
   const rutas = (dir = APP, base = ""): string[] =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>

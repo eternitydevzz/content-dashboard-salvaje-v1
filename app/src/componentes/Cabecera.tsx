@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CircleHelp, LogOut, Menu, Settings, X } from "lucide-react";
-import { BotonMaestro } from "./Maestro";
+import { MascotaMaestro } from "./Maestro";
 import { llamar } from "@/lib/llamar";
 import { ZONA_APP } from "@/lib/fechas";
 import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
@@ -482,6 +482,7 @@ export function CabeceraVista({
     <div className={conMarco ? "app" : "app app-sin-sesion"}>
       {/* Opción d: el título de la pestaña nombra la pantalla (VoiceOver lo anuncia al cambiar). React lo sube al <head>;
           por eso el layout no fija metadata.title (Next lo volvería a poner al hidratar). */}
+      {hayMenu && ruta !== "/maestro" && <MascotaMaestro hrefs={enlaces.map((e) => e.href)} />}
       <title>{tituloDocumento(ruta, pestana, (c) => t(c, { app: nombre }), enlaces)}</title>
       {/* Opción d: con el menú lateral, el primer Tab salta directo a la pantalla (main#contenido). */}
       {conMarco && <a href="#contenido" className="saltar">{t("d.saltar")}</a>}
@@ -535,7 +536,6 @@ export function CabeceraVista({
             {hayMenu && <Buscador rol={estado?.rol} enlaces={enlaces} />}
             <BotonTema />
             <Campana ruta={ruta} rol={estado?.rol} errores={hayMenu ? estado?.errores : undefined} />
-            {hayMenu && <BotonMaestro />}
             {hayMenu && (
               <button type="button" className="redondo boton-ayuda" aria-label={t("f1.ver_recorrido")} title={t("f1.ver_recorrido")} onClick={() => window.dispatchEvent(new Event(EVENTO_RECORRIDO))}>
                 <CircleHelp />

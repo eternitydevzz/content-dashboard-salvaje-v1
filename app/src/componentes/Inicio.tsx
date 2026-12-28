@@ -447,10 +447,6 @@ export function Cartel({ titulo, texto, boton, href, icono: Icono, fotos }: { ti
 /** El nombre de un vídeo sin la extensión de su archivo («version.mp4» → «version»): en un título, la extensión solo estorba. */
 export const sinExtension = (nombre: string): string => nombre.replace(/\.(mp4|mov|m4v|webm|mkv|avi|mp3|wav|m4a)$/i, "");
 
-/** El texto del botón del cartel: lo que toca ahora, en dos o tres palabras. */
-export const botonDelCartel = (c: CartelInicio): ClaveTexto =>
-  c.tipo === "publicar" ? (c.bruto ? "d7.inicio.publicar_boton" : "d7.inicio.publicar_boton_sin") : c.tipo === "nada" || c.tipo === "al_dia" ? "d7.inicio.nada_boton" : `d7.inicio.${c.tipo}_boton`;
-
 export function CartelVista({ cartel: c }: { cartel: CartelInicio }) {
   const { t, idioma } = useIdioma();
   const cuantos = useCuantos();

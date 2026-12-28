@@ -1,17 +1,19 @@
 "use client";
-// El resumen del día (28-dic, Cristian): al entrar o recargar, Maestro saluda y cuenta lo que toca, lo que sale hoy, las vistas
-// desde ayer y lo que falló. Una vez por carga de la página; a quien entra por primera vez le sale antes el recorrido.
+// El resumen del día, como el «Resumen de entrada» de la Academy (28-dic, Cristian): al entrar o recargar, Maestro saluda a
+// pantalla completa (el saludo se escribe solo), con las cifras a la izquierda y lo pendiente a la derecha.
+// Una vez por carga de la página; a quien entra por primera vez le sale antes el recorrido.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Check, Clapperboard, Scissors, Send, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { useVentanaModal } from "./useVentanaModal";
-import { claveSaludo } from "./Cabecera";
-import { botonDelCartel, type ResumenInicio } from "./Inicio";
+import { Esfera } from "./Esfera";
+import { fechaCabecera } from "./Cabecera";
+import type { ResumenInicio } from "./Inicio";
 import { localDe, numero } from "@/lib/formato-graficos";
 import { debeSalirResumen } from "@/lib/resumen-dia";
-import { EVENTO_MAESTRO } from "@/lib/maestro";
+import type { ClaveTexto } from "@/i18n/textos";
 
 // Por carga de la página: al navegar dentro de la app no vuelve a salir; al recargar, sí.
 let yaSalio = false;
@@ -24,72 +26,90 @@ export function ResumenDelDia({ resumen }: { resumen: ResumenInicio }) {
   return abierto ? <VentanaDelDia resumen={resumen} alCerrar={() => setAbierto(false)} /> : null;
 }
 
+/** Cuántas letras del saludo van escritas (todas de golpe con «reducir movimiento»). */
+function useEscrito(texto: string): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const quieto = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let i = 0;
+    const reloj = setInterval(() => {
+      i = quieto ? texto.length : i + 1;
+      setN(i);
+      if (i >= texto.length) clearInterval(reloj);
+    }, 22);
+    return () => clearInterval(reloj);
+  }, [texto]);
+  return n;
+}
+
 export function VentanaDelDia({ resumen, alCerrar }: { resumen: ResumenInicio; alCerrar: () => void }) {
   const { t, idioma } = useIdioma();
   const modal = useVentanaModal<HTMLDivElement>(alCerrar);
-  const entendido = useRef<HTMLButtonElement>(null);
-  useEffect(() => entendido.current?.focus(), []);
-  const { cartel: c, dia } = resumen;
+  const primero = useRef<HTMLAnchorElement>(null);
+  const cerrar = useRef<HTMLButtonElement>(null);
+  useEffect(() => (primero.current ?? cerrar.current)?.focus(), []);
+  const { cartel, camino, dia } = resumen;
+  const frase = t("d7.dia.frase");
+  const letras = useEscrito(frase);
+  const cifra = (n: number | null) => (n === null ? "—" : numero(n, idioma));
   const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDe(idioma), { hour: "2-digit", minute: "2-digit" });
-  const n = (clave: "vistas" | "fallidas" | "trabajos", cuantos: number) => t(`d7.dia.${clave}${cuantos === 1 ? "_1" : ""}`, { n: numero(cuantos, idioma) });
   const fallos = (dia.fallidas ?? 0) + dia.trabajosFallidos;
+  const pasos: { clave: ClaveTexto; n: number | null; href: string; icono: LucideIcon }[] = [
+    { clave: "d7.dia.paso_cortar", n: camino.cortar, href: "/videos", icono: Scissors },
+    { clave: "d7.dia.paso_editar", n: camino.editar, href: "/versiones", icono: Clapperboard },
+    { clave: "d7.dia.paso_publicar", n: camino.publicar, href: "/publicar", icono: Send },
+    { clave: "d7.dia.paso_fallos", n: fallos, href: "/publicar", icono: TriangleAlert },
+  ];
+  const pendientes = pasos.reduce((s, p) => s + (p.n ?? 0), 0);
   return createPortal(
-    <div className="capa" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
-      <div ref={modal} className="ventana resumen-dia" role="dialog" aria-modal="true" aria-labelledby="dia-titulo">
-        <h2 id="dia-titulo">
-          <span className="orbe" aria-hidden="true" />
-          <span className="flex-1">
-            {t(claveSaludo(new Date()))}
-            <small>{t("d7.dia.soy")}</small>
-          </span>
-          <button type="button" className="redondo cerrar" aria-label={t("v2.f2.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" />
-          </button>
-        </h2>
-        <dl>
-          {c && (
-            <div>
-              <dt>{t("d7.dia.toca")}</dt>
-              <dd>
-                <Link href={c.href} className="font-semibold text-[var(--enfasis)] underline underline-offset-4" onClick={alCerrar}>{t(botonDelCartel(c))}</Link>
-              </dd>
-            </div>
-          )}
-          {dia.programadas && (
-            <div>
-              <dt>{t("d7.dia.hoy_sale")}</dt>
-              {dia.programadas.length ? (
-                dia.programadas.map((p) => (
-                  <dd key={p.id}>
-                    <b>{hora(p.hora)}</b>
-                    {p.usuario ? ` · @${p.usuario}` : ""}
-                  </dd>
-                ))
-              ) : (
-                <dd>{t("d7.dia.nada_programado")}</dd>
-              )}
-            </div>
-          )}
+    <div className="capa en-capa" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
+      <div ref={modal} className="en-av" role="dialog" aria-modal="true" aria-labelledby="dia-titulo">
+        <button type="button" className="redondo en-cerrar" aria-label={t("v2.f2.cerrar")} onClick={alCerrar}>
+          <X aria-hidden="true" />
+        </button>
+        <header className="en-cab">
+          <Esfera tam={84} />
           <div>
-            <dt>{t("d7.dia.desde_ayer")}</dt>
-            <dd>{dia.vistas === null ? t("d7.dia.sin_lecturas") : n("vistas", dia.vistas)}</dd>
+            <span className="etq">{t("d7.dia.etiqueta", { fecha: fechaCabecera(new Date(), idioma) })}</span>
+            <h2 id="dia-titulo" className={letras >= frase.length ? "" : "escribe"} aria-label={frase}>{frase.slice(0, letras)}</h2>
           </div>
-          <div>
-            <dt>{t("d7.dia.fallos")}</dt>
-            {fallos === 0 && <dd>{t("d7.dia.sin_fallos")}</dd>}
-            {!!dia.fallidas && (
-              <dd>
-                <Link href="/publicar" className="text-[var(--mal)] underline underline-offset-4" onClick={alCerrar}>{n("fallidas", dia.fallidas)}</Link>
-              </dd>
-            )}
-            {dia.trabajosFallidos > 0 && <dd className="text-[var(--mal)]">{n("trabajos", dia.trabajosFallidos)}</dd>}
+        </header>
+        <div className="en-cuerpo">
+          <div className="en-grid">
+            <section className="en-caja ancha">
+              <span className="etq">{t("d7.dia.videos")}</span>
+              <div className="en-cifras">
+                <span><b>{cifra(camino.cortar)}</b><small>{t("d7.dia.por_cortar")}</small></span>
+                <span><b>{cifra(camino.editar)}</b><small>{t("d7.dia.por_editar")}</small></span>
+                <span><b>{cifra(camino.publicar)}</b><small>{t("d7.dia.por_publicar")}</small></span>
+              </div>
+            </section>
+            <section className="en-caja">
+              <span className="etq">{t("d7.dia.hoy_sale")}</span>
+              <div className="en-cifras"><span><b>{cifra(dia.programadas?.length ?? null)}</b><small>{t("d7.dia.programadas")}</small></span></div>
+              <p>{dia.programadas?.length ? dia.programadas.slice(0, 3).map((p) => `${hora(p.hora)}${p.usuario ? ` @${p.usuario}` : ""}`).join(" · ") : t("d7.dia.nada_programado")}</p>
+            </section>
+            <section className="en-caja">
+              <span className="etq">{t("d7.dia.desde_ayer")}</span>
+              <div className="en-cifras"><span><b>{cifra(dia.vistas)}</b><small>{t("d7.dia.vistas")}</small></span></div>
+              {dia.vistas === null && <p>{t("d7.dia.sin_lecturas")}</p>}
+            </section>
           </div>
-        </dl>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn btn-borde" onClick={() => { alCerrar(); window.dispatchEvent(new Event(EVENTO_MAESTRO)); }}>
-            {t("d7.dia.preguntar")}
-          </button>
-          <button ref={entendido} type="button" className="btn btn-primario" onClick={alCerrar}>{t("d7.dia.entendido")}</button>
+          <section className="en-mision">
+            <h3>{pendientes === 0 ? t("d7.dia.al_dia") : t(pendientes === 1 ? "d7.dia.pendientes_1" : "d7.dia.pendientes", { n: numero(pendientes, idioma) })}</h3>
+            {pasos.map(({ clave, n, href, icono: Icono }) => (
+              <Link key={clave} className={`en-paso${n ? "" : " hecho"}`} href={href} onClick={alCerrar}>
+                <i aria-hidden="true">{n ? <Icono /> : <Check />}</i>
+                <span><b>{t(clave)}</b></span>
+                <em>{cifra(n)}</em>
+              </Link>
+            ))}
+            <div className="en-acc">
+              {cartel && pendientes > 0 && <Link ref={primero} className="en-luz" href={cartel.href} onClick={alCerrar}>{t("d7.dia.ir_primero")}</Link>}
+              <Link className="en-fino" href="/maestro" onClick={alCerrar}>{t("d7.dia.preguntar")}</Link>
+              <button ref={cerrar} type="button" className="en-fino" onClick={alCerrar}>{t("d7.dia.cerrar")}</button>
+            </div>
+          </section>
         </div>
       </div>
     </div>,

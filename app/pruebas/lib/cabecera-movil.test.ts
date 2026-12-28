@@ -47,11 +47,11 @@ async function cabecera(): Promise<HTMLElement> {
 const clases = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(/\s+/);
 
 describe("cabecera en 375 px (D1)", () => {
-  it("la cabecera solo lleva botones: ☰, buscar, tema, campana, Maestro y ayuda, en ese orden", async () => {
+  it("la cabecera solo lleva botones: ☰, buscar, tema, campana y ayuda, en ese orden (la mascota de Maestro flota fuera)", async () => {
     const c = await cabecera();
     expect(c.querySelector("p, h1, .fecha, .titulo")).toBeNull();
     const nombres = [...c.querySelectorAll("button")].map((b) => clases(b).find((x) => ["boton-menu", "buscar", "boton-ayuda"].includes(x)) ?? b.getAttribute("aria-label")!.split(":")[0]);
-    expect(nombres).toEqual(["boton-menu", "buscar", "Tema", "Avisos", "Preguntar a Maestro", "boton-ayuda"]);
+    expect(nombres).toEqual(["boton-menu", "buscar", "Tema", "Avisos", "boton-ayuda"]);
   });
 
   it("el saludo y la fecha van debajo, fuera de la cabecera", async () => {
