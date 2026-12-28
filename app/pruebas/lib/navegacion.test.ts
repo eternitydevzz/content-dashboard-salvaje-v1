@@ -38,10 +38,10 @@ describe("navegación principal", () => {
     expect(SUELTOS.map((e) => e.href)).toEqual(["/", "/calendario", "/metricas"]);
     expect(GRUPOS_NAVEGACION.map((g) => [g.id, ...g.enlaces.map((e) => e.href)])).toEqual([
       ["ideas", "/competencia", "/guiones"],
-      ["crear", "/videos", "/estilos", "/carruseles", "/fijados"],
+      ["crear", "/videos", "/estilos", "/carruseles", "/fijados", "/jugo"],
       ["publicar", "/publicar", "/trials"],
     ]);
-    expect(ENLACES_MENU.map((e) => TEXTOS.es[e.clave])).toEqual(["Inicio", "Calendario", "Métricas", "Competencia", "Guiones", "Vídeos", "Estilos", "Carruseles", "Fijados", "Publicar", "Trial Reels", "Ajustes"]);
+    expect(ENLACES_MENU.map((e) => TEXTOS.es[e.clave])).toEqual(["Inicio", "Calendario", "Métricas", "Competencia", "Guiones", "Vídeos", "Estilos", "Carruseles", "Fijados", "Jugo", "Publicar", "Trial Reels", "Ajustes"]);
     for (const g of GRUPOS_NAVEGACION) {
       expect(TEXTOS.es[g.clave], `es.${g.clave}`).toBeTruthy();
       expect(TEXTOS.en[g.clave], `en.${g.clave}`).toBeTruthy();

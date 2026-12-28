@@ -10,6 +10,7 @@ import {
   FlaskConical,
   GalleryHorizontal,
   Pin,
+  Citrus,
   KeyRound,
   LayoutDashboard,
   Link2,
@@ -57,7 +58,8 @@ export const GRUPOS_NAVEGACION: (GrupoNav & { id: IdGrupoNav })[] = [
       { href: "/estilos", clave: "f1.estilos", icono: Palette },
       { href: "/carruseles", clave: "nav.carruseles", icono: GalleryHorizontal },
       { href: "/fijados", clave: "nav.fijados", icono: Pin },
-      // «Sacar todo el jugo» (tanda 3 §16) fuera del menú por decisión del dueño (22-dic); /jugo sigue existiendo.
+      // «Sacar todo el jugo»: vuelve al menú por decisión del dueño (28-dic); el 22-dic se había quitado.
+      { href: "/jugo", clave: "nav.jugo", icono: Citrus },
     ],
   },
   {

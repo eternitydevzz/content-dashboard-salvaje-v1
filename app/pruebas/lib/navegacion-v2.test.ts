@@ -12,14 +12,14 @@ const APP = path.resolve(__dirname, "../../src/app");
 const forma = (items: ItemMenu[]) => items.map((i) => ("grupo" in i ? `|${TEXTOS.es[i.grupo]}` : i.href));
 
 describe("menuDe(rol): la sección «menus» de docs/maqueta-nueva.html, con Métricas debajo de Calendario (D.7)", () => {
-  const DIRECCION = ["/", "/calendario", "/metricas", "|Ideas", "/competencia", "/guiones", "|Crear", "/videos", "/estilos", "/carruseles", "/fijados", "|Publicar", "/publicar", "/revision", "/trials", "|Equipo"];
+  const DIRECCION = ["/", "/calendario", "/metricas", "|Ideas", "/competencia", "/guiones", "|Crear", "/videos", "/estilos", "/carruseles", "/fijados", "/jugo", "|Publicar", "/publicar", "/revision", "/trials", "|Equipo"];
   const esperado: Record<Rol, string[]> = {
     superadmin: [...DIRECCION, "/clientes", "/equipo", "/clippers", "/pagos", "/formacion", "/ajustes"],
     admin: [...DIRECCION, "/clientes", "/equipo", "/clippers", "/pagos", "/formacion", "/ajustes"],
     // 19-dic (decisión del dueño): el director tiene Equipo, para fijar la meta diaria de los clippers.
     director: [...DIRECCION, "/equipo", "/clippers", "/pagos", "/ajustes"],
     admin_clippers: ["/", "|Equipo", "/equipo", "/clippers", "/pagos", "/formacion", "/ajustes"],
-    clipper: ["/", "/calendario", "|Ideas", "/competencia", "/guiones", "|Crear", "/videos", "/carruseles", "/fijados", "|Publicar", "/publicar", "/revision", "|Lo mío", "/pagos", "/formacion", "/ajustes"],
+    clipper: ["/", "/calendario", "|Ideas", "/competencia", "/guiones", "|Crear", "/videos", "/carruseles", "/fijados", "/jugo", "|Publicar", "/publicar", "/revision", "|Lo mío", "/pagos", "/formacion", "/ajustes"],
     usuario: ["/", "/publicado", "/brutos", "/ajustes"],
   };
   for (const rol of ROLES) it(rol, () => expect(forma(menuDe(rol))).toEqual(esperado[rol]));
@@ -53,11 +53,11 @@ describe("menuDe(rol): la sección «menus» de docs/maqueta-nueva.html, con Mé
 describe("D.7: salir del menú no quita acceso (ni lo da)", () => {
   // Congelado: lo que cada rol tenía en su menú antes de la D.7 (main, db54997), que era lo que podía abrir.
   const ANTES: Record<Rol, string[]> = {
-    superadmin: ["/", "/clientes", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/formacion", "/logs", "/logs?pestana=errores", "/sistema", "/ajustes", "/marca"],
-    admin: ["/", "/clientes", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/formacion", "/logs", "/logs?pestana=errores", "/ajustes", "/marca"],
-    director: ["/", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/ajustes", "/marca"],
+    superadmin: ["/", "/clientes", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/jugo", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/formacion", "/logs", "/logs?pestana=errores", "/sistema", "/ajustes", "/marca"],
+    admin: ["/", "/clientes", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/jugo", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/formacion", "/logs", "/logs?pestana=errores", "/ajustes", "/marca"],
+    director: ["/", "/equipo", "/clippers", "/cuentas", "/competencia", "/guiones", "/versiones", "/estilos", "/carruseles", "/fijados", "/jugo", "/calendario", "/publicar", "/revision", "/trials", "/metricas", "/reels", "/pagos", "/ajustes", "/marca"],
     admin_clippers: ["/", "/equipo", "/clippers", "/cuentas", "/pagos", "/formacion", "/ajustes"],
-    clipper: ["/", "/competencia", "/guiones", "/versiones", "/carruseles", "/fijados", "/calendario", "/publicar", "/revision", "/cuentas", "/pagos", "/formacion", "/ajustes"],
+    clipper: ["/", "/competencia", "/guiones", "/versiones", "/carruseles", "/fijados", "/jugo", "/calendario", "/publicar", "/revision", "/cuentas", "/pagos", "/formacion", "/ajustes"],
     usuario: ["/", "/publicado", "/brutos", "/cuentas", "/ajustes"],
   };
   /** Las de la v1 y Maestro: no se cortan a nadie. */
