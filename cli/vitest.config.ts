@@ -8,6 +8,8 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export default defineConfig({
   root: raiz,
+  // El atajo de la app (app/tsconfig.json): lo usan los archivos de app/src que importan las integraciones.
+  resolve: { alias: { '@': path.join(raiz, 'app/src') } },
   test: {
     include: ['app/src/integraciones/**/*.test.ts', 'cli/pruebas/**/*.test.ts', 'mac/pruebas/**/*.test.ts', 'windows/pruebas/**/*.test.ts'],
     // Ninguna prueba puede salir a internet: cada cliente usa respuestas grabadas.
