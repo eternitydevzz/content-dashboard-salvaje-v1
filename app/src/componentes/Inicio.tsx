@@ -37,6 +37,8 @@ import { Rendimiento, textoCambio } from "./InicioRendimiento";
 import { MetasDelMes } from "./InicioMetas";
 import { actualMes, type ActualMes, type Metas } from "@/lib/metas-calculos";
 import { useIdioma } from "./Idioma";
+import { resumenDelDia, type ResumenDia } from "@/lib/resumen-dia";
+import { ResumenDelDia } from "./ResumenDia";
 import { BotonReintentar, useFalloRed } from "./Conexion";
 
 /** Las rutas que lee Inicio (todas GET, ninguna anota actividad). */
@@ -223,6 +225,8 @@ export interface ResumenInicio {
   rendimiento: { lecturas: LecturaGrafico[]; publicaciones: PubPeriodo[] | null; reels: ReelLista[] | null; hoy: string } | null;
   /** Metas del mes (diseño 2026-12-14-metas): sale aunque no haya lecturas (para ponerlas); null si /api/metas falló. */
   metas: { metas: Metas; actual: ActualMes; hoy: string } | null;
+  /** Lo que cuenta Maestro al entrar: lo programado para hoy, las vistas desde ayer y lo que falló. */
+  dia: ResumenDia;
 }
 
 /** H12: un trabajo que falló sigue en «Lo que toca hoy» durante un día, con su mensaje. */
@@ -343,6 +347,13 @@ export function resumenInicio(d: DatosInicio, ahora: Date): ResumenInicio {
     error: d.error ?? null,
     incompleto: { hoy: !!d.error && [d.trabajos, d.conexiones, d.brutos, d.clips, d.competencia, d.cuentas, d.publicaciones].some((x) => x === null) },
     rendimiento: lecturas.length ? { lecturas, publicaciones: pubs, reels: d.reels ?? null, hoy } : null,
+    dia: resumenDelDia({
+      publicaciones: d.publicaciones,
+      cuentas: d.cuentas ?? null,
+      vistas: lecturas.length ? resumenPeriodo({ lecturas, publicaciones: pubs, hoy, dias: 2 }).actual.vistas : null,
+      trabajosFallidos: trabajos.filter((t) => t.estado === "fallido").length,
+      hoy,
+    }),
     metas: d.metas ? { metas: d.metas, actual: actualMes({ lecturas, publicaciones: pubs, hoy }), hoy } : null,
   };
 }
@@ -435,6 +446,10 @@ export function Cartel({ titulo, texto, boton, href, icono: Icono, fotos }: { ti
 
 /** El nombre de un vídeo sin la extensión de su archivo («version.mp4» → «version»): en un título, la extensión solo estorba. */
 export const sinExtension = (nombre: string): string => nombre.replace(/\.(mp4|mov|m4v|webm|mkv|avi|mp3|wav|m4a)$/i, "");
+
+/** El texto del botón del cartel: lo que toca ahora, en dos o tres palabras. */
+export const botonDelCartel = (c: CartelInicio): ClaveTexto =>
+  c.tipo === "publicar" ? (c.bruto ? "d7.inicio.publicar_boton" : "d7.inicio.publicar_boton_sin") : c.tipo === "nada" || c.tipo === "al_dia" ? "d7.inicio.nada_boton" : `d7.inicio.${c.tipo}_boton`;
 
 export function CartelVista({ cartel: c }: { cartel: CartelInicio }) {
   const { t, idioma } = useIdioma();
@@ -743,6 +758,7 @@ export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel }: {
 
   return (
     <>
+      <ResumenDelDia resumen={resumen} />
       {cartel ?? (resumen.cartel && <CartelVista cartel={resumen.cartel} />)}
       {incompleto.hoy ? (
         <section className="caja" aria-labelledby={cartel || resumen.cartel ? undefined : "inicio-hoy"}>

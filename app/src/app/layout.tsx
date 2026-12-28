@@ -8,6 +8,7 @@ import { Cabecera } from "@/componentes/Cabecera";
 import { AvisoMeta } from "@/componentes/AvisoMeta";
 import { FondoMarca } from "@/componentes/Fondo";
 import { Tutorial } from "@/componentes/Tutorial";
+import { Maestro } from "@/componentes/Maestro";
 import { SCRIPT_TEMA } from "@/lib/tema";
 import { SCRIPT_IDIOMA } from "@/lib/idioma-head";
 import { SCRIPT_MARCA } from "@/lib/marca-app";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </Cabecera>
           <AvisoMeta />
           <Tutorial />
+          <Maestro />
         </ProveedorIdioma>
       </body>
     </html>

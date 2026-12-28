@@ -110,6 +110,8 @@ function descripcionesSimuladas(prompt: string): Record<string, unknown> {
 }
 
 const RESPUESTAS_SIMULADAS: Record<string, (prompt: string) => Record<string, unknown>> = {
+  // Maestro (28-dic): en simulación contesta siempre lo mismo y lo dice; no se pregunta a Claude.
+  "maestro.chat": () => ({ respuesta: "Respuesta de prueba (modo simulación): aquí Maestro contestará con Claude cuando esté conectado." }),
   // Estilo desde un enlace (diseño 2026-12-13): un spec válido para reelkit y un análisis de ejemplo (no mira el Reel).
   "estilos.enlace": () => ({
     spec: {

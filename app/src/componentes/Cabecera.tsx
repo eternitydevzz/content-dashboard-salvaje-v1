@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CircleHelp, LogOut, Menu, Settings, X } from "lucide-react";
+import { BotonMaestro } from "./Maestro";
 import { llamar } from "@/lib/llamar";
 import { ZONA_APP } from "@/lib/fechas";
 import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
@@ -534,6 +535,7 @@ export function CabeceraVista({
             {hayMenu && <Buscador rol={estado?.rol} enlaces={enlaces} />}
             <BotonTema />
             <Campana ruta={ruta} rol={estado?.rol} errores={hayMenu ? estado?.errores : undefined} />
+            {hayMenu && <BotonMaestro />}
             {hayMenu && (
               <button type="button" className="redondo boton-ayuda" aria-label={t("f1.ver_recorrido")} title={t("f1.ver_recorrido")} onClick={() => window.dispatchEvent(new Event(EVENTO_RECORRIDO))}>
                 <CircleHelp />
