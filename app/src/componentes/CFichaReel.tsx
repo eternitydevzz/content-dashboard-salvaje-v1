@@ -226,7 +226,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
           ) : video.fotograma_url && !fotoRota ? (
             <img src={video.fotograma_url} alt={t("b.comp2.alt_gancho", { usuario: video.usuario })} className="h-full w-full object-cover" onError={() => setFotoRota(true)} />
           ) : (
-            <div data-sin-foto className="grid h-full place-content-center justify-items-center gap-2 p-4 text-center text-white" style={{ background: "linear-gradient(170deg, #c9d7fb, #7d9ff0 55%, #2b59d1)" }}>
+            <div data-sin-foto className="grid h-full place-content-center justify-items-center gap-2 p-4 text-center text-white" style={{ background: "linear-gradient(170deg, #006ae9, #004ba8)" }}>
               <span className={`red ${claseRed} !h-14 !w-14 !rounded-2xl !text-lg`} aria-hidden="true">{letrasRed}</span>
               {primeraFrase(video.texto) && <span className="font-bold [overflow-wrap:anywhere]">{primeraFrase(video.texto)}</span>}
               <span className="text-[12px] opacity-85">@{video.usuario}</span>

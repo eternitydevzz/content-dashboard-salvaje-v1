@@ -127,7 +127,7 @@ export function PDescripciones({ clipId, recarga = 0 }: { clipId: string; recarg
               const d = partirDescripcion(v.descripcion);
               return (
                 <li key={v.id} className="flex min-w-0 items-start gap-3 rounded-2xl border border-[var(--borde)] bg-[var(--solido)] p-3">
-                  <div className="flex aspect-[9/16] w-[72px] flex-none items-start justify-center overflow-hidden rounded-xl bg-[linear-gradient(170deg,#c9d7fb,#7d9ff0_55%,#2b59d1)] px-1 pt-3 sm:w-[96px]">
+                  <div className="flex aspect-[9/16] w-[72px] flex-none items-start justify-center overflow-hidden rounded-xl bg-[linear-gradient(170deg,#c9d7fb,#7d9ff0_55%,#006ae9)] px-1 pt-3 sm:w-[96px]">
                     <span className="rounded-md bg-white px-1 py-[3px] text-center text-[9.5px] font-extrabold leading-tight text-[#0f1a33] [overflow-wrap:anywhere] sm:text-[10.5px]">{etiquetaFormato(v.formato)}</span>
                   </div>
                   <div className="min-w-0 flex-1">
