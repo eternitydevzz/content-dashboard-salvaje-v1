@@ -4,10 +4,12 @@
 // periodo anterior; las pestañas Resumen, Por plataforma, Por clipper, Por cuenta y Objetivos, y «Clippers hoy». Los
 // números los da el central (GET /api/central/panel) con la RLS del rol: el clipper ve lo suyo y el usuario todo su
 // cliente, en solo lectura. En modo local sigue Inicio.tsx (v1).
+// D.7 (docs/maqueta-nueva.html, «inicio-equipo» e «inicio-cliente»): arriba el cartel de cada rol y pocas cifras; todo lo anterior,
+// plegado en «Más datos».
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, Eye, FlaskConical, Flame, Heart, MessageCircle, Share2, Sparkles, Upload, Clapperboard, Users, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building2, ChartLine, ChevronDown, Eye, FlaskConical, Flame, Heart, Link2, MessageCircle, Share2, Sparkles, Upload, Clapperboard, Users, type LucideIcon } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { conTodosEnUrl } from "@/lib/todos-clientes";
 import type { ErrorApi } from "@/lib/errores-ui";
@@ -17,7 +19,9 @@ import type { Panel, FilaDesglose, PortadaPanel } from "@/lib/central/panel";
 import { puede } from "@/lib/permisos";
 import { diaCorto, numero } from "@/lib/formato-graficos";
 import { useIdioma } from "./Idioma";
-import { InicioHoyCentral } from "./Inicio";
+import type { EstadoRevision } from "@/lib/central/revision";
+import { Cartel, InicioHoyCentral } from "./Inicio";
+import { haceCuanto } from "./RevCola";
 import { BotonReintentar, useFalloRed } from "./Conexion";
 import { consultaUrl, FiltrosPortada, GraficoVistasDia, normalizar, notaCambio, PodioClippers, TablaClippersHoy, textoFuente, type Consulta } from "./InicioEquipoPortada";
 import { fueraDelRol } from "./navegacion-v2";
@@ -82,7 +86,7 @@ export function TablaPegando({ filas, umbral }: { filas: FilaDesglose[]; umbral:
   if (!filas.length) return <p className="sub">{t("v2.f5a.pegando_vacio", { n: numero(umbral, idioma) })}</p>;
   return (
     <div className="overflow-x-auto">
-      <table>
+      <table className="tabla">
         <thead>
           <tr>
             <th scope="col">{t("v2.f5a.col_cuenta")}</th>
@@ -97,9 +101,9 @@ export function TablaPegando({ filas, umbral }: { filas: FilaDesglose[]; umbral:
               <td>
                 <b>@{f.nombre}</b> <span className="sub">{nombres.red(f.red)}</span>
               </td>
-              <td><span className="chip">{nombres.tipo(f.tipo)}</span></td>
-              <td>{numero(f.vistas, idioma)}</td>
-              <td>{numero(f.likes, idioma)}</td>
+              <td data-t={t("v2.f5a.col_tipo")}><span className="chip">{nombres.tipo(f.tipo)}</span></td>
+              <td data-t={t("v2.f5a.col_vistas")}>{numero(f.vistas, idioma)}</td>
+              <td data-t={t("v2.f5a.col_likes")}>{numero(f.likes, idioma)}</td>
             </tr>
           ))}
         </tbody>
@@ -113,7 +117,7 @@ function TablaDesglose({ filas, columna, nombre }: { filas: FilaDesglose[]; colu
   if (!filas.length) return <p className="sub">{t("v2.f5a.desglose_vacio")}</p>;
   return (
     <div className="overflow-x-auto">
-      <table>
+      <table className="tabla">
         <thead>
           <tr>
             <th scope="col">{t(columna)}</th>
@@ -128,11 +132,11 @@ function TablaDesglose({ filas, columna, nombre }: { filas: FilaDesglose[]; colu
           {filas.map((f) => (
             <tr key={f.clave}>
               <td><b>{nombre(f)}</b></td>
-              <td>{numero(f.publicados, idioma)}</td>
-              <td>{numero(f.vistas, idioma)}</td>
-              <td>{numero(f.likes, idioma)}</td>
-              <td>{numero(f.comentarios, idioma)}</td>
-              <td>{numero(f.compartidos, idioma)}</td>
+              <td data-t={t("v2.f5a.col_publicados")}>{numero(f.publicados, idioma)}</td>
+              <td data-t={t("v2.f5a.col_vistas")}>{numero(f.vistas, idioma)}</td>
+              <td data-t={t("v2.f5a.col_likes")}>{numero(f.likes, idioma)}</td>
+              <td data-t={t("v2.f5a.col_comentarios")}>{numero(f.comentarios, idioma)}</td>
+              <td data-t={t("v2.f5a.col_compartidos")}>{numero(f.compartidos, idioma)}</td>
             </tr>
           ))}
         </tbody>
@@ -271,7 +275,7 @@ export function InicioEquipoVista({
             <GraficoVistasDia dias={datos.vistas_dia ?? []} />
             <div className="fila">
               {!soloLectura && (
-                <Link href="/versiones" className="btn btn-primario">
+                <Link href="/versiones" className="btn btn-borde">
                   <Sparkles aria-hidden="true" />
                   {t("v2.f5a.crear_versiones")}
                 </Link>
@@ -361,27 +365,172 @@ function diaLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/**
- * Pantalla (19-dic, opción A): arriba los bloques de hoy del Inicio nuevo con todas las cuentas del cliente; el panel de
- * siempre (filtros, KPI, pestañas, Clippers hoy), dentro de «Más datos», plegado.
- */
-export function InicioEquipo() {
+const PERIODOS_CORTOS = [
+  { id: "hoy", clave: "v2.c1.periodo_hoy" },
+  { id: "semana", clave: "v2.c1.periodo_semana" },
+  { id: "mes", clave: "v2.c1.periodo_mes" },
+] as const;
+
+/** Las cifras de arriba, con su periodo (el mismo que usa el panel de «Más datos»). */
+function Cifras({ cifras, consulta, alCambiar, cargando }: { cifras: { rotulo: string; valor: string }[]; consulta: Consulta; alCambiar: (c: Consulta) => void; cargando: boolean }) {
   const { t } = useIdioma();
   return (
-    <>
-      <InicioHoyCentral />
-      <details className="mas-datos flex flex-col gap-4">
-        <summary className="tarjeta vidrio cursor-pointer font-semibold">{t("ini.hoy_mas_datos")}</summary>
-        <div className="mt-4 flex flex-col gap-4">
-          <PanelEquipo />
+    <section aria-labelledby="inicio-como-va">
+      <div className="fila e">
+        <h2 id="inicio-como-va">{t("d7.inicio.como_va")}</h2>
+        <div className="tabs" role="group" aria-label={t("d7.inicio.periodo")}>
+          {PERIODOS_CORTOS.map((p) => (
+            <button key={p.id} type="button" aria-pressed={consulta.periodo === p.id} onClick={() => alCambiar({ ...consulta, periodo: p.id, desde: undefined, hasta: undefined })}>
+              {t(p.clave)}
+            </button>
+          ))}
         </div>
-      </details>
+      </div>
+      <div className={`${cifras.length === 4 ? "cuatro" : "tres"} mt transition-opacity${cargando ? " opacity-60" : ""}`} aria-busy={cargando || undefined}>
+        {cifras.map((c) => (
+          <div key={c.rotulo} className="caja">
+            <p className="cifra m">{c.valor}</p>
+            <p className="s mt-2">{c.rotulo}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Lo que ve de un vistazo quien dirige: 4 cifras, su equipo hoy y lo que despega. */
+export function ResumenEquipo({ datos, consulta, alCambiar, cargando = false }: { datos: DatosPanel; consulta: Consulta; alCambiar: (c: Consulta) => void; cargando?: boolean }) {
+  const { t, idioma } = useIdioma();
+  const { red } = useNombres();
+  const num = (v: number) => numero(v, idioma);
+  const { objetivos: o, clippers_hoy: equipo, pegando } = datos;
+  const cumplen = equipo?.filter((c) => c.clips_hoy >= o.meta_clips_dia && c.trials_hoy >= o.meta_trials_dia).length ?? 0;
+  const cifras = [
+    { rotulo: t("d7.inicio.cifra_vistas"), valor: num(datos.kpis.vistas) },
+    { rotulo: t("d7.inicio.cifra_subidos"), valor: num(datos.kpis.subidos) },
+    ...(equipo ? [{ rotulo: t("d7.inicio.cifra_meta"), valor: t("d7.inicio.cifra_meta_n", { n: cumplen, total: equipo.length }) }] : []),
+    { rotulo: t("d7.inicio.cifra_pegando"), valor: num(datos.kpis.pegando) },
+  ];
+  return (
+    <>
+      <Cifras cifras={cifras} consulta={consulta} alCambiar={alCambiar} cargando={cargando} />
+      <div className={equipo ? "dos a" : "contents"}>
+        {equipo && (
+          <section className="caja" aria-labelledby="inicio-tu-equipo">
+            <div className="fila e">
+              <h2 id="inicio-tu-equipo">{t("d7.inicio.equipo_hoy")}</h2>
+              <Link className="btn btn-texto btn-peq" href="/clippers">{t("d7.inicio.ver_todos")}</Link>
+            </div>
+            {equipo.length ? <TablaClippersHoy filas={equipo} metas={{ clips: o.meta_clips_dia, trials: o.meta_trials_dia }} /> : <p className="s mt-2">{t("v2.c1.clippers_hoy_vacio")}</p>}
+          </section>
+        )}
+        <section className="caja" aria-labelledby="inicio-despegando">
+          <h2 id="inicio-despegando">{t("d7.inicio.despegando")}</h2>
+          {pegando.length ? (
+            <ul className="lista mt-2">
+              {pegando.slice(0, 3).map((f) => (
+                <li key={f.clave}>
+                  <div className="crece">
+                    <b className="[overflow-wrap:anywhere]">@{f.nombre}</b>
+                    <p className="xs">{red(f.red)}</p>
+                  </div>
+                  <span className="chip ok">{t("d7.inicio.mas_vistas", { n: num(f.vistas) })}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="s mt-2">{t("v2.f5a.pegando_vacio", { n: num(datos.umbral_pegando) })}</p>
+          )}
+        </section>
+      </div>
     </>
   );
 }
 
-/** Lee GET /api/central/panel y la pinta; sin sesión, a la entrada; si falla, aviso con Reintentar. */
-function PanelEquipo() {
+/** El cartel de quien revisa: el envío que más espera. `undefined` = nada que revisar (o no se pudo leer): el cartel de siempre. */
+function useCartelRevisar(activo: boolean): ReactNode {
+  const { t } = useIdioma();
+  const [cola, setCola] = useState<EstadoRevision["cola"] | null>(activo ? null : []);
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    void llamar<EstadoRevision>("/api/central/revision").then((r) => {
+      if (vivo) setCola(r.error ? [] : (r.datos.cola ?? []));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [activo]);
+  if (!cola) return <div className="esqueleto h-[340px]" aria-busy="true" aria-label={t("app.cargando")} />;
+  if (!cola.length) return undefined;
+  const e = cola.reduce((a, b) => (b.creado_en < a.creado_en ? b : a));
+  const n = e.version_ids.length;
+  return (
+    <Cartel
+      titulo={t("d7.inicio.revisar_titulo", { quien: e.clipper.nombre, hace: haceCuanto(e.creado_en, Date.now()) })}
+      texto={`${t(n === 1 ? "d7.inicio.revisar_texto_1" : "d7.inicio.revisar_texto", { n })}${cola.length > 1 ? ` ${t("d7.inicio.revisar_mas", { n: cola.length })}` : ""}`}
+      boton={t("d7.inicio.revisar_boton")}
+      href="/revision"
+      icono={BadgeCheck}
+      fotos={[null, null, null]}
+    />
+  );
+}
+
+/** Pantalla: el cartel del rol, sus cifras y, plegado en «Más datos», el panel de siempre (filtros, KPI, pestañas, Clippers hoy). */
+export function InicioEquipo({ rol = null }: { rol?: Rol | null }) {
+  return rol === "usuario" ? <InicioCliente /> : <InicioDireccion rol={rol} />;
+}
+
+function InicioDireccion({ rol }: { rol: Rol | null }) {
+  const { t } = useIdioma();
+  const revisar = useCartelRevisar(puede(rol, "revisar"));
+  // Quien lleva a los clippers no edita ni publica: su cartel es el equipo.
+  const cartel =
+    rol && !puede(rol, "editar") ? (
+      <Cartel titulo={t("d7.inicio.equipo_titulo")} texto={t("d7.inicio.equipo_texto")} boton={t("d7.inicio.equipo_boton")} href="/clippers" icono={Users} fotos={[null, null, null]} />
+    ) : (
+      revisar
+    );
+  return (
+    <>
+      <InicioHoyCentral cartel={cartel} />
+      <PanelEquipo inicial="hoy" arriba={(p) => <ResumenEquipo {...p} />} />
+    </>
+  );
+}
+
+function InicioCliente() {
+  const { t, idioma } = useIdioma();
+  const num = (v: number) => numero(v, idioma);
+  return (
+    <>
+      <h1 className="sr-only">{t("nav.bienvenida")}</h1>
+      <Cartel titulo={t("d7.inicio.cliente_titulo")} texto={t("d7.inicio.cliente_texto")} boton={t("d7.inicio.cliente_boton")} href="/brutos" icono={Link2} fotos={[null, null, null]} />
+      <PanelEquipo
+        inicial="semana"
+        arriba={({ datos, ...p }) => (
+          <>
+            <Cifras
+              {...p}
+              cifras={[
+                { rotulo: t("d7.inicio.cifra_nuevas"), valor: num(datos.kpis.vistas) },
+                { rotulo: t("d7.inicio.cifra_gusta"), valor: num(datos.kpis.likes + datos.kpis.comentarios) },
+                { rotulo: t("d7.inicio.cifra_compartido"), valor: num(datos.kpis.compartidos) },
+              ]}
+            />
+            <Link className="btn btn-borde self-start" href="/publicado">{t("d7.inicio.ver_publicado")}</Link>
+          </>
+        )}
+      />
+    </>
+  );
+}
+
+type PropsArriba = { datos: DatosPanel; consulta: Consulta; alCambiar: (c: Consulta) => void; cargando: boolean };
+
+/** Lee GET /api/central/panel: `arriba` pinta lo que va a la vista y el panel entero queda plegado. Sin sesión, a la entrada; si falla, aviso con Reintentar. */
+function PanelEquipo({ inicial, arriba }: { inicial: "hoy" | "semana"; arriba: (p: PropsArriba) => ReactNode }) {
   const { t } = useIdioma();
   const router = useRouter();
   const falloRed = useFalloRed();
@@ -389,7 +538,7 @@ function PanelEquipo() {
   const [error, setError] = useState<ErrorApi | null>(null);
   const [vuelta, setVuelta] = useState(0);
   // Fase 9: «Todos los clientes» del selector llega como /?cliente=todos (la ruta decide si el rol puede).
-  const [consulta, setConsulta] = useState<Consulta>(() => ({ periodo: "hoy", soloTrial: false, todos: conTodosEnUrl() }));
+  const [consulta, setConsulta] = useState<Consulta>(() => ({ periodo: inicial, soloTrial: false, todos: conTodosEnUrl() }));
   const [cargando, setCargando] = useState(false);
   const reintentar = useCallback(() => {
     setError(null);
@@ -434,5 +583,15 @@ function PanelEquipo() {
         <div className="esqueleto h-[260px]" />
       </div>
     );
-  return <InicioEquipoVista datos={datos} consulta={consulta} alCambiarConsulta={setConsulta} cargando={cargando} />;
+  return (
+    <>
+      {arriba({ datos, consulta, alCambiar: setConsulta, cargando })}
+      <details className="mas mas-datos">
+        <summary><ChartLine aria-hidden="true" />{t("ini.hoy_mas_datos")}<ChevronDown aria-hidden="true" /></summary>
+        <div className="flex flex-col gap-4">
+          <InicioEquipoVista datos={datos} consulta={consulta} alCambiarConsulta={setConsulta} cargando={cargando} />
+        </div>
+      </details>
+    </>
+  );
 }

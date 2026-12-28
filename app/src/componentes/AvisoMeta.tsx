@@ -76,19 +76,19 @@ export function AvisoMetaVista({ metas, alCerrar }: { metas: MetasAviso; alCerra
   const editar = useRef<HTMLAnchorElement>(null);
   useEffect(() => editar.current?.focus(), []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--velo)] p-4" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
       <div
         ref={modal}
         role="dialog"
         aria-modal="true"
         aria-labelledby="aviso-meta-titulo"
         aria-describedby="aviso-meta-sub"
-        className="vidrio tarjeta w-full max-w-[520px]"
+        className="ventana !w-full max-w-[520px]"
       >
         <h2 id="aviso-meta-titulo" className="flex items-center gap-2 text-lg font-bold">
           <Target aria-hidden="true" />
           <span className="flex-1">{t("v2.f5b.meta_titulo")}</span>
-          <button type="button" className="btn btn-borde btn-peq" aria-label={t("v2.f5b.cerrar")} onClick={alCerrar}><X aria-hidden="true" className="i14" /></button>
+          <button type="button" className="redondo cerrar" aria-label={t("v2.f5b.cerrar")} onClick={alCerrar}><X aria-hidden="true" /></button>
         </h2>
         <p id="aviso-meta-sub" className="sub mb-3.5 mt-1.5">{t("v2.f5b.meta_sub", { clips: metas.meta_clips, trials: metas.meta_trials })}</p>
         <div className="rejilla g2">

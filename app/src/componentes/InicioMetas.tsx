@@ -100,7 +100,7 @@ export function MetasDelMes({ metas: inicial, actual, hoy }: { metas: Metas; act
       ) : progreso.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="sub flex-1">{t("mt.vacio")}</p>
-          <button type="button" className="btn btn-primario" onClick={() => setCampos(camposDeMetas(metas))}>{t("mt.poner")}</button>
+          <button type="button" className="btn btn-borde" onClick={() => setCampos(camposDeMetas(metas))}>{t("mt.poner")}</button>
         </div>
       ) : (
         <ul className="rejilla g4">

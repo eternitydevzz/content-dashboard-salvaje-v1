@@ -181,7 +181,7 @@ describe("Estudio: chat", () => {
     expect(h.textContent).toContain(ES("v2.est.no_se_puede"));
     expect(h.textContent).toContain("Resaltar más palabras en verde");
     // Barra de la terminal: edición que se ve y contador del día (los 1 mensajes de hoy de la persona, de 40).
-    expect(caja.querySelector(".terminal .barra-t")!.textContent).toContain(ES("chat3.edicion_hoy", { n: 2, h: 1, m: 40 }));
+    expect(caja.querySelector(".barra-t")!.textContent).toContain(ES("chat3.edicion_hoy", { n: 2, h: 1, m: 40 }));
     // Lo tuyo con «›» (clase tu), los cambios como líneas «✓ …» y la introducción con lo que de verdad se puede tocar.
     expect(h.querySelector(".tu")!.textContent).toContain("Cambia la palabra del cierre a GRATIS");
     expect([...h.querySelectorAll(".hecho")].map((x) => x.textContent)).toContain(`✓ ${ES("v2.cambio.cta.keyword")}: GRATIS`);

@@ -9,7 +9,7 @@
 // Front fácil 4b: el chat se pide en vivo (Accept: text/event-stream) y sus fases van a la terminal (VChat); si la
 // respuesta llega en JSON (servidor viejo o pruebas), todo sigue como antes.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Clapperboard, Construction, Layers, Palette } from "lucide-react";
+import { ArrowLeft, ChevronDown, Clapperboard, Construction, Layers, Palette } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import { AvisoFallo } from "./Estados";
 import { SeguirTrabajo } from "./SeguirTrabajo";
@@ -166,7 +166,7 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
   if (carga.estado === "fallo") return <AvisoFallo tipo={carga.sin_sesion ? "sin_sesion" : "red"} reintentar={() => setVuelta((v) => v + 1)} />;
   if (carga.estado === "sin_api" || !estudio || !elegida)
     return (
-      <div className="vidrio tarjeta vacio flex flex-col items-center gap-3">
+      <div className="caja vacio flex flex-col items-center gap-3">
         {carga.estado === "sin_api" ? <Construction aria-hidden="true" /> : <Palette aria-hidden="true" />}
         <h2 className="titulo-seccion">{t("v2.cambiar_claude")}</h2>
         <p role="status">{carga.estado === "sin_api" ? t("v2.est.sin_api") : t("v2.est.sin_edicion")}</p>
@@ -270,9 +270,9 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
 
   return (
     <div className="v2-estudio estudio3">
-      <div className="vidrio tarjeta flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="fila">
-          <div className="v2-ab" role="group" aria-label={t("v2.est.ab_aria")}>
+          <div className="tabs" role="group" aria-label={t("v2.est.ab_aria")}>
             <button type="button" aria-pressed={ab === "antes"} disabled={!antes} onClick={() => setAb("antes")}>
               {antesNumero !== null ? t("v2.est.antes", { n: antesNumero }) : t("v2.est.antes_original")}
             </button>
@@ -281,7 +281,7 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
             </button>
           </div>
           <span className="sp" />
-          {det?.duracion_reel_s != null && <span className="v2-dur !bg-[var(--marino)]">{duracion(det.duracion_reel_s)}</span>}
+          {det?.duracion_reel_s != null && <span className="xs tabular-nums">{duracion(det.duracion_reel_s)}</span>}
         </div>
 
         <div className="v2-reproductor">
@@ -301,37 +301,44 @@ export function VEstudio({ clipId, alIrA, alClipNuevo, alVolverClip, acciones }:
         {acciones}
 
         {det && det.duracion_reel_s !== null && (
-          <VLineaTiempo
-            cortes={det.cortes}
-            duracionReel={det.duracion_reel_s}
-            duracionClip={det.recorte ? det.recorte.fin_s - det.recorte.inicio_s : det.duracion_reel_s}
-            desactivado={ocupado}
-            alRecuperar={(c) => void alCambios([{ op: "recuperar_tramo", id: c }])}
-          />
+          <details className="mas">
+            <summary>{t("d7.inicio.recuperar")}<ChevronDown aria-hidden="true" /></summary>
+            <div>
+              <VLineaTiempo
+                cortes={det.cortes}
+                duracionReel={det.duracion_reel_s}
+                duracionClip={det.recorte ? det.recorte.fin_s - det.recorte.inicio_s : det.duracion_reel_s}
+                desactivado={ocupado}
+                alRecuperar={(c) => void alCambios([{ op: "recuperar_tramo", id: c }])}
+              />
+            </div>
+          </details>
         )}
 
         {detalle?.id === elegidaId && <VCalidad calidad={det?.calidad ?? null} clipId={det?.clip_id ?? null} desactivado={ocupado} alArreglar={() => det?.calidad && void alChat(textoArreglarCalidad(det.calidad, idioma))} />}
 
-        <div>
-          <h2 className="titulo-seccion mb-2 mt-1.5">{t("v2.historial")}</h2>
-          <ul className="v2-historial">
-            {historial.map((e) => {
-              const actual = e.id === elegida.id;
-              const d = textoDeEdicion(e);
-              const texto = "texto" in d ? d.texto : t(d.clave, d.vars);
-              const nota = e.estado === "fallida" ? t("v2.historial_fallida") : e.estado === "en_curso" || e.estado === "en_cola" ? t("v2.historial_en_curso") : fechaCorta(e.creado_en, idioma);
-              return (
-                <li key={e.id}>
-                  <button type="button" aria-current={actual ? "true" : undefined} aria-label={`${t("v2.historial_n", { n: e.numero })}: ${texto}`} disabled={!e.clip_id} onClick={() => e.clip_id && !actual && alIrA(e.clip_id, true)}>
-                    <span className="v2-n" aria-hidden="true">{e.numero}</span>
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{texto}</span>
-                    <small className="text-[var(--texto-3)]">{nota}</small>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <details className="mas">
+          <summary><span>{t("v2.historial")} <small>{historial.length}</small></span><ChevronDown aria-hidden="true" /></summary>
+          <div>
+            <ul className="v2-historial">
+              {historial.map((e) => {
+                const actual = e.id === elegida.id;
+                const d = textoDeEdicion(e);
+                const texto = "texto" in d ? d.texto : t(d.clave, d.vars);
+                const nota = e.estado === "fallida" ? t("v2.historial_fallida") : e.estado === "en_curso" || e.estado === "en_cola" ? t("v2.historial_en_curso") : fechaCorta(e.creado_en, idioma);
+                return (
+                  <li key={e.id}>
+                    <button type="button" aria-current={actual ? "true" : undefined} aria-label={`${t("v2.historial_n", { n: e.numero })}: ${texto}`} disabled={!e.clip_id} onClick={() => e.clip_id && !actual && alIrA(e.clip_id, true)}>
+                      <span className="v2-n" aria-hidden="true">{e.numero}</span>
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{texto}</span>
+                      <small className="text-[var(--texto-3)]">{nota}</small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </details>
       </div>
 
       <section className="v2-panel-chat" aria-label={t("v2.cambiar_claude")}>

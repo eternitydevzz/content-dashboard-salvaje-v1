@@ -1,5 +1,5 @@
 "use client";
-// Pantalla Editar (Front fácil 4a, docs/maqueta-v3.html V.editar; antes «Versiones»): tres pasos que van en la dirección
+// Pantalla Editar (D.7, sección «versiones» de docs/maqueta-nueva.html): un botón azul por paso y lo demás plegado. Tres pasos que van en la dirección
 // (lib/galeria-vista.ts):
 //   1 · /versiones                → «Tu vídeo»: soltar o enlazar (VSubir: se transcribe y se recorta solo) y la galería
 //                                   de clips (VGaleria). ?grabar=<guion>&tema= (de Guiones) une lo subido a ese guion.
@@ -23,7 +23,7 @@ import type { Carga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 import { AvisoGanchosVersiones } from "./AjGanchos";
 import { useCarga } from "./useCarga";
-import { ArrowLeft, ChevronRight, Copy, Download, Film, Link2, Palette, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Download, Film, Layers, Link2, Palette, Send, Sparkles, Type } from "lucide-react";
 import { agruparEstilos, estilosParaEditar, idsDelMenu, claveErrorEditar, clipDeEdicion, type EstiloLista } from "@/lib/edicion-ui";
 import { VGaleria } from "./VGaleria";
 import { VClipCabecera, VMigas, VVersiones, type DistintasDeVerdad } from "./VClip";
@@ -305,6 +305,12 @@ export function BVersiones() {
   // R3-11: sin título se pide confirmar (las versiones que llevan título saldrían sin él).
   const [sinTitulo, setSinTitulo] = useState(false);
   const campoTitulo = useRef<HTMLInputElement>(null);
+  /** El desplegable de «5 versiones»: cerrado, su campo no puede recibir el foco. */
+  const cajaVersiones = useRef<HTMLDetailsElement>(null);
+  function irAlTitulo() {
+    if (cajaVersiones.current) cajaVersiones.current.open = true;
+    campoTitulo.current?.focus();
+  }
 
   function crear(ev: React.FormEvent) {
     ev.preventDefault();
@@ -506,8 +512,8 @@ export function BVersiones() {
 
   /** «5 versiones»: al formulario de las versiones, con el foco en su título. */
   function irACinco() {
+    irAlTitulo();
     document.getElementById("ver-form-titulo")?.scrollIntoView?.({ block: "start" });
-    campoTitulo.current?.focus();
   }
 
   function editarConOtroEstilo() {
@@ -528,8 +534,8 @@ export function BVersiones() {
   }
 
   const seguimientoLote = lote.length > 0 && (
-    <div className="vidrio tarjeta">
-      <h2 className="titulo-seccion">{t("e.edi_lote")}</h2>
+    <div className="caja">
+      <h2>{t("e.edi_lote")}</h2>
       <ul className="mt-3 flex flex-col gap-2">
         {lote.map((l) => (
           <li key={l.trabajo_id} className="flex flex-wrap items-center gap-2">
@@ -544,8 +550,8 @@ export function BVersiones() {
   );
 
   const seguimientoEdicion = trabajoEd && (
-    <div className="vidrio tarjeta">
-      <h2 ref={tituloTrabajoEd} tabIndex={-1} className="titulo-seccion">{t("e.edi_trabajo")}</h2>
+    <div className="caja">
+      <h2 ref={tituloTrabajoEd} tabIndex={-1}>{t("e.edi_trabajo")}</h2>
       {!vista.clip && ocupadoEd && <p className="sub mt-2">{t("v2.en_curso_galeria")}</p>}
       <div className="mt-3">
         <SeguirTrabajo id={trabajoEd} alTerminar={edicionTerminada} />
@@ -557,50 +563,47 @@ export function BVersiones() {
 
   const formVersiones = (
     <>
-      <form onSubmit={crear} className="vidrio tarjeta" aria-labelledby="ver-form-titulo">
-        <h2 id="ver-form-titulo" className="titulo-seccion">{t("f4.ver.form_titulo")}</h2>
-        <label className="et" htmlFor="ver-titulo">{t("b.ver.titulo")}</label>
-        <input ref={campoTitulo} id="ver-titulo" value={titulo} onChange={(e) => { setTitulo(e.target.value); setSinTitulo(false); }} disabled={ocupado} aria-describedby="ver-titulo-ayuda" aria-invalid={!valido.ok} />
-        <p id="ver-titulo-ayuda" className="sub mt-2">
-          {t("b.ver.titulo_ayuda")} · <span className={valido.ok ? "" : "text-[var(--mal)]"}>{t("b.ver.contador", { n: titulo.trim().length })}</span>
-        </p>
-        {!valido.ok && <p role="alert" className="aviso-caja mt-2">{t("b.ver.titulo_largo")}</p>}
+      <details ref={cajaVersiones} className="mas" open={paso === 3 || undefined}>
+        <summary><Layers aria-hidden="true" /><span id="ver-form-titulo">{t("f4.ver.form_titulo")}</span><ChevronDown aria-hidden="true" /></summary>
+        <form onSubmit={crear} className="px-[18px] pb-[18px]" aria-labelledby="ver-form-titulo">
+          <label className="et !mt-0" htmlFor="ver-titulo">{t("b.ver.titulo")}</label>
+          <input ref={campoTitulo} id="ver-titulo" value={titulo} onChange={(e) => { setTitulo(e.target.value); setSinTitulo(false); }} disabled={ocupado} aria-describedby="ver-titulo-ayuda" aria-invalid={!valido.ok} />
+          <p id="ver-titulo-ayuda" className="sub mt-2">
+            {t("b.ver.titulo_ayuda")} · <span className={valido.ok ? "" : "text-[var(--mal)]"}>{t("b.ver.contador", { n: titulo.trim().length })}</span>
+          </p>
+          {!valido.ok && <p role="alert" className="aviso-caja mt-2">{t("b.ver.titulo_largo")}</p>}
 
-        <button className="btn btn-borde mt-4 w-full !min-h-[46px]" disabled={ocupado || sinTitulo || !valido.ok || !clipExiste}>
-          <Sparkles aria-hidden="true" />
-          {enviando ? t("b.ver.creando") : t("b.ver.crear")}
-        </button>
-        {/* Decisión 3.6: con «Ganchos que aprenden» encendido, qué hará Claude y cuántas llamadas quedan hoy. */}
-        <AvisoGanchosVersiones />
-        {sinTitulo && (
-          <ConfirmarSinTitulo
-            alSeguir={() => void crearVersiones()}
-            alVolver={() => {
-              setSinTitulo(false);
-              campoTitulo.current?.focus();
-            }}
-          />
-        )}
-      </form>
+          <button className="btn btn-borde mt-4" disabled={ocupado || sinTitulo || !valido.ok || !clipExiste}>
+            <Sparkles aria-hidden="true" />
+            {enviando ? t("b.ver.creando") : t("b.ver.crear")}
+          </button>
+          {/* Decisión 3.6: con «Ganchos que aprenden» encendido, qué hará Claude y cuántas llamadas quedan hoy. */}
+          <AvisoGanchosVersiones />
+          {sinTitulo && (
+            <ConfirmarSinTitulo
+              alSeguir={() => void crearVersiones()}
+              alVolver={() => {
+                setSinTitulo(false);
+                campoTitulo.current?.focus();
+              }}
+            />
+          )}
+        </form>
+      </details>
       {fallo && <p role="alert" className="aviso-caja">{fallo}</p>}
     </>
   );
 
   return (
-    <Pantalla titulo="edi3.titulo">
+    <Pantalla titulo={vistaLeida && !pasoPorSaber ? `d7.inicio.editar_${paso}` : "edi3.titulo"} texto={vistaLeida && !pasoPorSaber ? t(`d7.inicio.editar_${paso}_sub`) : undefined}>
       {vistaLeida && !pasoPorSaber && !(vista.clip && carga.cargando) && (
-        <nav aria-label={t("edi3.pasos")}>
-          <ol className="gui3-recorrido">
-            {([1, 2, 3] as const).map((n) => (
-              <li key={n} className="contents">
-                {n > 1 && <ChevronRight className="flecha i14" aria-hidden="true" />}
-                <button type="button" className={paso > n ? "hecho" : ""} aria-current={paso === n ? "step" : undefined} disabled={paso === n || !pasoDisponible[n]} onClick={() => irAPaso(n)}>
-                  <i aria-hidden="true">{n}</i>
-                  {t(`edi3.paso${n}`)}
-                </button>
-              </li>
-            ))}
-          </ol>
+        <nav aria-label={t("edi3.pasos")} className="pasos-fila">
+          {([1, 2, 3] as const).map((n) => (
+            <button key={n} type="button" className={paso > n ? "hecho" : ""} aria-current={paso === n ? "step" : undefined} disabled={paso === n || !pasoDisponible[n]} onClick={() => irAPaso(n)}>
+              <span aria-hidden="true">{paso > n ? <Check className="i14" /> : n}</span>
+              <span>{t(`edi3.paso${n}`)}</span>
+            </button>
+          ))}
         </nav>
       )}
       {carga.cargando || !vistaLeida ? (
@@ -617,12 +620,12 @@ export function BVersiones() {
       {vistaLeida && !vista.clip && !carga.cargando && !carga.fallo && <VSubir guion={guion} alQuitarGuion={() => setGuion(null)} alAvance={recargarTodo} />}
       {vistaLeida && !vista.clip && !carga.cargando && !carga.fallo && carga.datos.length === 0 && (
         <Vacio
-          className="vidrio tarjeta"
+          className="caja"
           icono={<Film aria-hidden="true" />}
           texto={t("edi3.sin_clips")}
           boton={t("edi3.sin_clips_subir")}
           onClick={() => {
-            const zona = document.querySelector<HTMLButtonElement>(".edi3-soltar");
+            const zona = document.querySelector<HTMLButtonElement>("[data-edi3-soltar]");
             zona?.scrollIntoView?.({ block: "center" });
             zona?.focus();
           }}
@@ -647,7 +650,7 @@ export function BVersiones() {
       )}
 
       {hayClips && vistaLeida && vista.clip && !clipExiste && (
-        <div className="vidrio tarjeta vacio flex flex-col items-center gap-3">
+        <div className="caja vacio flex flex-col items-center gap-3">
           <Film aria-hidden="true" />
           <p role="status">{t("v2.no_existe")}</p>
           <button type="button" className="btn btn-borde" onClick={() => ir({ clip: null, estudio: false })} disabled={bloqueado}>
@@ -706,7 +709,7 @@ export function BVersiones() {
             </>
           ) : (
             // Paso 2 · Elige el estilo: el vídeo a la izquierda; a la derecha, en el orden del flujo (M5): editar → versiones.
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
+            <div className="editor">
               <VClipCabecera
                 clipId={clipId}
                 titulo={tituloDelClip}
@@ -717,15 +720,13 @@ export function BVersiones() {
                 alIrAClip={(id) => ir({ clip: id, estudio: false })}
                 alEstudio={() => ir({ clip: clipId, estudio: true })}
                 alEditarOtro={editarConOtroEstilo}
+                alCambiarClip={() => ir({ clip: null, estudio: false })}
               />
 
               <div className="flex min-w-0 flex-col gap-4">
                 {mostrarEditar && (
-                  <form onSubmit={editar} className="vidrio tarjeta" aria-labelledby="edi-titulo">
-                    <div className="fila !gap-1.5">
-                      <h2 id="edi-titulo" className="titulo-seccion">{t("edi3.estilo_titulo")}</h2>
-                      <span className="sub">{t("edi3.estilo_sub")}</span>
-                    </div>
+                  <form onSubmit={editar} aria-labelledby="edi-titulo">
+                    <h2 id="edi-titulo">{t("edi3.estilo_titulo")}</h2>
                     {estilos.carga.cargando || (!estilos.carga.fallo && !menuListo) ? (
                       <div role="status" className="mt-3">
                         <span className="sr-only">{t("app.cargando")}</span>
@@ -785,15 +786,38 @@ export function BVersiones() {
                         </fieldset>
                         {validados.length > 0 && (
                           <>
-                            <details className="mt-3" open={exigePalabra || undefined}>
-                              <summary className="sub cursor-pointer">{t("edi3.mas_opciones")}</summary>
-                              <label className="et" htmlFor="edi-palabra">
-                                {t("e.edi_palabra")}
-                                {exigePalabra && <span className="chip aviso ml-2" aria-hidden="true">{t("onb.con_obligatorio")}</span>}
-                              </label>
-                              <input id="edi-palabra" required={exigePalabra} value={palabra} onChange={(e) => setPalabra(e.target.value)} maxLength={30} autoComplete="off" disabled={ocupadoEd} aria-describedby="edi-palabra-ayuda" />
-                              <p id="edi-palabra-ayuda" className="sub mt-2">{t("e.edi_palabra_ayuda")}</p>
-                              <div className="mt-3">
+                            <div className="caja mt">
+                              <div className="flex flex-wrap items-end gap-4">
+                                <div className="min-w-0 flex-1 basis-56">
+                                  <label className="et !mt-0" htmlFor="edi-palabra">
+                                    {t("e.edi_palabra")}
+                                    {exigePalabra && <span className="chip aviso ml-2" aria-hidden="true">{t("onb.con_obligatorio")}</span>}
+                                  </label>
+                                  <input id="edi-palabra" required={exigePalabra} value={palabra} onChange={(e) => setPalabra(e.target.value)} maxLength={30} autoComplete="off" disabled={ocupadoEd} aria-describedby="edi-palabra-ayuda" />
+                                </div>
+                                <button ref={botonEditar} className="btn btn-primario min-w-0 flex-1 basis-56 !h-auto !whitespace-normal py-2" disabled={ocupadoEd || confirmando || !clipExiste || !elegidos.length || faltaPalabra}>
+                                  <Sparkles aria-hidden="true" />
+                                  {enviandoEd
+                                    ? t("e.edi_enviando")
+                                    : elegidos.length > 1
+                                      ? t("e.edi_boton_n", { n: elegidos.length })
+                                      : estilosElegidos[0]
+                                        ? t("edi3.editar_con", { estilo: estilosElegidos[0].nombre })
+                                        : t("e.edi_elegir")}
+                                </button>
+                              </div>
+                              <p id="edi-palabra-ayuda" className="ay">{t("e.edi_palabra_ayuda")}</p>
+                            </div>
+                            <details className="mas mt">
+                              <summary>{t("edi3.mas_opciones")}<ChevronDown aria-hidden="true" /></summary>
+                              <div>
+                                <label className="mb-4 flex items-start gap-2">
+                                  <input type="checkbox" className="mt-1" checked={vistaRapida} disabled={ocupadoEd} onChange={(e) => setVistaRapida(e.target.checked)} aria-describedby="edi-vista-ayuda" />
+                                  <span>
+                                    <span className="font-semibold">{t("v2.vista_rapida")}</span>
+                                    <span id="edi-vista-ayuda" className="xs block">{t("v2.vista_rapida_ayuda")}</span>
+                                  </span>
+                                </label>
                                 <PPaginas
                                   clipId={clipId}
                                   huecos={huecos}
@@ -804,26 +828,6 @@ export function BVersiones() {
                                 />
                               </div>
                             </details>
-                            <label className="mt-4 flex items-start gap-2">
-                              <input type="checkbox" className="mt-1" checked={vistaRapida} disabled={ocupadoEd} onChange={(e) => setVistaRapida(e.target.checked)} aria-describedby="edi-vista-ayuda" />
-                              <span>
-                                <span className="font-semibold">{t("v2.vista_rapida")}</span>
-                                <span id="edi-vista-ayuda" className="sub block">{t("v2.vista_rapida_ayuda")}</span>
-                              </span>
-                            </label>
-                            <div className="fila mt-4">
-                              <span className="sp" />
-                              <button ref={botonEditar} className="btn btn-primario btn-grande" disabled={ocupadoEd || confirmando || !clipExiste || !elegidos.length || faltaPalabra}>
-                                <Sparkles aria-hidden="true" />
-                                {enviandoEd
-                                  ? t("e.edi_enviando")
-                                  : elegidos.length > 1
-                                    ? t("e.edi_boton_n", { n: elegidos.length })
-                                    : estilosElegidos[0]
-                                      ? t("edi3.editar_con", { estilo: estilosElegidos[0].nombre })
-                                      : t("e.edi_elegir")}
-                              </button>
-                            </div>
                             {confirmando && <ConfirmarMontaje paginas={contradicciones(paginasClip)} alMontar={() => { setFocoTras("trabajo"); void enviarEdicion(); }} alCancelar={() => { setFocoTras("boton"); setConfirmando(false); }} />}
                           </>
                         )}
@@ -840,8 +844,8 @@ export function BVersiones() {
             {/* Lo que sale, a todo el ancho: el progreso de las versiones, las 5 versiones y sus descripciones. */}
 
             {trabajo && (
-              <div className="vidrio tarjeta">
-                <h2 className="titulo-seccion">{t("b.ver.trabajo")}</h2>
+              <div className="caja">
+                <h2>{t("b.ver.trabajo")}</h2>
                 <div className="mt-3">
                   <SeguirTrabajo id={trabajo} alTerminar={versionesTerminadas} />
                 </div>
@@ -850,7 +854,15 @@ export function BVersiones() {
               </div>
             )}
 
-            {historial && <VEdiciones ediciones={historial} bloqueado={bloqueado || ocupadoEd} alElegir={elegirEdicion} alReintentar={reintentarEdicion} alCambiar={() => setVuelta((v) => v + 1)} />}
+            {/* Abiertas si hay algo que mirar o decidir (en marcha, por renderizar, fallida o un lote recién hecho). */}
+            {historial && historial.length > 0 && (
+              <details className="mas" open={lote.length > 0 || historial.some((e) => e.estado !== "hecha") || undefined}>
+                <summary><Film aria-hidden="true" /><span>{t("d7.inicio.ediciones")} <small>{historial.length}</small></span><ChevronDown aria-hidden="true" /></summary>
+                <div>
+                  <VEdiciones ediciones={historial} bloqueado={bloqueado || ocupadoEd} alElegir={elegirEdicion} alReintentar={reintentarEdicion} alCambiar={() => setVuelta((v) => v + 1)} />
+                </div>
+              </details>
+            )}
 
             {versiones.length > 0 ? (
               <VVersiones clipId={clipId} versiones={versiones} etiquetaFormato={etiquetaFormato} distintas={distintas} />
@@ -858,11 +870,16 @@ export function BVersiones() {
               <AvisoFallo tipo="red" reintentar={() => setVueltaGuardadas((n) => n + 1)} />
             ) : (
               !trabajo && (
-                <Vacio className="vidrio tarjeta" icono={<Film aria-hidden="true" />} texto={t("f4.ver.vacio_versiones")} boton={t("vacio.crear_versiones")} onClick={() => campoTitulo.current?.focus()} />
+                <Vacio className="caja" icono={<Film aria-hidden="true" />} texto={t("f4.ver.vacio_versiones")} boton={t("vacio.crear_versiones")} onClick={irAlTitulo} />
               )
             )}
 
-            <PDescripciones clipId={clipId} recarga={recargaDesc} />
+            <details className="mas">
+              <summary><Type aria-hidden="true" /><span>{t("d7.inicio.textos")} <small>{t("d7.inicio.textos_sub")}</small></span><ChevronDown aria-hidden="true" /></summary>
+              <div>
+                <PDescripciones clipId={clipId} recarga={recargaDesc} />
+              </div>
+            </details>
           </div>
         </>
       )}

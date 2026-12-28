@@ -40,42 +40,36 @@ export function ClipFichaCuerpo({
   ];
   return (
     <>
-      <p className="sub" style={{ margin: "4px 0 14px" }}>
+      <p className="s mb-4 mt-1">
         {t("v2.f3b.ficha_sub", { cliente, n: clipper.cuentas, estado: t(clipper.en_prueba ? "v2.f3b.en_prueba" : "v2.f3b.con_check") })}
       </p>
-      {alQuitarCheck && !clipper.en_prueba && (
-        <button type="button" className="btn btn-borde btn-peq mb-3" onClick={alQuitarCheck}>{t("v2.f3b.quitar_check")}</button>
-      )}
-      <div className="rejilla g3">
+      <div className="tres">
         {kpis.map(([rotulo, valor]) => (
-          <div key={rotulo} className="tarjeta kpi" style={{ background: "var(--panel-2)", padding: 14 }}>
-            <div className="titulo-seccion">{rotulo}</div>
-            <b style={{ fontSize: 22 }}>{valor}</b>
+          <div key={rotulo}>
+            <p className="cifra m !text-[26px]">{valor}</p>
+            <p className="xs mt-1">{rotulo}</p>
           </div>
         ))}
       </div>
-      <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>{t("v2.f3b.ficha_cuentas")}</h3>
+      <h3 className="mt2">{t("v2.f3b.ficha_cuentas")}</h3>
       {cuentas === null ? (
         <Esqueleto filas={2} />
       ) : cuentas.length === 0 ? (
         <p className="sub">{t("v2.f3b.sin_cuentas")}</p>
       ) : (
-        <table>
-          <tbody>
-            {cuentas.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <span className="fila" style={{ gap: 8, flexWrap: "nowrap" }}>
-                    <span className={`red ${RED[c.red][0]}`} aria-hidden="true">{RED[c.red][1]}</span>
-                    <span className="sr-only">{c.red}</span>
-                    <span className="[overflow-wrap:anywhere]">{c.usuario}</span>
-                  </span>
-                </td>
-                <td>{c.compartida && <span className="chip gris">{t("v2.f3b.compartida")}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="lista">
+          {cuentas.map((c) => (
+            <li key={c.id}>
+              <span className={`red ${RED[c.red][0]}`} aria-hidden="true">{RED[c.red][1]}</span>
+              <span className="sr-only">{c.red}</span>
+              <span className="crece [overflow-wrap:anywhere]">{c.usuario}</span>
+              {c.compartida && <span className="chip gris">{t("v2.f3b.compartida")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {alQuitarCheck && !clipper.en_prueba && (
+        <button type="button" className="btn btn-borde mt2 w-full" onClick={alQuitarCheck}>{t("v2.f3b.quitar_check")}</button>
       )}
     </>
   );
@@ -113,13 +107,13 @@ export function ClipFicha({ clipper, datos, alCerrar }: { clipper: FilaClipper; 
 
   // En un portal: el vidrio (backdrop-filter) de la tarjeta encerraría la capa «fixed» dentro de ella.
   return createPortal(
-    <div className="capa" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
+    <div className="capa lado" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
       <div ref={modal} className="ventana" role="dialog" aria-modal="true" aria-labelledby="clip-ficha-titulo">
         <h2 id="clip-ficha-titulo">
           <Scissors aria-hidden="true" />
           {clipper.nombre}
-          <button ref={cerrarRef} type="button" className="ml-auto grid h-[34px] w-[34px] place-items-center rounded-full border border-[var(--borde-fuerte)]" aria-label={t("v2.f3b.cerrar")} onClick={alCerrar}>
-            <X aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <button ref={cerrarRef} type="button" className="redondo cerrar" aria-label={t("v2.f3b.cerrar")} onClick={alCerrar}>
+            <X aria-hidden="true" />
           </button>
         </h2>
         <ClipFichaCuerpo
@@ -132,10 +126,6 @@ export function ClipFicha({ clipper, datos, alCerrar }: { clipper: FilaClipper; 
         />
         {quitado && <p role="status" className="sub mt-2">{t("v2.f3b.check_quitado")}</p>}
         {error && <p role="alert" className="aviso-caja mt-3">{error.codigo === "error_red" ? t("app.error_red") : error.mensaje}</p>}
-        <div className="fila mt-[18px]">
-          <span className="sp" />
-          <button type="button" className="btn btn-borde" onClick={alCerrar}>{t("v2.f3b.cerrar")}</button>
-        </div>
       </div>
     </div>,
     document.body,

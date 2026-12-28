@@ -1,5 +1,6 @@
 // F3b · pantalla Clippers (agente A3): filtros, KPIs, tabla y ficha como V.clippers y verClipper de la maqueta v2.
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { traducir, type ClaveTexto } from "@/i18n/textos";
@@ -39,8 +40,8 @@ describe("filtrarClippers", () => {
   });
 });
 
-// C4 (pasada visual, 375 px): «Bajo la meta» se iba sola a una segunda línea. Las pestañas van en una línea y, si no
-// caben, se desplazan en horizontal dentro de su tarjeta.
+// C4 (pasada visual, 375 px): «Bajo la meta» se iba sola a una segunda línea. La pieza `.tabs` (globals.css) las deja en una
+// línea y, si no caben, se desplaza en horizontal.
 describe("FiltrosClippers", () => {
   const pintar = () => renderToStaticMarkup(createElement(FiltrosClippers, { filtro: "todos", alFiltro: () => undefined }));
   it("las cuatro pestañas, la elegida marcada", () => {
@@ -50,8 +51,10 @@ describe("FiltrosClippers", () => {
   });
   it("en una sola línea, con desplazamiento horizontal y sin partir ninguna pestaña", () => {
     const h = pintar();
-    expect(h).toMatch(/<div class="[^"]*subrayadas[^"]*!flex-nowrap[^"]*overflow-x-auto[^"]*"/);
-    expect((h.match(/<button[^>]*class="[^"]*shrink-0[^"]*whitespace-nowrap/g) ?? []).length).toBe(4);
+    expect(h).toMatch(/^<div class="tabs"/);
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/\n\.tabs, \.pestanas \{[^}]*overflow-x: auto/);
+    expect(css).toMatch(/\n\.tabs > \*, [^{]*\{[^}]*white-space: nowrap/);
   });
 });
 
@@ -78,29 +81,31 @@ describe("ClipTabla", () => {
   const h = renderToStaticMarkup(createElement(ClipTabla, { datos, filas: datos.clippers, alVer: () => undefined }));
 
   it("tiene las columnas de la maqueta", () => {
-    for (const k of ["v2.f3b.col_clipper", "v2.f3b.col_cliente", "v2.f3b.col_cuentas", "v2.f3b.col_clips", "v2.f3b.col_trials", "v2.f3b.col_vistas", "v2.f3b.col_cobrar", "v2.f3b.col_estado"] as ClaveTexto[]) {
+    for (const k of ["d7.inicio.col_persona", "d7.inicio.col_videos", "d7.inicio.col_trials", "d7.inicio.col_vistas", "v2.f3b.col_cobrar", "v2.f3b.col_estado"] as ClaveTexto[]) {
       expect(h).toContain(`>${t(k)}</th>`);
     }
   });
 
-  it("pinta cada clipper con su cliente, metas del día, vistas, a cobrar y estado", () => {
+  it("pinta cada clipper con sus metas del día, vistas, a cobrar y estado", () => {
     expect(h).toContain("<b>Mateo</b>");
-    expect(h).toContain("John · Digital Guidance");
     expect(h).toContain("3 / 5");
     expect(h).toContain("4 / 10");
     expect(h).toContain("98.500");
     expect(h).toContain("$98,50");
     expect(h).toContain(`<span class="chip aviso">${t("v2.f3b.en_prueba")}</span>`);
     expect(h).toContain(`<span class="chip ok">${t("v2.f3b.con_check")}</span>`);
+    // Lo que le falta hoy: Lucía cumple; a Mateo, 2 vídeos y 6 Trial Reels; a Diego, 1 Trial Reel.
+    expect(h.match(/(Cumplida|Le faltan? \d+|Sin empezar)<\/span>/g)).toEqual(["Cumplida</span>", "Le faltan 8</span>", "Le falta 1</span>"]);
     expect((h.match(new RegExp(`>${t("v2.f3b.ver")}</button>`, "g")) ?? []).length).toBe(3);
   });
 
   // B8 (pasada visual, 375 px): las 9 columnas se apretaban en 320 px y el chip de la meta quedaba cortado.
-  it("en móvil la tabla tiene un ancho mínimo y se desplaza en su caja", () => {
-    expect(h).toMatch(/<div class="relative overflow-x-auto"><table class="[^"]*min-w-\[\d+px\]/);
+  it("en móvil cada fila es una ficha (.tabla) con el nombre de cada dato, dentro de una caja que se desplaza", () => {
+    expect(h).toMatch(/<div class="desliza relative"><table class="tabla">/);
+    expect(h).toContain(`data-t="${t("d7.inicio.col_videos")}"`);
   });
 
-  it("dice a lectores de pantalla si la meta se cumple (el chip solo lleva icono)", () => {
+  it("dice a lectores de pantalla si la meta se cumple (a la vista solo están los números)", () => {
     expect(h).toContain(t("v2.f3b.meta_ok"));
     expect(h).toContain(t("v2.f3b.meta_baja"));
   });
@@ -150,7 +155,7 @@ describe("pantalla /clippers", () => {
   it("ya no es la reserva: h1 a la vista (D.7), subtítulo y esqueleto mientras carga", () => {
     const h = renderToStaticMarkup(createElement(PaginaClippers));
     expect(h).toMatch(new RegExp(`<h1 id="titulo-pantalla">${t("v2.nav.clippers")}</h1>`));
-    expect(h).toContain(`<p class="sub">${t("v2.f3b.sub")}</p>`);
+    expect(h).toContain(`<p>${t("d7.inicio.clippers_sub")}</p>`);
     expect(h).not.toContain(t("pantalla.en_construccion"));
     expect(h).toMatch(/class="esqueleto/);
   });
