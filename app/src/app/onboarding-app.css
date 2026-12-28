@@ -3,7 +3,7 @@
   .cmb { --cm-ease: cubic-bezier(0.16, 1, 0.3, 1); min-height: calc(100dvh - 120px); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px 0; }
   .cm-card { width: min(100%, 540px); padding: clamp(24px, 5vw, 40px) clamp(18px, 5vw, 40px); border: 1px solid var(--borde); border-radius: 28px; animation: cm-entra 0.45s var(--cm-ease); }
   .cm-card.ancha { width: min(100%, 760px); }
-  .cm-title { font-size: clamp(1.5rem, 1.15rem + 1.6vw, 2.1rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
+  .cm-title { font-size: clamp(1.5rem, 1.15rem + 1.6vw, 2.1rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
   .cm-title:focus { outline: none; }
   .cm-help { color: var(--texto-2); font-size: 0.94rem; line-height: 1.5; }
   .cm-bullets { display: grid; gap: 10px; margin: 22px 0 24px; }

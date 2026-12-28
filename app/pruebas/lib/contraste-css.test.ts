@@ -1,5 +1,6 @@
 // Opción d) del prompt 25 (2026-12-11): contraste AA (4,5:1 para texto normal) de los colores que axe-core y la medida por
 // píxeles dieron por malos. Lee globals.css (solo lectura). Los fondos de referencia son los medidos en la app:
+// Con --fondo #dbe6f8 (D.7) ese punto sube a #acc5e8; se sigue midiendo con el de antes, que es más exigente.
 // #a8c3e8 es el punto más oscuro del fondo claro con bandera (5B.3), calculado de marca.css y bandera.webp en 6 ventanas (sale en 375×812).
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -31,6 +32,13 @@ const contraste = (a: RGB, b: RGB) => {
 /** Un color con transparencia encima de otro opaco. */
 const encima = (c: RGB, alfa: number, fondo: RGB): RGB => c.map((v, i) => v * alfa + fondo[i] * (1 - alfa)) as RGB;
 
+/** Un token con transparencia (rgb(r g b / a)) de ese modo, encima de un fondo opaco. */
+function alfa(modo: string, v: string, fondo: RGB): RGB {
+  const m = modo.match(new RegExp(`${v}: rgb\\((\\d+) (\\d+) (\\d+) / ([\\d.]+)\\)`));
+  if (!m) throw new Error(`falta ${v} con transparencia`);
+  return encima([+m[1], +m[2], +m[3]], +m[4], fondo);
+}
+
 /** Color de `propiedad` en una regla; si es var(--x), el token de ese modo. */
 function colorDe(selector: string, modo: string): RGB {
   const valor = regla(selector).match(/(?:^|[;\s])color:\s*([^;]+)/)?.[1].trim() ?? "";
@@ -47,8 +55,8 @@ describe("contraste AA en claro", () => {
     expect(contraste(rgb(token(CLARO, "--texto-2")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--enfasis")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
   });
-  it("--ok, --mal y --aviso sobre un panel (blanco al 55 %) en ese mismo punto", () => {
-    for (const v of ["--ok", "--mal", "--aviso"]) expect(contraste(rgb(token(CLARO, v)), encima([255, 255, 255], 0.55, FONDO_MAS_OSCURO)), v).toBeGreaterThanOrEqual(AA);
+  it("--ok, --mal y --aviso sobre un panel (--panel, leído del CSS) en ese mismo punto", () => {
+    for (const v of ["--ok", "--mal", "--aviso"]) expect(contraste(rgb(token(CLARO, v)), alfa(CLARO, "--panel", FONDO_MAS_OSCURO)), v).toBeGreaterThanOrEqual(AA);
   });
   it("chips verde (.chip.ok) y rojo (.chip.mal)", () => {
     expect(contraste(rgb(token(CLARO, "--ok")), rgb(token(CLARO, "--ok-suave")))).toBeGreaterThanOrEqual(AA);
@@ -65,8 +73,8 @@ describe("contraste AA en oscuro", () => {
     const color = colorDe('.dark .periodos button[aria-pressed="true"]', OSCURO);
     expect(contraste(color, rgb(token(OSCURO, "--primario-suave")))).toBeGreaterThanOrEqual(AA);
   });
-  it("números de los pasos (.paso i: blanco al 10 % sobre el panel más claro)", () => {
-    const fondo = encima([255, 255, 255], 0.1, encima([40, 54, 100], 0.4, rgb(token(OSCURO, "--fondo-2"))));
+  it("números de los pasos (.paso i: blanco al 10 % sobre --panel-2 encima de --panel)", () => {
+    const fondo = encima([255, 255, 255], 0.1, alfa(OSCURO, "--panel-2", alfa(OSCURO, "--panel", rgb(token(OSCURO, "--fondo-2")))));
     expect(contraste(colorDe(".dark .paso i", OSCURO), fondo)).toBeGreaterThanOrEqual(AA);
   });
 });
@@ -83,9 +91,8 @@ describe("contraste AA de la etiqueta «IG» (.red.ig, igual en claro y en oscur
 });
 
 describe.each([
-  // --panel es blanco al 55 % en claro y rgb(22 32 64) al 48 % en oscuro.
-  ["claro", CLARO, encima([255, 255, 255], 0.55, rgb(token(CLARO, "--fondo")))],
-  ["oscuro", OSCURO, encima([22, 32, 64], 0.48, rgb(token(OSCURO, "--fondo")))],
+  ["claro", CLARO, alfa(CLARO, "--panel", rgb(token(CLARO, "--fondo")))],
+  ["oscuro", OSCURO, alfa(OSCURO, "--panel", rgb(token(OSCURO, "--fondo")))],
 ] as const)("5B.2 · contraste AA de la marca en %s", (_modo, modo, panel) => {
   const de = (v: string) => rgb(token(modo, v));
   it("--texto sobre --fondo y blanco sobre el relleno --primario", () => {
@@ -94,6 +101,37 @@ describe.each([
   });
   it("--enfasis (el azul de letra) sobre --fondo, --panel y --primario-suave", () => {
     for (const fondo of [de("--fondo"), panel, de("--primario-suave")]) expect(contraste(de("--enfasis"), fondo)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe.each([
+  // El fondo con más luz: en claro, el punto más oscuro; en oscuro, la mancha azul (62 %) de marca.css sobre --fondo.
+  ["claro", CLARO, rgb("#a8c3e8")],
+  ["oscuro", OSCURO, encima([0, 112, 248], 0.62, rgb(token(OSCURO, "--fondo")))],
+] as const)("D.7 · colores y piezas de la maqueta en %s", (_modo, modo, fondo) => {
+  const de = (v: string) => rgb(token(modo, v));
+  const caja = alfa(modo, "--panel", fondo);
+  const mide = (letra: RGB, sobre: RGB, que: string) => expect(contraste(letra, sobre), que).toBeGreaterThanOrEqual(AA);
+  it("letra dentro de una caja, también al pasar el ratón (--sobre) y en --panel-2", () => {
+    for (const v of ["--texto", "--texto-2", "--texto-3", "--enfasis", "--ok", "--mal", "--aviso"])
+      for (const [n, f] of [["caja", caja], ["--sobre", alfa(modo, "--sobre", caja)], ["--panel-2", alfa(modo, "--panel-2", caja)], ["--solido", de("--solido")]] as const) mide(de(v), f, `${v} en ${n}`);
+  });
+  it("cada estado sobre su tinte, y el texto normal sobre cualquier tinte (franjas .aviso-fila)", () => {
+    for (const [v, s] of [["--ok", "--ok-suave"], ["--mal", "--mal-suave"], ["--aviso", "--aviso-suave"], ["--enfasis", "--primario-suave"], ["--morado", "--morado-suave"]]) {
+      mide(de(v), de(s), `${v} sobre ${s}`);
+      mide(de("--texto-3"), de(s), `--texto-3 sobre ${s}`);
+    }
+  });
+  it("menú: nombres y grupos sobre --menu; lo elegido, --activo-tx sobre --activo", () => {
+    const menu = alfa(modo, "--menu", fondo);
+    for (const v of ["--texto-2", "--texto-3"]) mide(de(v), menu, v);
+    mide(de("--texto"), alfa(modo, "--sobre", menu), "al pasar el ratón");
+    const [activo, letra] = modo === CLARO ? ["#0d1b46", "#ffffff"] : ["#ffffff", "#06142e"];
+    expect(modo).toContain(`--activo: ${activo === "#ffffff" ? "#fff" : activo}; --activo-tx: ${letra === "#ffffff" ? "#fff" : letra};`);
+    mide(rgb(letra), rgb(activo), "elegido");
+  });
+  it("la red social sobre el color de su cuenta (.redsoc)", () => {
+    for (const v of ["--c1", "--c2", "--c3", "--c4"]) mide(modo === CLARO ? [255, 255, 255] : de("--fondo"), de(v), v);
   });
 });
 

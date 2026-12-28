@@ -56,8 +56,8 @@ describe("5B.2 · los colores y las letras de la marca en globals.css", () => {
   const bloque = (s: string) => css.match(new RegExp(`(?:^|\\n)${s} \\{([^}]*)\\}`))![1];
   const COMUNES = { "--primario": "#006ae9", "--primario-2": "#0070f8" };
   it.each([
-    [":root", { ...COMUNES, "--fondo": "#cfdff6", "--solido": "#ffffff", "--texto": "#0b1a33", "--texto-2": "#3d4f6b", "--ok": "#097248", "--mal": "#b4232f", "--aviso": "#8a5a00", "--enfasis": "#004ba8" }],
-    ["\\.dark", { ...COMUNES, "--fondo": "#05080f", "--solido": "#0a1020", "--texto": "#eef2f8", "--ok": "#3ddc97", "--mal": "#ff6b81", "--aviso": "#f5b942", "--enfasis": "#4da3ff" }],
+    [":root", { ...COMUNES, "--fondo": "#dbe6f8", "--solido": "#ffffff", "--texto": "#0b1a33", "--texto-2": "#33445f", "--texto-3": "#405069", "--ok": "#06613c", "--mal": "#a71c28", "--aviso": "#774d00", "--c1": "#0062d6", "--c2": "#6d3fd1", "--c3": "#b8286f", "--c4": "#a34a00", "--enfasis": "#004ba8" }],
+    ["\\.dark", { ...COMUNES, "--fondo": "#05080f", "--solido": "#0a1020", "--texto": "#eef2f8", "--texto-2": "#b9c5e0", "--texto-3": "#9aa8ca", "--c1": "#4da3ff", "--c2": "#b794ff", "--c3": "#ff8fc0", "--c4": "#ffa05c", "--ok": "#3ddc97", "--mal": "#ff8595", "--aviso": "#f5b942", "--enfasis": "#4da3ff" }],
   ])("%s trae cada valor", (selector, valores) => {
     for (const [v, color] of Object.entries(valores)) expect(bloque(selector)).toContain(`${v}: ${color};`);
   });
