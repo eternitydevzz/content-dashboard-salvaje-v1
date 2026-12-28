@@ -62,7 +62,7 @@ export interface Trabajo extends Fila {
   progreso: number;
 }
 
-/** Respuesta de toda ruta larga: la interfaz sigue el progreso por /api/trabajos/:id/eventos (SSE). */
+/** Respuesta de toda ruta larga: la interfaz sigue el progreso leyendo /api/trabajos/:id. */
 export interface RespuestaTrabajo {
   trabajo_id: Ulid;
 }

@@ -52,7 +52,6 @@ function sembrar() {
     "clips/[id]/versiones": { id: clip },
     "estilos/[id]/video": { id: estilo },
     "trabajos/[id]": { id: trabajo },
-    "trabajos/[id]/eventos": { id: trabajo },
     "versiones/[id]/video": { id: version },
     "carruseles/[id]": { id: "NOEXISTE" },
   };
@@ -86,7 +85,7 @@ async function llamarGet(ruta: string, segmentos: Record<string, string>, conCoo
 describe("regla 3: los GET no escriben en actividad", () => {
   it("se encuentran las rutas GET del contrato (más de 25)", () => {
     expect(RUTAS.length).toBeGreaterThan(25);
-    expect(RUTAS).toEqual(expect.arrayContaining(["actividad", "marca", "publicaciones", "trabajos/[id]/eventos", "versiones/[id]/video"]));
+    expect(RUTAS).toEqual(expect.arrayContaining(["actividad", "marca", "publicaciones", "trabajos/[id]", "versiones/[id]/video"]));
   });
 
   it("control: la prueba ve los cambios (un PUT sí escribe en actividad) y los GET con datos dan 200", async () => {

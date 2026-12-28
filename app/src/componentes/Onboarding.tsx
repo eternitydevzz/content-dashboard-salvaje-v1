@@ -13,7 +13,7 @@ import { useIdioma } from "./Idioma";
 import { BotonReintentar, useFalloRed } from "./Conexion";
 import { anotarEntradaSinRed, avisarSesion, LogoMaestria, LogoPropio } from "./Cabecera";
 import { useCarga } from "./useCarga";
-import { AvisoFallo } from "./Estados";
+import { AvisoFallo, Cargando } from "./Estados";
 import { EnlacePideAcceso, guardarCodigoAcceso } from "./EqPedirAcceso";
 import { FormContrasenaInvitacion, FormUnirme, invitacionEnLaUrl, type TokensInvitacion } from "./Unirme";
 import type { ClaveTexto } from "@/i18n/textos";
@@ -519,7 +519,7 @@ export function PasoConexiones({ alTerminar }: { alTerminar: () => void }) {
         <button className="btn btn-borde mt-3" onClick={() => void cargar()}>{t("app.reintentar")}</button>
       </div>
     );
-  if (!lista) return <p className="sub" role="status">{t("app.cargando")}</p>;
+  if (!lista) return <Cargando />;
 
   const claude = lista.find((c) => c.servicio === "claude");
   const listoClaude = claude?.estado === "probada";

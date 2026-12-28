@@ -7,7 +7,6 @@ import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as lista from "@/app/api/trabajos/route";
 import * as uno from "@/app/api/trabajos/[id]/route";
-import * as eventos from "@/app/api/trabajos/[id]/eventos/route";
 import { colaDeLaApp } from "@/lib/trabajos";
 import type Database from "better-sqlite3";
 
@@ -29,14 +28,6 @@ beforeEach(async () => {
   const p = db.prepare("SELECT id persona_id FROM persona").get() as { persona_id: string };
   ids = { marca_id: f.marca_id, persona_id: p.persona_id };
 });
-
-async function leerEventos(r: Response): Promise<{ estado: string; progreso: number; paso: string }[]> {
-  const texto = await r.text(); // el flujo se cierra solo al llegar a hecho o fallido
-  return texto
-    .split("\n\n")
-    .filter((b) => b.startsWith("data: "))
-    .map((b) => JSON.parse(b.slice(6)));
-}
 
 describe("/api/trabajos", () => {
   it("lista vacía y exige sesión", async () => {
@@ -89,50 +80,5 @@ describe("/api/trabajos", () => {
     soltar();
     await cola.esperarVacia();
     expect(await leer()).toMatchObject({ estado: "hecho", paso: null });
-  });
-});
-
-describe("GET /api/trabajos/:id/eventos (SSE)", () => {
-  it("envía el progreso y se cierra solo al terminar", async () => {
-    const cola = colaDeLaApp(db);
-    cola.registrar("lento", { pesado: false }, async (_e, ctx) => {
-      await new Promise((r) => setTimeout(r, 30));
-      ctx.avisar(0.5, "a medias");
-      await new Promise((r) => setTimeout(r, 30));
-      return { ok: true };
-    });
-    const t = cola.encolar({ ...ids, tipo: "lento", entrada: {} });
-    const r = await eventos.GET(peticion("GET", `/api/trabajos/${t.id}/eventos`, { cookie }), params({ id: t.id }));
-    expect(r.headers.get("content-type")).toContain("text/event-stream");
-    const ev = await leerEventos(r);
-    expect(ev.some((e) => e.paso === "a medias" && e.progreso === 0.5)).toBe(true);
-    expect(ev.at(-1)).toMatchObject({ estado: "hecho", progreso: 1 });
-  });
-
-  it("un trabajo que ya terminó manda un solo evento final y cierra", async () => {
-    const cola = colaDeLaApp(db);
-    cola.registrar("rapido", { pesado: false }, async () => 1);
-    const t = cola.encolar({ ...ids, tipo: "rapido", entrada: {} });
-    await cola.esperarVacia();
-    const ev = await leerEventos(await eventos.GET(peticion("GET", `/api/trabajos/${t.id}/eventos`, { cookie }), params({ id: t.id })));
-    expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ estado: "hecho", progreso: 1 });
-  });
-
-  it("un trabajo fallido avisa como fallido (sin progreso negativo)", async () => {
-    const cola = colaDeLaApp(db);
-    cola.registrar("roto", { pesado: false }, async () => {
-      await new Promise((r) => setTimeout(r, 20));
-      throw new Error("se rompió");
-    });
-    const t = cola.encolar({ ...ids, tipo: "roto", entrada: {} });
-    const ev = await leerEventos(await eventos.GET(peticion("GET", `/api/trabajos/${t.id}/eventos`, { cookie }), params({ id: t.id })));
-    expect(ev.at(-1)).toMatchObject({ estado: "fallido" });
-    expect(ev.every((e) => e.progreso >= 0)).toBe(true);
-  });
-
-  it("404 si el trabajo no existe y 401 sin sesión", async () => {
-    expect((await eventos.GET(peticion("GET", "/api/trabajos/X/eventos", { cookie }), params({ id: "X" }))).status).toBe(404);
-    expect((await eventos.GET(peticion("GET", "/api/trabajos/X/eventos"), params({ id: "X" }))).status).toBe(401);
   });
 });

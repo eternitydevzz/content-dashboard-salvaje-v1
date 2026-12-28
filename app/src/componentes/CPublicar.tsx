@@ -27,7 +27,7 @@ interface Cuenta { id: string; red?: string; usuario: string; estado: string; ze
 interface Reciente { id: string; estado: string; tipo: string; version_id: string | null; carrusel_id?: string | null; cuenta_social_id: string; publicada_en: string | null; retirada_en?: string | null; creado_en: string; error: string | null; error_en?: string | null; reintentable: boolean; url?: string | null; vistas?: number | null; gancho?: string | null }
 interface ClipOpcion { id: string; bruto_id: string; inicio_s: number; fin_s: number; puntuacion?: number | null; estado?: string; gancho?: string | null; edicion_numero?: number | null; bruto_nombre?: string | null }
 interface VersionOpcion { id: string; formato: string; limpio: boolean; descripcion?: string | null }
-interface Hecha { id: string; estado: "pendiente" | "publicada"; zernio_post_id: string | null; url: string | null; avisos?: string[] }
+interface Hecha { id: string; estado: "pendiente" | "publicada" | "fallida"; zernio_post_id: string | null; url: string | null; avisos?: string[]; error?: string | null; error_en?: string | null }
 
 /** Esperas (ms) entre lecturas de una recién enviada: las mismas que ESPERAS_SEGUIMIENTO_MS del servidor (que no se puede importar aquí). */
 const ESPERAS_RELECTURA_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
@@ -184,10 +184,9 @@ export function CPublicar() {
       const p = r.error ? undefined : r.datos.publicaciones.find((x) => x.id === seguida.id);
       if (p && programadaPara(p)) return; // una programada no se sigue
       if (!p || p.estado === "pendiente") return esperar(vez + 1);
-      if (p.estado === "publicada") {
-        sonar("publicado", p.id);
-        setHecha((h) => (h?.id === p.id ? { ...h, estado: "publicada", url: p.url ?? h.url } : h));
-      }
+      const { estado } = p;
+      if (estado === "publicada") sonar("publicado", p.id);
+      if (estado === "publicada" || estado === "fallida") setHecha((h) => (h?.id === p.id ? { ...h, estado, url: p.url ?? h.url, error: p.error, error_en: p.error_en } : h));
       refrescarRecientes();
     };
     esperar(0);
@@ -768,8 +767,8 @@ export function CPublicar() {
         <div className="vidrio tarjeta flex flex-col gap-2" role="status">
           <h2 className="text-base font-bold">{t("c.pub_resultado")}</h2>
           <p>
-            <span className={`chip ${hecha.estado === "publicada" ? "ok" : "aviso"}`}>{t(`c.pub_estado_${hecha.estado}`)}</span>{" "}
-            {hecha.estado === "publicada" ? t("c.pub_ok_publicada") : t("c.pub_ok_pendiente")}
+            <span className={`chip ${estadoVisible(hecha).chip}`}>{t(`c.pub_estado_${hecha.estado}`)}</span>{" "}
+            {hecha.estado === "fallida" ? enIdioma(hecha.error ?? "", hecha.error_en, idioma) : t(hecha.estado === "publicada" ? "c.pub_ok_publicada" : "c.pub_ok_pendiente")}
           </p>
           {!!hecha.avisos?.length && (
             <div className="aviso-caja info" role="note">

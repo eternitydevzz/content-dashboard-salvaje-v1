@@ -12,6 +12,9 @@ vi.mock("@/componentes/Idioma", () => ({
 }));
 
 import { Cargando } from "@/componentes/Estados";
+import { FichaJugo, ListaJugos } from "@/componentes/JJugo";
+import { PasoConexiones } from "@/componentes/Onboarding";
+import { Bienvenida } from "@/componentes/OnboardingApp";
 
 const COMPONENTES = path.resolve(__dirname, "../../src/componentes");
 
@@ -33,10 +36,20 @@ describe("5B.5 · pantalla de carga de la marca", () => {
     });
   }
 
+  it("la bienvenida, el paso de conexiones y Jugo cargan con la pieza de la marca", () => {
+    const CARGA = '<p class="carga" role="status">Cargando…</p>';
+    for (const [nombre, el] of [
+      ["Bienvenida", createElement(Bienvenida)],
+      ["PasoConexiones", createElement(PasoConexiones, { alTerminar: () => undefined })],
+      ["ListaJugos", createElement(ListaJugos)],
+      ["FichaJugo", createElement(FichaJugo, { id: "J1" })],
+    ] as const) expect(renderToStaticMarkup(el), nombre).toContain(CARGA);
+  });
+
   it("ningún componente gira un icono por su cuenta y VSubir usa Cargando", () => {
     const conGiro = fs.readdirSync(COMPONENTES, { recursive: true, encoding: "utf8" })
       .filter((f) => f.endsWith(".tsx") && fs.readFileSync(path.join(COMPONENTES, f), "utf8").includes("animate-spin"));
     expect(conGiro).toEqual([]);
-    expect(fs.readFileSync(path.join(COMPONENTES, "VSubir.tsx"), "utf8")).toContain("<Cargando />");
+    expect(fs.readFileSync(path.join(COMPONENTES, "VSubir.tsx"), "utf8")).toContain('<span aria-hidden="true"><Cargando /></span>'); // la fase ya se anuncia debajo: aquí, solo a la vista
   });
 });

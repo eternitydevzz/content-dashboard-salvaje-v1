@@ -112,7 +112,7 @@ export function VSubir({ guion, alQuitarGuion, alAvance }: { guion: GuionDeSubid
           if (f && !ocupado) void subirArchivo(f);
         }}
       >
-        {ocupado ? <Cargando /> : <span className="icono" aria-hidden="true"><Upload /></span>}
+        {ocupado ? <span aria-hidden="true"><Cargando /></span> : <span className="icono" aria-hidden="true"><Upload /></span>}
         <b className="text-[17px]">{t("edi3.soltar")}</b>
         <span id="edi3-soltar-sub" className="sub">{t("edi3.soltar_sub")}</span>
       </button>

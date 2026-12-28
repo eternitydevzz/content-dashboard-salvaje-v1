@@ -1,5 +1,5 @@
 // Regla 2 del contrato (P8 de la matriz de A1): las rutas de cambio largas no esperan al trabajo: responden 202 con un
-// `trabajo_id` que existe en GET /api/trabajos/:id (con el tipo que toca), para seguir su progreso por /eventos.
+// `trabajo_id` que existe en GET /api/trabajos/:id (con el tipo que toca), para seguir su progreso.
 // Ligera: los motores apuntan a una raíz vacía (MCLIPS_RAIZ), así cada trabajo falla al momento sin ffmpeg ni Python;
 // aquí no se mira el resultado del trabajo, solo que la ruta responde 202 y que el trabajo existe y es suyo.
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";

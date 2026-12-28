@@ -13,6 +13,7 @@ import { normalizarUsuario, usuarioValido } from "@/lib/pantallas-b";
 import { llamar } from "@/lib/llamar";
 import { iniciarSonidos, Sfx, sonar } from "@/lib/sfx";
 import { EVENTO_LOGO, LogoMaestria } from "./Cabecera";
+import { Cargando } from "./Estados";
 import { useIdioma } from "./Idioma";
 import { ClaveRecuperacion, FormCuenta, Onboarding, PasoConexiones, PasoUbicacion } from "./Onboarding";
 
@@ -26,7 +27,6 @@ export function tocaOnboardingApp(s: { modo?: string; hay_cuenta?: boolean; sesi
 }
 
 export function Bienvenida() {
-  const { t } = useIdioma();
   const [vista, setVista] = useState<"cargando" | "app" | "clasica">("cargando");
   const [haySesion, setHaySesion] = useState(false);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function Bienvenida() {
       vivo = false;
     };
   }, []);
-  if (vista === "cargando") return <p className="sub" role="status">{t("app.cargando")}</p>;
+  if (vista === "cargando") return <Cargando />;
   if (vista === "clasica") return <Onboarding />;
   return <OnboardingApp haySesion={haySesion} alClasica={() => setVista("clasica")} />;
 }
@@ -112,7 +112,9 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
     const m = marcaApp({ nombre, tiene_logo: logoSubido, color: id === "nombre" ? (branding?.accent ?? null) : colorFinal });
     ponerMarca(elegido ? { ...m, logo: elegido, propia: true } : m, false);
     return () => {
-      if (elegido) URL.revokeObjectURL(elegido);
+      if (!elegido) return;
+      ponerMarca(m, false); // al salir del paso sin guardarlo, vuelve el logo guardado: el elegido ya no se puede leer
+      URL.revokeObjectURL(elegido);
     };
   }, [id, nombre, colorFinal, branding, logo, logoSubido, ponerMarca]);
 
