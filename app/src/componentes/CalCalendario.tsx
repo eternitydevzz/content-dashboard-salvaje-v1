@@ -2,10 +2,11 @@
 // D · Calendario: las publicaciones de tus cuentas en su día, por mes o por semana. Un color por cuenta (la leyenda es el
 // propio selector) y, al pulsar una, su ficha. En móvil los días van uno debajo de otro.
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Plus, X } from "lucide-react";
 import type { ClaveTexto } from "@/i18n/textos";
-import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
+import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, enlaceCrear, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
 import { llamar, type Resultado } from "@/lib/llamar";
 import type { PublicacionLista } from "@/lib/publicaciones";
 import { estadoVisible } from "@/lib/publicar-ui";
@@ -125,6 +126,7 @@ export function CalCalendario() {
             {dias.map((d) => {
               const k = clave(d);
               const suyas = deCadaDia.get(k) ?? [];
+              const crear = enlaceCrear(d, cuentaId);
               const vistas = abiertos.includes(k) ? suyas : suyas.slice(0, VISIBLES[vista]);
               return (
                 <li
@@ -152,6 +154,10 @@ export function CalCalendario() {
                   ))}
                   {suyas.length > vistas.length && (
                     <button type="button" className="btn btn-borde btn-peq" onClick={() => setAbiertos([...abiertos, k])}>{t("cal.mas", { n: suyas.length - vistas.length })}</button>
+                  )}
+                  {/* Ocupa todo el hueco libre del día: pulsar el hueco es pulsar el «+». */}
+                  {crear && (
+                    <Link href={crear} aria-label={t("cal.crear_dia", { dia: d.toLocaleDateString(local, { day: "numeric", month: "long" }) })} className="sub flex min-h-8 flex-1 items-end justify-end rounded-xl p-1 hover:text-[var(--enfasis)]"><Plus className="i14" /></Link>
                   )}
                 </li>
               );

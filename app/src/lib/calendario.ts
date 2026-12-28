@@ -53,3 +53,22 @@ export function aEntrada(p: PublicacionLista): EntradaCalendario {
     url: p.url,
   };
 }
+
+/** El mismo tope que al programar (prepararPublicacion). */
+const MAXIMO_DIAS = 60;
+
+/** D.3: `?fecha=` de Publicar (AAAA-MM-DDTHH:mm, hora local) si es futura y no pasa de 60 días; si no, "". */
+export function fechaDeEnlace(valor: string | null, ahora: Date = new Date()): string {
+  const d = new Date(valor ?? "");
+  if (Number.isNaN(d.getTime()) || valorFechaLocal(d) !== valor) return "";
+  return d > ahora && d.getTime() <= ahora.getTime() + MAXIMO_DIAS * 86_400_000 ? valor : "";
+}
+
+/** D.3: Publicar con ese día puesto: a las 9:00 o, si es hoy, a la siguiente hora en punto. null si ese día no se puede. */
+export function enlaceCrear(dia: Date, cuentaId: string, ahora: Date = new Date()): string | null {
+  const hoy = clave(dia) === clave(ahora);
+  const hora = hoy ? Math.min(ahora.getHours() + 1, 24) : 9;
+  const d = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), hora, hora === 24 ? -1 : 0);
+  const fecha = fechaDeEnlace(valorFechaLocal(d), ahora);
+  return fecha ? `/publicar?fecha=${encodeURIComponent(fecha)}${cuentaId && `&cuenta=${encodeURIComponent(cuentaId)}`}` : null;
+}

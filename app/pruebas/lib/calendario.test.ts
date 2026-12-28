@@ -1,6 +1,6 @@
 // D.2 · Calendario: la parte sin pantalla (semanas, días en hora local, colores por cuenta).
 import { afterEach, describe, expect, it } from "vitest";
-import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
+import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, enlaceCrear, fechaDeEnlace, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
 import type { PublicacionLista } from "@/lib/publicaciones";
 import { menuDe, enlacesDe, fueraDelRol } from "@/componentes/navegacion-v2";
 import { GRUPOS_NAVEGACION } from "@/componentes/navegacion";
@@ -88,5 +88,23 @@ describe("/calendario en los menús", () => {
       expect(enlacesDe(menuDe(rol)).some((e) => e.href === "/calendario"), rol).toBe(crea);
       expect(fueraDelRol(rol, "/calendario"), rol).toBe(!crea);
     }
+  });
+});
+
+describe("D.3: crear desde un día", () => {
+  const ahora = new Date(2026, 11, 9, 10, 20);
+  it("un día futuro lleva a Publicar a las 9:00, con la cuenta si hay una elegida; hoy, a la siguiente hora en punto", () => {
+    expect(enlaceCrear(new Date(2026, 11, 12), "A 1", ahora)).toBe("/publicar?fecha=2026-12-12T09%3A00&cuenta=A%201");
+    expect(enlaceCrear(new Date(2026, 11, 12), "", ahora)).toBe("/publicar?fecha=2026-12-12T09%3A00");
+    expect(enlaceCrear(new Date(2026, 11, 9), "", ahora)).toBe("/publicar?fecha=2026-12-09T11%3A00");
+    expect(enlaceCrear(new Date(2026, 11, 9), "", new Date(2026, 11, 9, 23, 20))).toBe("/publicar?fecha=2026-12-09T23%3A59");
+  });
+  it("un día pasado, o a más de 60 días, no ofrece crear", () => {
+    expect(enlaceCrear(new Date(2026, 11, 8), "", ahora)).toBeNull();
+    expect(enlaceCrear(new Date(2027, 1, 20), "", ahora)).toBeNull();
+  });
+  it("fechaDeEnlace: solo una fecha futura bien escrita y dentro de 60 días; lo demás, vacío", () => {
+    expect(fechaDeEnlace("2026-12-12T09:00", ahora)).toBe("2026-12-12T09:00");
+    for (const mala of [null, "", "2026-12-09T10:20", "2026-12-01T09:00", "2027-03-01T09:00", "2026-12-32T09:00", "2026-12-12", "mañana"]) expect(fechaDeEnlace(mala, ahora), String(mala)).toBe("");
   });
 });

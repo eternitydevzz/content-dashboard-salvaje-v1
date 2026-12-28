@@ -172,3 +172,17 @@ describe("Calendario · ver", () => {
     expect(ids()).toEqual(["P1"]);
   });
 });
+
+describe("Calendario · crear (D.3)", () => {
+  it("el «+» de un día lleva a Publicar con la fecha y la cuenta elegida; un día pasado no lo tiene", async () => {
+    await pintar([]);
+    await listo();
+    const mas = (k: string) => dia(k).querySelector("a");
+    expect(mas("2026-12-12")!.getAttribute("href")).toBe("/publicar?fecha=2026-12-12T09%3A00");
+    expect(mas("2026-12-12")!.getAttribute("aria-label")).toContain("12");
+    expect(mas("2026-12-09")!.getAttribute("href")).toBe("/publicar?fecha=2026-12-09T11%3A00");
+    expect(mas("2026-12-08")).toBeNull();
+    await pulsar(boton("@dos"));
+    expect(mas("2026-12-12")!.getAttribute("href")).toBe("/publicar?fecha=2026-12-12T09%3A00&cuenta=A2");
+  });
+});

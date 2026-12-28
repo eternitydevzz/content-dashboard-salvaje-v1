@@ -12,6 +12,7 @@ import type { VistaPrevia } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { enIdioma } from "@/lib/errores-ui";
 import { cuentaElegida, clavePedido, cuerpoVistaPrevia, estadoVisible, puedeConfirmar, seleccionInicial, etiquetaVersion, etiquetaClip, urlVideoVersion, buscarClipDeVersion, etiquetaVersionReserva, textoIdioma, claveReintento, ofreceReintento, ofreceMarcarBorrada, enlaceVersionRoto, primeraHoraValida, valorFechaLocal, avisosIdioma, tipoInicial, contarHashtags, MAX_HASHTAGS, programadaPara, pasoPublicar, clipsVisibles, destinoAccionZernio } from "@/lib/publicar-ui";
+import { fechaDeEnlace } from "@/lib/calendario";
 import { indicesDeClips, numerosDeEdicion, minutosSegundos } from "@/lib/pantallas-b";
 import { ArrowRight, CalendarClock, ChevronRight, Citrus, ExternalLink, Eye, Film, FlaskConical, RotateCw, ScrollText, Send, Trash2 } from "lucide-react";
 import { iniciarSonidos, sonar } from "@/lib/sfx";
@@ -145,9 +146,10 @@ export function CPublicar() {
   }, [versionId, sinDescripcion]);
   // null = sin tocar: se usa el tipo por defecto de la cuenta elegida (tipoInicial). Al tocarlo, manda lo elegido.
   const [tipoAMano, setTipo] = useState<"trial" | "normal" | null>(null);
-  const [programada, setProgramada] = useState("");
+  // D.3: el Calendario enlaza con ?fecha=; una pasada o mal escrita se ignora.
+  const [programada, setProgramada] = useState(() => fechaDeEnlace(params.get("fecha")));
   // «Programar» enseña el selector de fecha; «Publicar ahora» lo quita y pide la vista previa sin hora.
-  const [conFecha, setConFecha] = useState(false);
+  const [conFecha, setConFecha] = useState(!!programada);
   const [verRecientes, setVerRecientes] = useState(20);
   // Front fácil P: el paso que se enseña. Con ?version= o ?carrusel= ya hay vídeo: se empieza en «Cuenta y texto».
   const [pasoVisto, setPasoVisto] = useState(() => (inicial.versionId || inicial.carruselId ? 2 : 1));
