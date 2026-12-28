@@ -304,6 +304,16 @@ export async function publicarImagenSuelta(
   return zernio.crearPublicacion({ cuentaId: p.cuentaId, texto: p.texto, imagenes: [url], trial: null, claveIdempotencia: p.claveIdempotencia, programadaPara: p.programadaPara });
 }
 
+/** La fecha de una programada: legible, futura y como mucho a 60 días (al programar y al moverla). */
+function fechaProgramada(valor: unknown, ahora: Date): Date {
+  const programada = typeof valor === "string" ? new Date(valor) : new Date(NaN);
+  if (Number.isNaN(programada.getTime())) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar no es válida (usa el formato 2026-12-31T18:00:00Z).", 400, { mensaje_en: "The scheduling date is not valid (use the format 2026-12-31T18:00:00Z).", campo: "programada_para" });
+  if (programada.getTime() <= ahora.getTime()) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar ya pasó.", 400, { mensaje_en: "The scheduling date has already passed.", campo: "programada_para" });
+  // El mismo tope que el central (publicacion_proteger, 20261230000100).
+  if (programada.getTime() > ahora.getTime() + 60 * 24 * 60 * MIN) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar no puede pasar de 60 días desde hoy.", 400, { mensaje_en: "The scheduling date cannot be more than 60 days from today.", campo: "programada_para" });
+  return programada;
+}
+
 /** Valida el pedido, las reglas, el archivo y que esté la clave de Zernio. No escribe nada. */
 export function prepararPublicacion(
   db: Database.Database,
@@ -354,11 +364,7 @@ export function prepararPublicacion(
   }
   let programada: Date | null = null;
   if (cuerpo.programada_para !== undefined && cuerpo.programada_para !== null && cuerpo.programada_para !== "") {
-    programada = typeof cuerpo.programada_para === "string" ? new Date(cuerpo.programada_para) : new Date(NaN);
-    if (Number.isNaN(programada.getTime())) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar no es válida (usa el formato 2026-12-31T18:00:00Z).", 400, { mensaje_en: "The scheduling date is not valid (use the format 2026-12-31T18:00:00Z).", campo: "programada_para" });
-    if (programada.getTime() <= ahora.getTime()) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar ya pasó.", 400, { mensaje_en: "The scheduling date has already passed.", campo: "programada_para" });
-    // El mismo tope que el central (publicacion_proteger, 20261230000100).
-    if (programada.getTime() > ahora.getTime() + 60 * 24 * 60 * MIN) throw new ErrorApiLocal("datos_invalidos", "La fecha para programar no puede pasar de 60 días desde hoy.", 400, { mensaje_en: "The scheduling date cannot be more than 60 days from today.", campo: "programada_para" });
+    programada = fechaProgramada(cuerpo.programada_para, ahora);
   }
 
   const cuenta = db
@@ -1287,4 +1293,94 @@ export function marcarBorrada(db: Database.Database, marca_id: string, id: strin
   const t = ahoraIso();
   db.prepare("UPDATE publicacion SET retirada_en = ?, actualizado_en = ? WHERE id = ? AND retirada_en IS NULL").run(t, t, id);
   return filasPublicacion(db, marca_id, { limite: 1, id })[0] ?? null;
+}
+
+const noMovible = () =>
+  new ErrorApiLocal("no_movible", "Solo se puede cambiar la hora de una publicación programada que aún no ha salido.", 409, { mensaje_en: "Only a scheduled post that has not gone out yet can be moved." });
+const yaMovida = () =>
+  new ErrorApiLocal("ya_movida", "Esa publicación ya se había movido a otra hora. No he cambiado nada: mira su hora de ahora.", 409, { mensaje_en: "That post had already been moved to another time. I changed nothing: check its current time." });
+
+/**
+ * D.4: cambia la hora de una programada en Zernio (el mismo post: nunca cancela ni vuelve a enviar) y, solo si Zernio lo
+ * acepta, aquí y en el central. `antes`: la hora que veía la persona; si ya es otra, no se toca nada.
+ * Antes de cambiar se comprueba que en Zernio sigue «scheduled»: cambiar una fallida allí la volvería a enviar.
+ */
+export async function moverProgramada(
+  db: Database.Database,
+  ids: { marca_id: string; persona_id: string },
+  id: string,
+  cuerpo: Record<string, unknown>,
+  opciones: { soloPropias?: boolean; tokenCentral?: string | null } = {},
+): Promise<{ publicacion: PublicacionLista; avisos: string[]; avisos_en: string[] }> {
+  const ahora = new Date();
+  const p = db
+    .prepare(
+      `SELECT p.persona_id, p.estado, p.tipo, p.version_id, p.zernio_post_id, p.publicada_en, p.error_id, e.texto AS error, c.id AS cuenta_id, c.usuario, v.huella_dhash
+         FROM publicacion p JOIN cuenta_social c ON c.id = p.cuenta_social_id AND c.eliminado_en IS NULL
+         LEFT JOIN version v ON v.id = p.version_id LEFT JOIN error_app e ON e.id = p.error_id
+        WHERE p.id = ? AND p.marca_id = ? AND p.eliminado_en IS NULL`,
+    )
+    .get(id, ids.marca_id) as
+    | { persona_id: string; estado: string; tipo: string; version_id: string | null; zernio_post_id: string | null; publicada_en: string | null; error_id: string | null; error: string | null; cuenta_id: string; usuario: string; huella_dhash: string | null }
+    | undefined;
+  // En duda = sin id de Zernio (esDudosa): no se sabe si llegó, así que no hay post seguro que cambiar.
+  if (!p || p.estado !== "pendiente" || esDudosa(p) || p.error_id || !p.zernio_post_id || !p.publicada_en || Date.parse(p.publicada_en) <= ahora.getTime()) throw noMovible();
+  if (opciones.soloPropias && p.persona_id !== ids.persona_id) {
+    throw new ErrorApiLocal("sin_permiso", "Solo puedes mover tus publicaciones.", 403, { mensaje_en: "You can only move your own posts." });
+  }
+  const nueva = fechaProgramada(cuerpo.programada_para, ahora);
+  if (typeof cuerpo.antes === "string" && Date.parse(cuerpo.antes) !== Date.parse(p.publicada_en)) throw yaMovida();
+  if (enVuelo.has(id)) throw new ErrorApiLocal("en_envio", "Esa publicación se está enviando ahora mismo. Espera a que termine.", 409, { mensaje_en: EN_ENVIO_EN });
+  exigirClaveZernio(db, ids.marca_id, simulando());
+
+  const postId = p.zernio_post_id;
+  const misma = (iso: string | undefined, d: Date) => Date.parse(iso ?? "") === d.getTime();
+  /** Solo si sigue como estaba: mientras se hablaba con Zernio, el lector horario ha podido marcarla publicada o fallida. */
+  const guardar = (cuando: Date) => {
+    const r = db.prepare("UPDATE publicacion SET publicada_en = ?, actualizado_en = ? WHERE id = ? AND estado = 'pendiente' AND publicada_en = ?").run(cuando.toISOString(), ahoraIso(), id, p.publicada_en);
+    if (!r.changes) throw noMovible();
+    alQuedarProgramada(db, id);
+  };
+  const fallar = (e: unknown, sinSaber = false): never => {
+    if (!(e instanceof ErrorIntegracion)) throw e;
+    registrarError(db, { ...ids, sitio: "publicar.mover", texto: `${e.codigo}${e.status ? ` (${e.status})` : ""}: ${e.detalle ?? e.message}` });
+    const es = sinSaber ? " No sé si Zernio llegó a cambiarla: míralo en Zernio, o vuelve a moverla (lo compruebo antes)." : " Sigue a su hora de antes.";
+    const en = sinSaber ? " I don't know whether Zernio changed it: check in Zernio, or move it again (I check first)." : " It keeps its previous time.";
+    throw new ErrorApiLocal(e.codigo === "sin_conexion" ? "sin_conexion" : "no_movida", e.message + es, e.codigo === "sin_conexion" ? 503 : 502, {
+      mensaje_en: (e.mensaje_en ?? "Zernio could not change the time.") + en,
+      accion: accionDeCodigoZernio(e.codigo) ?? undefined,
+    });
+  };
+
+  enVuelo.add(id);
+  try {
+    const equipo = await publicacionesDelEquipo(db, p.cuenta_id, { tokenCentral: opciones.tokenCentral });
+    const zernio = crearClienteZernio({ clave: () => leerSecreto(db, ids.marca_id, "zernio"), simular: simulando() });
+    const post = await zernio.obtenerPublicacion(postId).catch(fallar);
+    if (post?.status !== "scheduled") throw noMovible();
+    if (post.scheduledFor && !misma(post.scheduledFor, new Date(p.publicada_en))) {
+      guardar(new Date(post.scheduledFor)); // la movieron en Zernio: aquí se pone la hora de verdad
+      throw yaMovida();
+    }
+    const { avisos, avisos_en } = comprobarReglas(db, {
+      cuenta: { id: p.cuenta_id, usuario: p.usuario },
+      version: p.version_id ? { id: p.version_id, huella_dhash: p.huella_dhash } : null,
+      tipo: p.tipo,
+      momento: nueva,
+      excluir: id,
+      externas: equipo.externas,
+    });
+    try {
+      await zernio.reprogramarPublicacion({ postId, programadaPara: nueva.toISOString() });
+    } catch (e) {
+      // Sin respuesta clara (corte, 5xx): se mira cómo quedó en Zernio. Nunca se repite el cambio solo.
+      const incierto = e instanceof ErrorIntegracion && (e.status === null || e.status >= 500);
+      const quedo = incierto ? await zernio.obtenerPublicacion(postId).catch(() => null) : null;
+      if (!misma(quedo?.scheduledFor, nueva)) fallar(e, incierto && !quedo?.scheduledFor);
+    }
+    guardar(nueva);
+    return { publicacion: filasPublicacion(db, ids.marca_id, { limite: 1, id })[0], avisos: [...avisos, ...equipo.avisos], avisos_en: [...avisos_en, ...equipo.avisos_en] };
+  } finally {
+    enVuelo.delete(id);
+  }
 }

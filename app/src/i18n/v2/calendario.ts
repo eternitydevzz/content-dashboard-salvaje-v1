@@ -23,6 +23,14 @@ export const es = {
   "cal.cuenta": "Cuenta",
   "cal.hora": "Fecha y hora",
   "cal.estado": "Estado",
+  "cal.nueva_hora": "Nueva fecha y hora",
+  "cal.cambiar": "Cambiar la hora",
+  "cal.pasar": "Pasar de {de} a {a}",
+  "cal.confirmar": "Sí, cambiarla",
+  "cal.cambiando": "Cambiando…",
+  "cal.no_cambiar": "Cancelar",
+  "cal.cambiada": "Hora cambiada: ahora sale el {a}.",
+  "a5.act.publicacion_mover": "Cambiar la hora de una publicación programada",
 };
 
 export const en: Record<keyof typeof es, string> = {
@@ -49,4 +57,12 @@ export const en: Record<keyof typeof es, string> = {
   "cal.cuenta": "Account",
   "cal.hora": "Date and time",
   "cal.estado": "Status",
+  "cal.nueva_hora": "New date and time",
+  "cal.cambiar": "Change the time",
+  "cal.pasar": "Move from {de} to {a}",
+  "cal.confirmar": "Yes, change it",
+  "cal.cambiando": "Changing…",
+  "cal.no_cambiar": "Cancel",
+  "cal.cambiada": "Time changed: it now goes out on {a}.",
+  "a5.act.publicacion_mover": "Change the time of a scheduled post",
 };

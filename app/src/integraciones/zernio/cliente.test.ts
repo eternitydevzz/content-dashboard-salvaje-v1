@@ -14,6 +14,7 @@ import crearPostTiktok from './grabadas/crear-post-tiktok.json';
 import crearPostYoutube from './grabadas/crear-post-youtube.json';
 import crearPostFacebook from './grabadas/crear-post-facebook.json';
 import crearPostProgramada from './grabadas/crear-post-programada.json';
+import reprogramarPost from './grabadas/reprogramar-post.json';
 import listarPosts from './grabadas/listar-posts.json';
 import analiticas from './grabadas/analiticas.json';
 import error401 from './grabadas/error-401.json';
@@ -548,5 +549,27 @@ describe('Zernio · modo simulado: el enlace es el de su red', () => {
     const c = crearClienteZernio({ simular: true });
     const { postId } = await c.crearPublicacion({ ...base, videoUrl: undefined, imagenes: ['https://x/1.jpg'] });
     expect((await c.obtenerPublicacion(postId!))?.platforms?.[0].platformPostUrl).toMatch(/instagram\.com\/p\//);
+  });
+});
+
+describe('Zernio · cambiar la hora de una programada (D.4)', () => {
+  const hora = reprogramarPost.cuerpo.scheduledFor;
+  it('una sola llamada, PATCH /v2/posts/{postId}, solo con scheduledFor (nunca publishNow)', async () => {
+    const { c, llamadas } = cliente(() => reprogramarPost);
+    await expect(c.reprogramarPublicacion({ postId: 'P/1', programadaPara: hora })).resolves.toBeUndefined();
+    expect(llamadas.map((l) => `${l.metodo} ${l.url.href}`)).toEqual(['PATCH https://api.zernio.com/v2/posts/P%2F1']);
+    expect(llamadas[0].cuerpo).toEqual({ scheduledFor: hora });
+  });
+  it('si Zernio dice que no, lanza con su motivo; no lo reintenta', async () => {
+    const { c, llamadas } = cliente(() => ({ _origen: 'prueba', status: 400, cuerpo: { error: { code: 'invalid_resource_state', message: 'The post is publishing.' } } }));
+    await expect(c.reprogramarPublicacion({ postId: 'P1', programadaPara: hora })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('The post is publishing.') });
+    expect(llamadas).toHaveLength(1);
+  });
+  it('si responde 200 con otra hora, no se da por cambiada', async () => {
+    const { c } = cliente(() => reprogramarPost);
+    await expect(c.reprogramarPublicacion({ postId: 'P1', programadaPara: '2027-01-01T10:00:00.000Z' })).rejects.toMatchObject({ codigo: 'respuesta_rara', status: null });
+  });
+  it('en simulación no sale a internet', async () => {
+    await expect(crearClienteZernio({ simular: true }).reprogramarPublicacion({ postId: 'P1', programadaPara: '2027-01-01T10:00:00.000Z' })).resolves.toBeUndefined();
   });
 });

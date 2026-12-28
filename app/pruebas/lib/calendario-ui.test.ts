@@ -186,3 +186,109 @@ describe("Calendario · crear (D.3)", () => {
     expect(mas("2026-12-12")!.getAttribute("href")).toBe("/publicar?fecha=2026-12-12T09%3A00&cuenta=A2");
   });
 });
+
+describe("Calendario · mover una programada (D.4)", () => {
+  const programada = () => pub("P1", new Date(2026, 11, 12, 18, 0), { estado: "pendiente" });
+  const cambios = () => llamadas.filter((l) => l.metodo !== "GET");
+  const dialogo = () => document.querySelector("[role=dialog]")!;
+  const texto = (d: Date) => d.toLocaleString("es-ES", { dateStyle: "full", timeStyle: "short" });
+  const abrir = () => pulsar(caja.querySelector("[data-publicacion=P1]"));
+  async function proponer(valor: string) {
+    const campo = dialogo().querySelector<HTMLInputElement>("input[type=datetime-local]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, valor);
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await pulsar(boton(ES("cal.cambiar"), dialogo()));
+  }
+  async function arrastrar(a: string) {
+    const datos = new Map<string, string>();
+    const suceso = (tipo: string) => Object.assign(new Event(tipo, { bubbles: true, cancelable: true }), { dataTransfer: { setData: (k: string, v: string) => datos.set(k, v), getData: (k: string) => datos.get(k) ?? "" } });
+    let admite = false;
+    await act(async () => {
+      caja.querySelector("[data-publicacion=P1]")!.dispatchEvent(suceso("dragstart"));
+      admite = !dia(a).dispatchEvent(suceso("dragover"));
+      if (admite) dia(a).dispatchEvent(suceso("drop"));
+    });
+    return admite;
+  }
+
+  it("desde la ficha: pide confirmar «Pasar de X a Y» y solo entonces envía UN cambio, con la hora que se veía; luego recarga", async () => {
+    const p = programada();
+    await pintar([p], { responder: (l) => {
+      if (l.metodo !== "PATCH") return undefined;
+      p.publicada_en = (l.cuerpo as { programada_para: string }).programada_para;
+      return json({ publicacion: p, avisos: ["Ojo: 40 minutos"], avisos_en: ["Mind: 40 minutes"] });
+    } });
+    await listo();
+    await abrir();
+    await proponer("2026-12-15T09:30");
+    expect(dialogo().textContent).toContain(ES("cal.pasar", { de: texto(new Date(2026, 11, 12, 18)), a: texto(new Date(2026, 11, 15, 9, 30)) }));
+    expect(cambios()).toEqual([]);
+    await pulsar(boton(ES("cal.confirmar"), dialogo()));
+    await esperar(() => caja.querySelector('[data-dia="2026-12-15"] [data-publicacion=P1]'), "la publicación en su día nuevo");
+    expect(cambios().map((l) => [l.metodo, l.url.pathname, l.cuerpo])).toEqual([["PATCH", "/api/publicaciones/P1", { programada_para: new Date(2026, 11, 15, 9, 30).toISOString(), antes: new Date(2026, 11, 12, 18).toISOString() }]]);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(caja.querySelector("[role=status]")!.textContent).toContain("Ojo: 40 minutos");
+  });
+
+  it("«Cancelar» no envía nada", async () => {
+    await pintar([programada()]);
+    await listo();
+    await abrir();
+    await proponer("2026-12-15T09:30");
+    await pulsar(boton(ES("cal.no_cambiar"), dialogo()));
+    expect(dialogo().querySelector("input[type=datetime-local]")).not.toBeNull();
+    expect(cambios()).toEqual([]);
+  });
+
+  it("arrastrar a otro día propone la misma hora y pide confirmar; a un día pasado no se puede soltar", async () => {
+    await pintar([programada()]);
+    await listo();
+    expect(await arrastrar("2026-12-08")).toBe(false);
+    expect(await arrastrar("2026-12-20")).toBe(true);
+    expect(dialogo().textContent).toContain(ES("cal.pasar", { de: texto(new Date(2026, 11, 12, 18)), a: texto(new Date(2026, 11, 20, 18)) }));
+    expect(cambios()).toEqual([]);
+  });
+
+  it("si falla, se queda donde estaba y se ve el motivo", async () => {
+    await pintar([programada()], { responder: (l) => (l.metodo === "PATCH" ? json({ error: { codigo: "no_movida", mensaje: "Zernio no la ha cambiado: motivo" } }, 502) : undefined) });
+    await listo();
+    await abrir();
+    await proponer("2026-12-15T09:30");
+    await pulsar(boton(ES("cal.confirmar"), dialogo()));
+    await esperar(() => dialogo().querySelector("[role=alert]"), "el motivo");
+    expect(dialogo().querySelector("[role=alert]")!.textContent).toContain("motivo");
+    expect(dia("2026-12-12").querySelector("[data-publicacion=P1]")).not.toBeNull();
+    expect(cambios()).toHaveLength(1);
+  });
+
+  it("si otra persona ya la movió: avisa, recarga y no lo vuelve a enviar", async () => {
+    const p = programada();
+    await pintar([p], { responder: (l) => {
+      if (l.metodo !== "PATCH") return undefined;
+      p.publicada_en = new Date(2026, 11, 18, 12).toISOString();
+      return json({ error: { codigo: "ya_movida", mensaje: "Ya se había movido" } }, 409);
+    } });
+    await listo();
+    await abrir();
+    await proponer("2026-12-15T09:30");
+    await pulsar(boton(ES("cal.confirmar"), dialogo()));
+    await esperar(() => caja.querySelector('[data-dia="2026-12-18"] [data-publicacion=P1]'), "su día de verdad");
+    expect(caja.querySelector("[role=alert]")!.textContent).toContain("Ya se había movido");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(cambios()).toHaveLength(1);
+  });
+
+  it("una publicada, una programada cuya hora ya pasó o la de una cuenta quitada no se pueden mover", async () => {
+    await pintar([pub("P1", new Date(2026, 11, 8, 9)), pub("P2", new Date(2026, 11, 9, 9), { estado: "pendiente" }), pub("P3", new Date(2026, 11, 12, 9), { estado: "pendiente", cuenta_social_id: "VIEJA" })]);
+    await listo();
+    for (const id of ["P1", "P2", "P3"]) {
+      const b = caja.querySelector(`[data-publicacion=${id}]`)!;
+      expect(b.getAttribute("draggable"), id).not.toBe("true");
+      await pulsar(b);
+      expect(dialogo().querySelector("input"), id).toBeNull();
+      await pulsar(boton(ES("cal.cerrar"), dialogo()));
+    }
+  });
+});

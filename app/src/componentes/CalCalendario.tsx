@@ -1,6 +1,6 @@
 "use client";
 // D · Calendario: las publicaciones de tus cuentas en su día, por mes o por semana. Un color por cuenta (la leyenda es el
-// propio selector) y, al pulsar una, su ficha. En móvil los días van uno debajo de otro.
+// propio selector) y, al pulsar una, su ficha. Una programada se mueve desde la ficha o arrastrándola, siempre confirmando. En móvil los días van uno debajo de otro.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -9,11 +9,11 @@ import type { ClaveTexto } from "@/i18n/textos";
 import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, enlaceCrear, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
 import { llamar, type Resultado } from "@/lib/llamar";
 import type { PublicacionLista } from "@/lib/publicaciones";
-import { estadoVisible } from "@/lib/publicar-ui";
+import { avisosIdioma, estadoVisible, valorFechaLocal } from "@/lib/publicar-ui";
 import { AvisoFallo, Cargando, Vacio } from "./Estados";
 import { useIdioma } from "./Idioma";
 import { leerCarga, useCarga, type Carga } from "./useCarga";
-import { useVentanaModal } from "./useVentanaModal";
+import { enfocarAlMontar, useVentanaModal } from "./useVentanaModal";
 
 interface Cuenta { id: string; usuario: string }
 type Pagina = { publicaciones: PublicacionLista[]; siguiente: string | null };
@@ -58,7 +58,9 @@ export function CalCalendario() {
   const [dia, setDia] = useState(() => new Date());
   const [cuentaId, setCuentaId] = useState("");
   const [abiertos, setAbiertos] = useState<string[]>([]);
-  const [ficha, setFicha] = useState<EntradaCalendario | null>(null);
+  const [ficha, setFicha] = useState<{ e: EntradaCalendario; propuesta: Date | null } | null>(null);
+  /** Lo que pasó al mover la última: se dice encima del calendario, que se recarga. */
+  const [aviso, setAviso] = useState<{ texto: string; mal: boolean } | null>(null);
 
   const esMes = vista === "mes";
   const dias = esMes ? semanasDelMes(dia.getFullYear(), dia.getMonth()).flat() : diasDeLaSemana(dia);
@@ -78,6 +80,19 @@ export function CalCalendario() {
   const vacio = !dias.some((d) => delMes(d) && deCadaDia.has(clave(d)));
 
   const hora = (e: EntradaCalendario) => new Date(e.cuando).toLocaleTimeString(local, { hour: "2-digit", minute: "2-digit" });
+  const movible = (e: EntradaCalendario) => e.estado === "programada" && Date.parse(e.cuando) > Date.now() && indice.has(e.cuenta_social_id);
+  /** Soltar una programada en otro día: la misma hora, y la ficha pide confirmarlo. */
+  function soltar(id: string, d: Date) {
+    const e = entradas.find((x) => x.id === id);
+    if (!e || !movible(e)) return;
+    const h = new Date(e.cuando);
+    if (clave(h) !== clave(d)) setFicha({ e, propuesta: new Date(d.getFullYear(), d.getMonth(), d.getDate(), h.getHours(), h.getMinutes()) });
+  }
+  function terminar(texto: string, mal: boolean) {
+    setFicha(null);
+    setAviso({ texto, mal });
+    void recargar();
+  }
   const titulo = esMes ? dia.toLocaleDateString(local, { month: "long", year: "numeric" }) : `${dias[0].toLocaleDateString(local, { day: "numeric", month: "short" })} – ${ultimo.toLocaleDateString(local, { day: "numeric", month: "short", year: "numeric" })}`;
   const mover = (n: 1 | -1) => setDia(esMes ? new Date(dia.getFullYear(), dia.getMonth() + n, 1) : new Date(dia.getFullYear(), dia.getMonth(), dia.getDate() + 7 * n));
 
@@ -113,6 +128,8 @@ export function CalCalendario() {
         )}
       </div>
 
+      {aviso && <p key={aviso.texto} role={aviso.mal ? "alert" : "status"} tabIndex={-1} ref={enfocarAlMontar} className={`aviso-caja [overflow-wrap:anywhere] ${aviso.mal ? "" : "info"}`}>{aviso.texto}</p>}
+
       {cuentas.carga.cargando || carga.cargando ? (
         <Cargando />
       ) : cuentas.carga.fallo ? (
@@ -132,6 +149,8 @@ export function CalCalendario() {
                 <li
                   key={k}
                   data-dia={k}
+                  onDragOver={(ev) => k >= clave(new Date()) && ev.preventDefault()}
+                  onDrop={(ev) => { ev.preventDefault(); soltar(ev.dataTransfer.getData("text/plain"), d); }}
                   aria-current={k === clave(new Date()) ? "date" : undefined}
                   className={`min-w-0 flex-col gap-1.5 rounded-2xl border border-[var(--borde)] p-2 aria-[current=date]:border-2 aria-[current=date]:border-[var(--enfasis)] md:min-h-[118px] ${delMes(d) ? "flex bg-[var(--solido)]" : "hidden md:flex"}`}
                 >
@@ -141,7 +160,9 @@ export function CalCalendario() {
                       key={e.id}
                       type="button"
                       data-publicacion={e.id}
-                      onClick={() => setFicha(e)}
+                      draggable={movible(e)}
+                      onDragStart={(ev) => ev.dataTransfer.setData("text/plain", e.id)}
+                      onClick={() => { setAviso(null); setFicha({ e, propuesta: null }); }}
                       className="flex min-w-0 flex-col gap-1 rounded-xl border border-[var(--borde-fuerte)] bg-[var(--solido)] p-1.5 text-left hover:border-[var(--enfasis)]"
                     >
                       <span className="flex min-w-0 flex-wrap items-center gap-1">
@@ -165,7 +186,7 @@ export function CalCalendario() {
           </ol>
         </div>
       )}
-      {ficha && <Ficha e={ficha} cuenta={nombreDe(ficha)} local={local} alCerrar={() => setFicha(null)} />}
+      {ficha && <Ficha key={ficha.e.id} e={ficha.e} inicial={ficha.propuesta} movible={movible(ficha.e)} cuenta={nombreDe(ficha.e)} local={local} alCerrar={() => setFicha(null)} alTerminar={terminar} />}
     </section>
   );
 }
@@ -187,10 +208,31 @@ function Estado({ e }: { e: EntradaCalendario }) {
   return <span className={`chip ${chip}`}>{t(texto as ClaveTexto)}</span>;
 }
 
-function Ficha({ e, cuenta, local, alCerrar }: { e: EntradaCalendario; cuenta: string; local: string; alCerrar: () => void }) {
-  const { t } = useIdioma();
+interface PropsFicha { e: EntradaCalendario; inicial: Date | null; movible: boolean; cuenta: string; local: string; alCerrar: () => void; alTerminar: (texto: string, mal: boolean) => void }
+
+function Ficha({ e, inicial, movible, cuenta, local, alCerrar, alTerminar }: PropsFicha) {
+  const { t, idioma } = useIdioma();
+  const [valor, setValor] = useState(valorFechaLocal(inicial ?? new Date(e.cuando)));
+  const [confirmando, setConfirmando] = useState(!!inicial);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
   const modal = useVentanaModal<HTMLDivElement>(alCerrar);
   const fecha = (iso: string) => new Date(iso).toLocaleString(local, { dateStyle: "full", timeStyle: "short" });
+  const nueva = new Date(valor);
+
+  async function mover() {
+    setEnviando(true);
+    setFallo(null);
+    // `antes`: la hora que se veía; si otra pestaña o persona ya la cambió, el servidor no toca nada.
+    const r = await llamar<{ avisos: string[]; avisos_en: string[] }>(`/api/publicaciones/${encodeURIComponent(e.id)}`, { metodo: "PATCH", cuerpo: { programada_para: nueva.toISOString(), antes: e.cuando } });
+    if (!r.error) return alTerminar([t("cal.cambiada", { a: fecha(nueva.toISOString()) }), ...avisosIdioma(r.datos.avisos, r.datos.avisos_en, idioma)].join(" "), false);
+    const motivo = r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje;
+    if (r.error.codigo === "ya_movida" || r.error.codigo === "no_movible") return alTerminar(motivo, true);
+    setEnviando(false);
+    setConfirmando(false);
+    setFallo(motivo);
+  }
+
   // En un portal: el vidrio (backdrop-filter) encerraría la capa «fixed» dentro de la tarjeta.
   return createPortal(
     <div className="capa" onClick={(ev) => ev.target === ev.currentTarget && alCerrar()}>
@@ -207,6 +249,25 @@ function Ficha({ e, cuenta, local, alCerrar }: { e: EntradaCalendario; cuenta: s
           <dt className="sub">{t("cal.estado")}</dt>
           <dd><Estado e={e} /></dd>
         </dl>
+        {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
+        {movible && !confirmando && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="sub">{t("cal.nueva_hora")}</span>
+              <input type="datetime-local" value={valor} onChange={(ev) => setValor(ev.target.value)} />
+            </label>
+            <button type="button" className="btn btn-borde" disabled={Number.isNaN(nueva.getTime()) || valor === valorFechaLocal(new Date(e.cuando))} onClick={() => setConfirmando(true)}>{t("cal.cambiar")}</button>
+          </div>
+        )}
+        {movible && confirmando && (
+          <div className="flex flex-col gap-3">
+            <p tabIndex={-1} ref={enfocarAlMontar} className="font-semibold">{t("cal.pasar", { de: fecha(e.cuando), a: fecha(nueva.toISOString()) })}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primario" disabled={enviando} onClick={() => void mover()}>{t(enviando ? "cal.cambiando" : "cal.confirmar")}</button>
+              <button type="button" className="btn btn-borde" disabled={enviando} onClick={() => setConfirmando(false)}>{t("cal.no_cambiar")}</button>
+            </div>
+          </div>
+        )}
         {e.url && /^https?:\/\//.test(e.url) && (
           <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn btn-borde self-start"><ExternalLink className="i14" />{t("c.pub_ver_post")}</a>
         )}
