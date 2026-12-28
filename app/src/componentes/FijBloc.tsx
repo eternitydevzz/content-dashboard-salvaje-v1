@@ -58,12 +58,12 @@ export function FijBloc({ texto, cambiar, t }: { texto: string; cambiar: (v: str
   const problema = texto.trim() ? problemaDelBloc(frases) : null;
   return (
     <div>
-      <label className="et" htmlFor="fij-bloc">
-        {t("v2.f8.bloc")}
+      <label className="et !mt-0" htmlFor="fij-bloc">
+        {t("d7.piezas.fij_frases")}
       </label>
-      <textarea id="fij-bloc" value={texto} onChange={(e) => cambiar(e.target.value)} style={{ minHeight: 170 }} aria-describedby="fij-bloc-cuenta" />
-      <p id="fij-bloc-cuenta" className="sub" style={{ marginTop: 6, ...(problema ? { color: "var(--mal)" } : {}) }} aria-live="polite">
-        {problema ? t(problema.clave, problema.valores) : t("v2.f8.cuenta", { n: frases.length, max: MAX_FRASES })}
+      <textarea id="fij-bloc" className="campo min-h-[170px]" value={texto} onChange={(e) => cambiar(e.target.value)} aria-describedby="fij-bloc-cuenta" />
+      <p id="fij-bloc-cuenta" className={`ay ${problema ? "!text-[var(--mal)]" : ""}`} aria-live="polite">
+        {problema ? t(problema.clave, problema.valores) : `${t("v2.f8.cuenta", { n: frases.length, max: MAX_FRASES })}. ${t("d7.piezas.fij_una_por_frase")}`}
       </p>
     </div>
   );
