@@ -18,6 +18,7 @@ import { SelectorIdioma, useIdioma } from "./Idioma";
 import { AjustesGlobales } from "./AjustesGlobales";
 import { AjServidor } from "./AjServidor";
 import { AjPerfil } from "./AjPerfil";
+import { TuNombre } from "./TuNombre";
 import { AjContrasena } from "./AjContrasena";
 import { AjClaveRecuperacion } from "./AjClaveRecuperacion";
 import { AjConexiones } from "./AjConexiones";
@@ -167,6 +168,7 @@ function LaApp() {
     <section className="caja">
       <h2>{t("d7.ajustes.la_app")}</h2>
       <div className="pila mt">
+        <TuNombre />
         <SelectorIdioma />
         <Sonidos />
         <div className="fila e">

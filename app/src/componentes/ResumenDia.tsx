@@ -13,6 +13,7 @@ import { fechaCabecera } from "./Cabecera";
 import type { ResumenInicio } from "./Inicio";
 import { localDe, numero } from "@/lib/formato-graficos";
 import { debeSalirResumen } from "@/lib/resumen-dia";
+import { leerMiNombre } from "@/lib/mi-nombre";
 import type { ClaveTexto } from "@/i18n/textos";
 
 // Por carga de la página: al navegar dentro de la app no vuelve a salir; al recargar, sí.
@@ -42,7 +43,7 @@ function useEscrito(texto: string): number {
   return n;
 }
 
-/** `quien`: el nombre de la persona (solo lo hay en modo equipo); sin él, el saludo va sin nombre. */
+/** `quien`: el nombre de la persona en modo equipo. Sin él, el de «Tu nombre» de Ajustes; sin ninguno, el saludo va sin nombre. */
 export function VentanaDelDia({ resumen, quien, alCerrar }: { resumen: ResumenInicio; quien?: string; alCerrar: () => void }) {
   const { t, idioma } = useIdioma();
   const modal = useVentanaModal<HTMLDivElement>(alCerrar);
@@ -50,7 +51,10 @@ export function VentanaDelDia({ resumen, quien, alCerrar }: { resumen: ResumenIn
   const cerrar = useRef<HTMLButtonElement>(null);
   useEffect(() => (primero.current ?? cerrar.current)?.focus(), []);
   const { cartel, camino, dia } = resumen;
-  const frase = quien ? t("d7.dia.frase_nombre", { nombre: quien }) : t("d7.dia.frase");
+  // En equipo, el nombre del perfil; en local, el que la persona puso en Ajustes («Tu nombre»).
+  const [nombre] = useState(() => quien ?? (typeof window === "undefined" ? null : leerMiNombre(window.localStorage)));
+  const quienEs = quien ?? nombre;
+  const frase = quienEs ? t("d7.dia.frase_nombre", { nombre: quienEs }) : t("d7.dia.frase");
   const letras = useEscrito(frase);
   const cifra = (n: number | null) => (n === null ? "—" : numero(n, idioma));
   const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDe(idioma), { hour: "2-digit", minute: "2-digit" });
