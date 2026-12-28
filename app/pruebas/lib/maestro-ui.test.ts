@@ -12,11 +12,10 @@ let caja: HTMLDivElement;
 let raiz: Root;
 let posts: { pregunta: string; historial: unknown[] }[];
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
-function preparar(respuesta: () => Response, usados = 0) {
+function preparar(respuesta: () => Response) {
   posts = [];
   vi.stubGlobal("fetch", vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-    if (!init?.method || init.method === "GET") return json({ usados, tope: 10 });
-    posts.push(JSON.parse(String(init.body)));
+    posts.push(JSON.parse(String(init!.body)));
     return respuesta();
   }));
 }
@@ -74,36 +73,30 @@ describe("la pantalla de Maestro", () => {
   }
   const charla = () => [...caja.querySelectorAll(".charla-maestro > p")].map((p) => p.textContent);
 
-  it("saluda, propone tres preguntas y dice cuántos usos quedan hoy", async () => {
-    preparar(() => json({}), 3);
+  it("saluda y propone tres preguntas; sin contador de usos (va por el CLI de Claude de cada persona)", async () => {
+    preparar(() => json({}));
     await pintar();
     expect(caja.querySelector("h1")!.textContent).toBe("¿En qué te ayudo hoy?");
     expect([...caja.querySelectorAll(".maestro-sug span")].map((s) => s.textContent)).toEqual(["¿Qué tengo que hacer hoy?", "¿Cómo subo un vídeo?", "¿Cómo programo una publicación?"]);
-    expect(caja.querySelector(".maestro-usos")!.textContent).toContain("7 de 10 te quedan.");
+    expect(caja.querySelector(".maestro-usos, .maestro-lado")).toBeNull();
+    expect(posts).toHaveLength(0);
   });
 
-  it("pregunta, enseña la respuesta, baja el contador y la siguiente pregunta lleva la conversación", async () => {
-    preparar(() => json({ respuesta: "Ve a Vídeos.", usados: 1, tope: 10 }));
+  it("pregunta, enseña la respuesta y la siguiente pregunta lleva la conversación", async () => {
+    preparar(() => json({ respuesta: "Ve a Vídeos." }));
     await pintar();
     await enviar("¿Cómo subo un vídeo?");
     expect(posts[0]).toMatchObject({ pregunta: "¿Cómo subo un vídeo?", historial: [] });
     expect(charla()).toEqual(["¿Cómo subo un vídeo?", "Ve a Vídeos."]);
-    expect(caja.querySelector(".maestro-usos")!.textContent).toContain("9 de 10");
     await enviar("¿Y luego?");
     expect(posts[1].historial).toEqual([{ rol: "persona", texto: "¿Cómo subo un vídeo?" }, { rol: "maestro", texto: "Ve a Vídeos." }]);
   });
 
-  it("si la API falla enseña su mensaje; sin usos, no deja preguntar", async () => {
+  it("si la API falla enseña su mensaje", async () => {
     preparar(() => json({ error: { codigo: "claude_no_conectado", mensaje: "Conecta Claude en Ajustes." } }, 409));
     await pintar();
     await enviar("¿Hola?");
     expect(caja.querySelector('[role="alert"]')!.textContent).toBe("Conecta Claude en Ajustes.");
-    act(() => raiz.unmount());
-    raiz = createRoot(caja);
-    preparar(() => json({}), 10);
-    await pintar();
-    expect(caja.querySelector("input")!.disabled).toBe(true);
-    expect([...caja.querySelectorAll<HTMLButtonElement>(".maestro-sug button")].every((b) => b.disabled)).toBe(true);
   });
 
   // Visto en el navegador el 28-dic: en Chrome scrollIntoView devuelve una promesa; si el efecto la devolvía, React rompía la página.
@@ -111,7 +104,7 @@ describe("la pantalla de Maestro", () => {
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = (() => Promise.resolve()) as never;
     try {
-      preparar(() => json({ respuesta: "Ve a Vídeos.", usados: 1, tope: 10 }));
+      preparar(() => json({ respuesta: "Ve a Vídeos." }));
       await pintar();
       await enviar("¿Cómo subo un vídeo?");
       expect(charla()).toEqual(["¿Cómo subo un vídeo?", "Ve a Vídeos."]);
