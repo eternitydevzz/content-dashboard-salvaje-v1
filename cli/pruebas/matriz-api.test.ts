@@ -224,9 +224,9 @@ describe('nits de la revisión (A9)', () => {
 
   it('cada archivo de contrato suma su desplazamiento a MCLIPS_ARNES_PUERTO (no chocan con --maxWorkers=2)', async () => {
     const { puertoDelArnes, DESPLAZAMIENTO_CONTRATO } = await import('./arnes-app.ts');
-    expect(DESPLAZAMIENTO_CONTRATO).toEqual({ 'contrato-app': 0, 'contrato-app-noche': 1, arnes: 2 });
-    expect(await puertoDelArnes({ MCLIPS_ARNES_PUERTO: '4456' }, DESPLAZAMIENTO_CONTRATO['contrato-app'])).toBe(4456);
-    expect(await puertoDelArnes({ MCLIPS_ARNES_PUERTO: '4456' }, DESPLAZAMIENTO_CONTRATO['contrato-app-noche'])).toBe(4457);
+    expect(DESPLAZAMIENTO_CONTRATO).toEqual({ 'cli-contra-app': 0, 'cli-contra-app-opciones': 1, arnes: 2 });
+    expect(await puertoDelArnes({ MCLIPS_ARNES_PUERTO: '4456' }, DESPLAZAMIENTO_CONTRATO['cli-contra-app'])).toBe(4456);
+    expect(await puertoDelArnes({ MCLIPS_ARNES_PUERTO: '4456' }, DESPLAZAMIENTO_CONTRATO['cli-contra-app-opciones'])).toBe(4457);
     // Sin la variable, un puerto libre al azar, como antes (el desplazamiento no importa).
     expect(await puertoDelArnes({}, 1)).toBeGreaterThan(0);
   });
