@@ -571,8 +571,11 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       });
     const [dias, total, anterior] = await Promise.all([leer(a, 'day', 'dias'), leer(a, 'total', 'total'), leer(antes, 'total', 'anterior')]);
     const seg = (f: (typeof total)[number] | undefined) => (f ? { actual: f.actual, ganados: f.ganados } : null);
+    // Un día sin recuento puede llegar vacío o faltar: va a 0, como en v1, para que el gráfico tenga todos los días.
+    const porDia = new Map(dias.map((d) => [d.dia, d.ganados ?? 0]));
+    const ventana = Array.from({ length: Math.round((Date.parse(a.hasta) - inicio) / DIA_MS) + 1 }, (_, i) => dia(inicio + i * DIA_MS));
     return {
-      dias: dias.flatMap((d) => (d.dia ? [{ dia: d.dia, ganados: d.ganados }] : [])),
+      dias: dias.length ? ventana.map((d) => ({ dia: d, ganados: porDia.get(d) ?? 0 })) : [],
       seguidores: seg(total[0]),
       antes: seg(anterior[0]),
     };
