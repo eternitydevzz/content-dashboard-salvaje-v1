@@ -68,7 +68,7 @@ describe("F7-2 · clave que no se puede abrir", () => {
   it("en «Conexiones de tu equipo» la fila de Zernio sale en rojo con su motivo, no en verde", () => {
     guardarClave(db, ids, "zernio", SECRETO);
     cambiarClaveMaestra();
-    const fila = filasConexiones({ conexiones: listarConexiones(db, ids.marca_id), requisitos: [], drive: "no_aplica" }).find((f) => f.id === "zernio");
+    const fila = filasConexiones({ conexiones: listarConexiones(db, ids.marca_id), requisitos: [] }).find((f) => f.id === "zernio");
     expect(fila).toMatchObject({ semaforo: "mal", motivo: "clave_ilegible" });
   });
 });

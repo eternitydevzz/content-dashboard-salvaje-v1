@@ -109,8 +109,7 @@ describe("A3 · etiquetas accesibles en el idioma de la interfaz", () => {
 
   it("la lista de pasos del onboarding no dice «Pasos» en inglés", () => {
     idiomaPrueba.actual = "en";
-    // Los pasos solo salen en modo local (en central no hay cuenta local ni clave): la entrada espera a saber el modo.
-    const h = renderToStaticMarkup(createElement(IntroEntrada, { paso: "cuenta", central: false }));
+    const h = renderToStaticMarkup(createElement(IntroEntrada, { paso: "cuenta" }));
     expect(h).toContain(`aria-label="${traducir("en", "a3.pasos")}"`);
     expect(h).not.toContain('aria-label="Pasos"');
   });

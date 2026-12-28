@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
-import { crearVersion, type Ids } from "../central-fixtura";
+import { crearVersion, type Ids } from "../fixtura";
 import { nuevoId } from "@/lib/ulid";
 import { guardarClave } from "@/lib/conexiones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";

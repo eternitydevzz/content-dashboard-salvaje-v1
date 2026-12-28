@@ -10,9 +10,6 @@ import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import { nuevoId } from "@/lib/ulid";
 import type Database from "better-sqlite3";
 
-const central = vi.hoisted(() => ({ activo: false }));
-vi.mock("@/lib/central/config", async (original) => ({ ...(await original<typeof import("@/lib/central/config")>()), hayCentral: () => central.activo }));
-
 const AHORA = new Date("2026-12-10T12:00:00.000Z");
 const hace = (horas: number) => new Date(AHORA.getTime() - horas * 3_600_000).toISOString();
 const g = (status: number, cuerpo: unknown) => ({ _origen: "prueba", status, cuerpo });
@@ -34,7 +31,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  central.activo = false;
 });
 
 /** Publicada hace `publicada_hace_h`, con sus lecturas (horas atrás, la más reciente primero, todas con las mismas cifras). */
@@ -120,13 +116,5 @@ describe("proximaLecturaMarca y GET /api/metricas", () => {
     pub("ZR", 2, [0.2]);
     const j = await (await metricas.GET(peticion("GET", "/api/metricas", { cookie }))).json();
     expect(j.proxima_lectura_en).toBe(new Date(AHORA.getTime() + 48 * 60_000).toISOString());
-  });
-
-  it("en modo central no trae proxima_lectura_en (las lee el central, esta app no sabe cuándo)", async () => {
-    pub("ZR", 2, [0.2]);
-    central.activo = true;
-    const j = await (await metricas.GET(peticion("GET", "/api/metricas", { cookie }))).json();
-    expect(j).not.toHaveProperty("proxima_lectura_en");
-    expect(j.metricas).toBeDefined();
   });
 });

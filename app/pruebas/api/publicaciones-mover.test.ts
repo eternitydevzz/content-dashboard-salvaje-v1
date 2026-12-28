@@ -3,8 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type Database from "better-sqlite3";
 import { cookieDe, params, peticion, prepararApp } from "../ayuda";
-import { crearCuenta, crearVersion, entrarComo, type Ids } from "../central-fixtura";
-import { DobleCentral, ANA, MATEO, ID_JOHN, activarModoCentral, desactivarModoCentral } from "../doble-central";
+import { crearCuenta, crearVersion, type Ids } from "../fixtura";
 import * as sesion from "@/app/api/sesion/route";
 import * as ruta from "@/app/api/publicaciones/[id]/route";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
@@ -175,56 +174,5 @@ describe("PATCH /api/publicaciones/:id", () => {
     expect(cambios()).toEqual([]);
     expect(horaDe(id)).toBe(antes);
     expect((await mover(id, { programada_para: new Date(Date.parse(antes!) + 5 * 60_000).toISOString() })).status).toBe(200);
-  });
-});
-
-describe("en modo equipo", () => {
-  let doble: DobleCentral;
-  beforeEach(() => {
-    vi.unstubAllGlobals();
-    process.env.MCLIPS_SIMULAR = "1"; // el doble ocupa el fetch: Zernio va simulado
-    activarModoCentral();
-    doble = new DobleCentral().instalar();
-    doble.usuario(MATEO);
-    doble.usuario(ANA);
-    doble.cliente(ID_JOHN, "John · Digital Guidance");
-  });
-  afterEach(() => {
-    doble.quitar();
-    desactivarModoCentral();
-  });
-  const preparar = async (persona_id: string) => {
-    ids = { marca_id: ID_JOHN, persona_id };
-    cuenta = crearCuenta(db, ids, `equipo_${persona_id.slice(-4)}`);
-    const id = programada({ zernio: `65f1c0a9e2b5af0012ab34ce@${dentroDe(DIA)}~abc${persona_id.slice(-2)}` });
-    db.prepare("DELETE FROM bandeja_central").run();
-    return id;
-  };
-  const subidas = () => (db.prepare("SELECT fila FROM bandeja_central WHERE tabla = 'publicacion'").all() as { fila: string }[]).map((f) => JSON.parse(f.fila));
-
-  it("el cambio llega al central; un clipper mueve la suya y no la de otra persona; quien dirige, cualquiera", async () => {
-    doble.membresia(MATEO.id, ID_JOHN, "director");
-    doble.membresia(ANA.id, ID_JOHN, "clipper");
-    doble.poner("membresia", { ...doble.filas("membresia").find((m) => m.persona_id === ANA.id)!, en_prueba: false });
-    const mateo = await entrarComo(MATEO);
-    const ana = await entrarComo(ANA);
-    const deMateo = await preparar(MATEO.id);
-    expect((await mover(deMateo, { programada_para: dentroDe(3 * DIA) }, ana.cookie)).status).toBe(403);
-    expect(subidas()).toEqual([]);
-    const deAna = await preparar(ANA.id);
-    const nueva = dentroDe(4 * DIA);
-    const r = await mover(deAna, { programada_para: nueva }, ana.cookie);
-    expect(r.status, JSON.stringify(r.cuerpo)).toBe(200);
-    expect(subidas()).toMatchObject([{ id: deAna, estado: "pendiente", publicada_en: nueva }]);
-    expect((await mover(deAna, { programada_para: dentroDe(5 * DIA) }, mateo.cookie)).status).toBe(200);
-  });
-
-  it("un clipper en prueba no mueve (tampoco publica directo)", async () => {
-    doble.membresia(ANA.id, ID_JOHN, "clipper"); // el doble la crea en prueba
-    const ana = await entrarComo(ANA);
-    const id = await preparar(ANA.id);
-    const r = await mover(id, { programada_para: dentroDe(3 * DIA) }, ana.cookie);
-    expect([r.status, r.cuerpo.error.codigo]).toEqual([403, "en_prueba"]);
-    expect(subidas()).toEqual([]);
   });
 });

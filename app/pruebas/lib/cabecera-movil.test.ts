@@ -27,17 +27,14 @@ afterEach(async () => {
 });
 
 async function cabecera(ruta = "/"): Promise<HTMLElement> {
-  const onboarding = { progreso: { plataforma: "mac", hechos: [], pospuesto: false }, pasos: [], mostrar: false };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
-      new Response(JSON.stringify(String(url).startsWith("/api/central/formacion/onboarding") ? onboarding : { clientes: [] }), { status: 200 }),
-    ),
+    vi.fn(async () => new Response("{}", { status: 200 })),
   );
   caja = document.createElement("div");
   document.body.appendChild(caja);
   raiz = createRoot(caja);
-  const estado = { sesion: true, nombre: "John", email: "ana@prueba.local", errores: 0, rol: "clipper" as const, quien: "Ana" };
+  const estado = { sesion: true, nombre: "John", email: "ana@prueba.local", errores: 0 };
   await act(async () => raiz!.render(createElement(ProveedorIdioma, null, createElement(CabeceraVista, { ruta, estado }, null))));
   const c = caja.querySelector<HTMLElement>("header.cabecera");
   if (!c && ruta === "/") throw new Error("sin cabecera");

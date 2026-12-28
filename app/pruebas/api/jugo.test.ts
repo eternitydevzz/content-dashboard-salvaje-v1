@@ -17,7 +17,7 @@ import { pedirGanchos, llamadasClaudeHoy } from "@/lib/ganchos-aprenden";
 import { colaDeLaApp } from "@/lib/trabajos";
 import { crearJugo, exigirSinJugoEnMarcha, listarJugos, prepararJugo, textoDelJugoParaVersion } from "@/lib/jugo";
 import { prepararPublicacion } from "@/lib/publicaciones";
-import { crearVersion } from "../central-fixtura";
+import { crearVersion } from "../fixtura";
 import type { Ejecutor } from "@/integraciones/comun/ejecutor";
 import { nuevoId } from "@/lib/ulid";
 import type Database from "better-sqlite3";

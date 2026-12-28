@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Cuentas en modo local. Front fácil (plan 2026-12-20 §2a, maqueta v3 V.cuentas): la tabla pasa a tarjetas; «Conectar
+// Cuentas. Front fácil (plan 2026-12-20 §2a, maqueta v3 V.cuentas): la tabla pasa a tarjetas; «Conectar
 // cuenta» arriba; una línea de aviso si falta Zernio; metas y ubicación en «Ajustes de la cuenta»; ubicaciones en su
 // pestaña. Se conserva lo de antes: el usuario largo se parte tras «.» y «_» (2026-12-14-cuentas-usuario-largo) y nada se pierde.
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +45,7 @@ function pantalla(idioma: "es" | "en" = "es"): HTMLElement {
 
 const clases = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(/\s+/);
 
-describe("Cuentas · tarjetas en modo local", () => {
+describe("Cuentas · tarjetas", () => {
   it("arriba, «Tus cuentas» con el botón grande «Conectar cuenta»; sin tabla", () => {
     const b = pantalla();
     const boton = b.querySelector("button[data-conectar]")!;
@@ -141,7 +141,7 @@ describe("Cuentas · metas diarias y ubicación (diseño 2026-12-19-mejoras-plat
 describe("Cuentas · «Conectar cuenta» en 3 pasos", () => {
   const form = (props: Partial<Parameters<typeof FormConectar>[0]> = {}) => {
     const html = renderToStaticMarkup(
-      createElement(FormConectar, { redes: ["instagram"], conZernio: true, clippers: null, sub: null, alHecho: () => undefined, alCancelar: () => undefined, ...props }),
+      createElement(FormConectar, { alHecho: () => undefined, alCancelar: () => undefined, ...props }),
     );
     return new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body;
   };
@@ -154,13 +154,6 @@ describe("Cuentas · «Conectar cuenta» en 3 pasos", () => {
     const donde = [...b.querySelectorAll("button")].find((x) => x.textContent === "¿Dónde lo encuentro?")!;
     expect(donde.getAttribute("aria-expanded")).toBe("false");
     expect(b.querySelector("#conectar-zernio-ayuda")!.hasAttribute("hidden")).toBe(true);
-  });
-
-  it("sin id de Zernio (clipper en central): solo dos pasos y sin el campo", () => {
-    const b = form({ redes: ["instagram", "tiktok", "youtube", "facebook"], conZernio: false });
-    expect(b.querySelectorAll(".conectar-pasos li")).toHaveLength(2);
-    expect(b.querySelector("#conectar-zernio")).toBeNull();
-    expect(b.querySelectorAll('input[name="red"]')).toHaveLength(4);
   });
 });
 

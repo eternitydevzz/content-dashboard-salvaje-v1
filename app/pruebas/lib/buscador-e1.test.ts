@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // E1: el buscador «Buscar… ⌘K» de la cabecera (docs/maqueta-v2.html) hecho paleta de órdenes accesible, y la tarjeta «yo» del pie
-// de la barra lateral con el nombre de la persona y su rol.
+// de la barra lateral con el email de la persona.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -23,25 +23,14 @@ let raiz: Root | null = null;
 let caja: HTMLDivElement;
 let pedidas: string[] = [];
 
-const onboarding = { progreso: { plataforma: "mac", hechos: [], pospuesto: false }, pasos: [], mostrar: false };
-const RESPUESTAS: Record<string, unknown> = {
-  "/api/central/formacion/onboarding": onboarding,
-  "/api/central/clippers": { cliente: { id: "C", nombre: "John" }, rol: "superadmin", metas: { clips: 5, trials: 10 }, tarifa_por_mil: 1, clippers: [{ persona_id: "p1", nombre: "Mateo Rodríguez", cuentas: 2, clips_hoy: 1, trials_hoy: 0, vistas_mes: 10, en_prueba: false }] },
-  "/api/central/equipo": { cliente_id: "C", rol: "superadmin", yo: "P", personas: [{ persona_id: "p2", nombre: "Saúl Pérez", email: "saul@prueba.local", rol: "admin", en_prueba: false, responsable_id: null, cliente_id: "C" }] },
-  "/api/cuentas": { cuentas: [{ id: "k1", red: "tiktok", usuario: "johnclips", estado: "activa" }] },
-  "/api/central/publicado": { rol: "superadmin", umbral_pegando: 1000, pegando: [], publicaciones: [{ clave: "x1", nombre: "Cómo cerrar una venta", red: "instagram", tipo: "reel", publicada_en: "2026-12-10T10:00:00Z", publicados: 1, vistas: 10, likes: 0, comentarios: 0, compartidos: 0 }] },
-};
-
 beforeEach(() => {
   pedidas = [];
   empujar.mockReset();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      const u = String(url);
-      pedidas.push(u);
-      const clave = Object.keys(RESPUESTAS).find((k) => u.split("?")[0] === k);
-      return new Response(JSON.stringify(clave ? RESPUESTAS[clave] : { clientes: [] }), { status: 200 });
+      pedidas.push(String(url));
+      return new Response("{}", { status: 200 });
     }),
   );
 });
@@ -55,7 +44,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function pintar(estado: Estado, ruta = "/pagos"): Promise<HTMLDivElement> {
+async function pintar(estado: Estado, ruta = "/"): Promise<HTMLDivElement> {
   caja = document.createElement("div");
   document.body.appendChild(caja);
   raiz = createRoot(caja);
@@ -85,30 +74,30 @@ const esperar = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 describe("filtrarResultados", () => {
   const pantallas = [
-    { tipo: "pantalla" as const, texto: "Mis pagos", href: "/pagos" },
-    { tipo: "pantalla" as const, texto: "Formación", href: "/formacion" },
+    { texto: "Mi marca", href: "/marca" },
+    { texto: "Métricas", href: "/metricas" },
+    { texto: "Claude CLI y MCP", href: "/sistema" },
   ];
-  const otros = [{ tipo: "clipper" as const, texto: "Mateo Rodríguez", href: "/clippers" }];
 
-  it("sin consulta: solo las pantallas", () => {
-    expect(filtrarResultados([...pantallas, ...otros], "").map((r) => r.texto)).toEqual(["Mis pagos", "Formación"]);
+  it("sin consulta: todas las pantallas", () => {
+    expect(filtrarResultados(pantallas, "")).toEqual(pantallas);
   });
 
   it("sin acentos ni mayúsculas, por palabras", () => {
-    expect(normalizarBusqueda("  FormaCIÓN ")).toBe("formacion");
-    expect(filtrarResultados([...pantallas, ...otros], "formacion").map((r) => r.texto)).toEqual(["Formación"]);
-    expect(filtrarResultados([...pantallas, ...otros], "rodriguez mat").map((r) => r.texto)).toEqual(["Mateo Rodríguez"]);
+    expect(normalizarBusqueda("  MÉtriCAS ")).toBe("metricas");
+    expect(filtrarResultados(pantallas, "metricas").map((r) => r.texto)).toEqual(["Métricas"]);
+    expect(filtrarResultados(pantallas, "mcp clau").map((r) => r.texto)).toEqual(["Claude CLI y MCP"]);
   });
 
   it("lo que empieza por la consulta va antes", () => {
-    const r = filtrarResultados([{ tipo: "clip", texto: "Un pago rápido", href: "/publicado" }, ...pantallas], "pag");
-    expect(r[0].texto).toBe("Mis pagos");
+    const r = filtrarResultados([{ texto: "Submarca", href: "/x" }, ...pantallas], "marca");
+    expect(r[0].texto).toBe("Mi marca");
   });
 });
 
 describe("botón «Buscar… ⌘K» de la cabecera", () => {
   it("con sesión va en la cabecera antes del botón de tema", async () => {
-    await pintar({ ...base, rol: "clipper" });
+    await pintar(base);
     const b = boton();
     expect(b).toBeTruthy();
     expect(b.textContent).toContain("Buscar…");
@@ -126,7 +115,7 @@ describe("botón «Buscar… ⌘K» de la cabecera", () => {
 
 describe("paleta de órdenes", () => {
   it("se abre con clic: diálogo modal con el foco en la entrada; Esc cierra y devuelve el foco", async () => {
-    await pintar({ ...base, rol: "clipper" });
+    await pintar(base);
     await act(async () => boton().click());
     const d = dialogo()!;
     expect(d).toBeTruthy();
@@ -139,7 +128,7 @@ describe("paleta de órdenes", () => {
   });
 
   it("se abre con ⌘K, Ctrl+K y «/» (pero «/» no mientras se escribe en un campo)", async () => {
-    await pintar({ ...base, rol: "clipper" });
+    await pintar(base);
     await tecla(document.body, "k", { metaKey: true });
     expect(dialogo()).toBeTruthy();
     await tecla(entrada(), "Escape");
@@ -155,15 +144,12 @@ describe("paleta de órdenes", () => {
     expect(dialogo()).toBeNull();
   });
 
-  it("busca en las pantallas del menú del rol; flechas y Enter abren la elegida", async () => {
-    await pintar({ ...base, rol: "clipper" });
+  it("busca en las pantallas del menú; flechas y Enter abren la elegida", async () => {
+    await pintar(base);
     await act(async () => boton().click());
-    // Sin consulta, las pantallas del menú del clipper («Hoy», «Mis pagos»…), no las de dirección.
-    const textos = opciones().map((o) => o.textContent);
-    expect(textos.some((x) => x?.includes("Mis pagos"))).toBe(true);
-    expect(textos.some((x) => x?.includes("Clientes"))).toBe(false);
-    await escribir("pagos");
-    expect(opciones()[0].textContent).toContain("Mis pagos");
+    expect(opciones().some((o) => o.textContent?.includes("Métricas"))).toBe(true);
+    await escribir("metricas");
+    expect(opciones()[0].textContent).toContain("Métricas");
     expect(opciones()[0].getAttribute("aria-selected")).toBe("true");
     expect(entrada().getAttribute("aria-activedescendant")).toBe(opciones()[0].id);
     await escribir("");
@@ -172,14 +158,14 @@ describe("paleta de órdenes", () => {
     await tecla(entrada(), "ArrowUp");
     await tecla(entrada(), "ArrowUp");
     expect(opciones().at(-1)!.getAttribute("aria-selected")).toBe("true");
-    await escribir("pagos");
+    await escribir("metricas");
     await tecla(entrada(), "Enter");
-    expect(empujar).toHaveBeenCalledWith("/pagos");
+    expect(empujar).toHaveBeenCalledWith("/metricas");
     expect(dialogo()).toBeNull();
   });
 
   it("Tab no sale del diálogo", async () => {
-    await pintar({ ...base, rol: "clipper" });
+    await pintar(base);
     await act(async () => boton().click());
     const enfocables = [...dialogo()!.querySelectorAll<HTMLElement>("input, button")];
     enfocables.at(-1)!.focus();
@@ -189,58 +175,19 @@ describe("paleta de órdenes", () => {
     expect(document.activeElement).toBe(enfocables.at(-1));
   });
 
-  it("modo central: también clippers, equipo, cuentas y clips del cliente activo, con rutas que ya existen", async () => {
-    await pintar({ ...base, rol: "superadmin", quien: "Cristian" });
-    await act(async () => boton().click());
-    await esperar();
-    for (const [q, texto, href] of [
-      ["rodriguez", "Mateo Rodríguez", "/clippers"],
-      ["saul", "Saúl Pérez", "/equipo"],
-      ["johnclips", "@johnclips", "/cuentas"],
-      ["venta", "Cómo cerrar una venta", "/publicado"],
-    ] as const) {
-      await escribir(q);
-      expect(opciones()[0]?.textContent).toContain(texto);
-      await act(async () => opciones()[0].click());
-      expect(empujar).toHaveBeenLastCalledWith(href);
-      await act(async () => boton().click());
-      await esperar();
-    }
-    expect(pedidas).toEqual(expect.arrayContaining(["/api/central/clippers", "/api/central/equipo", "/api/cuentas", "/api/central/publicado"]));
-  });
-
-  it("el clipper no pide el equipo (no puede invitar) ni la tabla de clippers (no está en su menú)", async () => {
-    await pintar({ ...base, rol: "clipper", quien: "Mateo" });
-    await act(async () => boton().click());
-    await esperar();
-    expect(pedidas).not.toContain("/api/central/equipo");
-    expect(pedidas).not.toContain("/api/central/clippers");
-  });
-
-  it("D.7: encuentra también las pantallas que no salen en el menú, en los dos modos; y no las que el rol no puede abrir", async () => {
-    await pintar({ ...base, rol: "clipper" });
-    await act(async () => boton().click());
-    for (const [q, texto] of [["cuentas", "Mis cuentas"], ["editar", "Editar"]]) {
-      await escribir(q);
-      expect(opciones()[0].textContent).toContain(texto);
-    }
-    await escribir("logs");
-    expect(opciones()).toEqual([]);
-    await act(async () => raiz!.unmount());
-    raiz = null;
-    caja.remove();
+  it("D.7: encuentra también las pantallas que no salen en el menú", async () => {
     await pintar(base);
     await act(async () => boton().click());
     const hrefs = async (q: string) => (await escribir(q), opciones().map((o) => o.querySelector("b")!.textContent));
     for (const nombre of ["Editar", "Reels", "Cuentas", "Mi marca", "Claude CLI y MCP", "Logs", "Errores"]) expect(await hrefs(nombre), nombre).toContain(nombre);
   });
 
-  it("modo local: solo las pantallas de la v1, sin llamadas al central", async () => {
+  it("solo las pantallas, sin llamadas a la API", async () => {
     await pintar(base);
     await act(async () => boton().click());
     await esperar();
     expect(opciones().length).toBeGreaterThan(3);
-    expect(pedidas.filter((u) => u.startsWith("/api/central") || u === "/api/cuentas")).toEqual([]);
+    expect(pedidas.filter((u) => u === "/api/cuentas")).toEqual([]);
     await escribir("zzzz");
     expect(opciones()).toEqual([]);
     expect(dialogo()!.textContent).toContain("zzzz");
@@ -250,35 +197,12 @@ describe("paleta de órdenes", () => {
 describe("tarjeta «yo» del pie de la barra lateral", () => {
   const yo = () => document.querySelector<HTMLElement>(".lateral .yo")!;
 
-  it("modo central: inicial, nombre de la persona y nombre del rol; Ajustes y Salir", async () => {
-    await pintar({ ...base, rol: "clipper", quien: "Mateo R." });
-    expect(yo().querySelector(".ava")!.textContent).toBe("M");
-    expect(yo().querySelector("b")!.textContent).toBe("Mateo R.");
-    expect(yo().querySelector("small")!.textContent).toBe("Clipper");
-    expect(yo().querySelector('a[href="/ajustes"]')).toBeTruthy();
-    expect(yo().querySelector('button[aria-label="Salir"]')).toBeTruthy();
-  });
-
-  it("los nombres de los roles, también en inglés", async () => {
-    await pintar({ ...base, rol: "superadmin", quien: "Cristian" });
-    expect(yo().querySelector("small")!.textContent).toBe("Superadmin");
-    await act(async () => raiz!.unmount());
-    raiz = null;
-    caja.remove();
-    localStorage.setItem("mclips_idioma", "en");
-    await pintar({ ...base, rol: "admin_clippers", quien: "Coordinador" });
-    expect(yo().querySelector("small")!.textContent).toBe("Clipper admin");
-  });
-
-  it("modo central sin nombre: el email, con el rol debajo", async () => {
-    await pintar({ ...base, rol: "director" });
-    expect(yo().querySelector("b")!.textContent).toBe("mateo@prueba.local");
-    expect(yo().querySelector("small")!.textContent).toBe("Director");
-  });
-
-  it("modo local: el email, como antes, sin rol", async () => {
+  it("el email, con Ajustes y Salir", async () => {
     await pintar(base);
     expect(yo().querySelector("b")!.textContent).toBe("mateo@prueba.local");
+    expect(yo().querySelector(".ava")!.textContent).toBe("M");
     expect(yo().querySelector("small")).toBeNull();
+    expect(yo().querySelector('a[href="/ajustes"]')).toBeTruthy();
+    expect(yo().querySelector('button[aria-label="Salir"]')).toBeTruthy();
   });
 });

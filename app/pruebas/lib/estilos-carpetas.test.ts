@@ -1,4 +1,4 @@
-// F7 (V2-FR-060): estilos en carpetas y subcarpetas (Viral, Motion, Talking head, Clientes/<cliente>).
+// F7 (V2-FR-060): estilos en carpetas y subcarpetas (Viral, Motion, Talking head).
 import { describe, it, expect } from "vitest";
 import { CARPETAS_BASE, normalizarCarpeta, arbolDeEstilos } from "@/lib/estilos-carpetas";
 
@@ -19,10 +19,7 @@ describe("normalizarCarpeta", () => {
 describe("arbolDeEstilos", () => {
   const e = (id: string, carpeta: string) => ({ id, nombre: id, carpeta_menu: carpeta });
 
-  it("las carpetas base salen siempre, en su orden, y Clientes/<cliente> si hay cliente", () => {
-    const arbol = arbolDeEstilos([], { cliente: "John" });
-    expect(arbol.map((c) => c.ruta)).toEqual([...CARPETAS_BASE, "Clientes"]);
-    expect(arbol.at(-1)!.subcarpetas.map((c) => c.ruta)).toEqual(["Clientes/John"]);
+  it("las carpetas base salen siempre, en su orden", () => {
     expect(arbolDeEstilos([]).map((c) => c.ruta)).toEqual([...CARPETAS_BASE]);
   });
 

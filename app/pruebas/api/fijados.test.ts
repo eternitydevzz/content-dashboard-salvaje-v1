@@ -1,18 +1,16 @@
 // F8 · Fijados estilo YouTube (V2-FR-063): generar desde una foto o un fotograma de un bruto, listar, servir la imagen y
-// publicar en simulación (Zernio grabado). En modo central la publicación va a la bandeja como `tipo: 'fijado'` y llega
-// al central (doble, sin Supabase). El motor `fijado_youtube` se sustituye por un doble que deja JPG de mentira
+// publicar en simulación (Zernio grabado). El motor `fijado_youtube` se sustituye por un doble que deja JPG de mentira
 // (el motor de verdad tiene sus pruebas en motores/fijado_youtube).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
-import { crearCuenta, crearVersion } from "../central-fixtura";
+import { crearCuenta, crearVersion } from "../fixtura";
 import { guardarClave } from "@/lib/conexiones";
 import { prepararPublicacion, MARCA_EN_DUDA } from "@/lib/publicaciones";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import type { Grabada } from "@/integraciones/comun/http";
-import { DobleCentral, MATEO, ANA, ID_JOHN, activarModoCentral, desactivarModoCentral } from "../doble-central";
 import * as sesion from "@/app/api/sesion/route";
 import * as fijados from "@/app/api/fijados/route";
 import * as imagen from "@/app/api/fijados/[id]/imagen/route";
@@ -21,9 +19,6 @@ import * as vistaPublicar from "@/app/api/fijados/publicar/vista-previa/route";
 import { fijarEspacioLibre } from "@/lib/sistema";
 import { emitirToken } from "@/lib/confirmacion";
 import { ejecutarMotor, ErrorMotorApp, type PedidoMotor } from "@/lib/motores";
-import { vaciarBandeja } from "@/lib/central/bandeja";
-import { tokenCentralDe } from "@/lib/central/sesion-central";
-import { crearClaveCli } from "@/lib/claves-cli";
 
 vi.mock("@/lib/motores", async (importOriginal) => {
   const o = await importOriginal<typeof import("@/lib/motores")>();
@@ -272,8 +267,6 @@ describe("modo local", () => {
     // Publicar otra vez no duplica: lo ya publicado se queda como está.
     const otra = await (await publicarConToken(cookie, { ids, cuenta_social_id: cuenta })).json();
     expect(otra.fijados.map((f: { zernio_post_id: string }) => f.zernio_post_id)).toEqual(cuerpo.fijados.map((f: { zernio_post_id: string }) => f.zernio_post_id));
-    // Modo local: nada va a la bandeja del central.
-    expect(db.prepare("SELECT COUNT(*) AS n FROM bandeja_central").get()).toEqual({ n: 0 });
   });
 
   it("M4: publicar pide la vista previa y su token de un solo uso; sin él, con uno gastado o de otra acción, 400 y nada sale", async () => {
@@ -314,114 +307,6 @@ describe("modo local", () => {
   it("sin sesión: 401", async () => {
     const r = await fijados.GET(peticion("GET", "/api/fijados"));
     expect(r.status).toBe(401);
-  });
-});
-
-describe("modo central (doble del central)", () => {
-  let doble: DobleCentral;
-
-  beforeEach(() => {
-    activarModoCentral();
-    doble = new DobleCentral().instalar();
-    doble.usuario(MATEO);
-    doble.usuario(ANA);
-    doble.cliente(ID_JOHN, "John · Digital Guidance");
-    doble.membresia(MATEO.id, ID_JOHN, "director");
-    doble.membresia(ANA.id, ID_JOHN, "usuario");
-  });
-
-  afterEach(() => {
-    doble.quitar();
-    desactivarModoCentral();
-  });
-
-  async function entrar(u: { email: string; contrasena: string }) {
-    const r = await sesion.POST(peticion("POST", "/api/sesion", { cuerpo: { email: u.email, contrasena: u.contrasena } }));
-    expect(r.status).toBe(200);
-    return cookieDe(r);
-  }
-
-  it("la publicación simulada va a la bandeja como tipo «fijado» y llega al central", async () => {
-    const c = await entrar(MATEO);
-    const cuenta = crearCuenta(db, { marca_id: ID_JOHN, persona_id: MATEO.id }, "mateo_john");
-    const { tanda } = await (await generar("Uno", { canal: "John" }, c)).json();
-    const id = tanda.fijados[0].id;
-    const r = await publicarConToken(c, { ids: [id], cuenta_social_id: cuenta });
-    expect(r.status).toBe(200);
-    const pub = (await r.json()).fijados[0];
-    const v = await vaciarBandeja(db, (await tokenCentralDe(c.split("=")[1]))!);
-    expect(v.fallidas).toBe(0); // además de la publicación van las filas de actividad (Logs)
-    expect(db.prepare("SELECT COUNT(*) AS n FROM bandeja_central").get()).toEqual({ n: 0 });
-    // 6.2: aún no ha salido, pero los otros equipos ya la ven, con la hora del envío.
-    const fila = { id, cliente_id: ID_JOHN, persona_id: MATEO.id, cuenta_social_id: cuenta, version_id: id, tipo: "fijado", zernio_post_id: pub.zernio_post_id };
-    expect(doble.filas("publicacion")).toEqual([expect.objectContaining({ ...fila, estado: "pendiente", publicada_en: expect.stringMatching(/Z$/) })]);
-    await fijados.GET(peticion("GET", "/api/fijados", { cookie: c })); // ya salió: el central lo sabe
-    await vaciarBandeja(db, (await tokenCentralDe(c.split("=")[1]))!);
-    expect(doble.filas("publicacion")).toEqual([expect.objectContaining({ ...fila, estado: "publicada" })]);
-  });
-
-  it("un usuario (rol de solo ver) no genera ni publica: 403", async () => {
-    const c = await entrar(ANA);
-    const r = await generar("Uno", {}, c);
-    expect(r.status).toBe(403);
-    expect((await r.json()).error.codigo).toBe("sin_permiso");
-    const p = await publicarConToken(c, { ids: ["x"], cuenta_social_id: "y" });
-    expect(p.status).toBe(403);
-    expect(pedidos).toHaveLength(0);
-  });
-
-  // B7: un clipper publica solo «tras el check» (plan oleada 2 §5), también los fijados y también con su clave de CLI.
-  const LUCIA = { id: "6b1d2a3c-0000-4000-8000-00000000000e", email: "lucia@prueba.local", contrasena: "prueba-1234" };
-  const estados = () => (db.prepare("SELECT estado FROM fijado").all() as { estado: string }[]).map((f) => f.estado);
-
-  async function tandaDeLucia(): Promise<{ c: string; cuenta: string; id: string }> {
-    doble.usuario(LUCIA);
-    doble.membresia(LUCIA.id, ID_JOHN, "clipper"); // en_prueba: true
-    const c = await entrar(LUCIA);
-    const cuenta = crearCuenta(db, { marca_id: ID_JOHN, persona_id: LUCIA.id }, "lucia_john");
-    const g = await generar("Uno", {}, c);
-    expect(g.status).toBe(201); // editar sí puede
-    return { c, cuenta, id: (await g.json()).tanda.fijados[0].id };
-  }
-
-  it("un clipper en prueba no publica fijados: 403 en_prueba «Envíalo a revisión»; con el check, sí", async () => {
-    const { c, cuenta, id } = await tandaDeLucia();
-    const pedir = () => publicarConToken(c, { ids: [id], cuenta_social_id: cuenta });
-    const r = await pedir();
-    expect(r.status).toBe(403);
-    const j = await r.json();
-    expect(j.error.codigo).toBe("en_prueba");
-    expect(j.error.mensaje).toMatch(/Envíalo a revisión/);
-    expect(estados()).toEqual(["generado"]);
-    doble.tabla("membresia").get(`m-${LUCIA.id}-${ID_JOHN}`)!.en_prueba = false;
-    const ok = await pedir();
-    expect(ok.status).toBe(200);
-    expect(estados()).toEqual(["en_zernio"]);
-  });
-
-  it("con el central caído vale el en_prueba guardado en la sesión", async () => {
-    const { c, cuenta, id } = await tandaDeLucia();
-    doble.caido = true;
-    const pedir = () => publicarConToken(c, { ids: [id], cuenta_social_id: cuenta });
-    db.prepare("UPDATE sesion_central SET en_prueba = 1 WHERE persona_id = ?").run(LUCIA.id);
-    expect((await pedir()).status).toBe(403);
-    db.prepare("UPDATE sesion_central SET en_prueba = 0 WHERE persona_id = ?").run(LUCIA.id);
-    expect((await pedir()).status).toBe(200);
-  });
-
-  it("la clave de CLI de un clipper en prueba tampoco publica fijados: en modo central las claves mclips_ no valen (S1-3, 401)", async () => {
-    const { cuenta, id } = await tandaDeLucia();
-    const { clave } = crearClaveCli(db, { marca_id: ID_JOHN, persona_id: LUCIA.id }, "Claude de Lucía");
-    const r = await publicar.POST(
-      new Request("http://127.0.0.1:4317/api/fijados/publicar", {
-        method: "POST",
-        headers: { authorization: `Bearer ${clave}`, "x-mclips-quien": "claude_cli", "content-type": "application/json" },
-        body: JSON.stringify({ ids: [id], cuenta_social_id: cuenta, confirmar: true }),
-      }),
-    );
-    expect(r.status).toBe(401);
-    expect((await r.json()).error.codigo).toBe("clave_invalida");
-    expect(estados()).toEqual(["generado"]);
   });
 });
 

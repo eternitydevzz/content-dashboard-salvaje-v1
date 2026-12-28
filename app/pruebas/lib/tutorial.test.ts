@@ -12,13 +12,11 @@ vi.mock("next/navigation", () => ({ usePathname: () => nav.ruta, useSearchParams
 const { ProveedorIdioma } = await import("@/componentes/Idioma");
 const { Cabecera, EVENTO_RECORRIDO } = await import("@/componentes/Cabecera");
 const { Tutorial } = await import("@/componentes/Tutorial");
-const { onboardingALaVista } = await import("@/componentes/OnboardingV2");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let raiz: Root | null = null;
 let caja: HTMLDivElement;
 let sesion: Record<string, unknown>;
-let onboarding: Record<string, unknown>;
 /** Zonas que no se ven (sin tamaño), por selector. */
 let ocultas: string[];
 
@@ -26,8 +24,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   nav.ruta = "/";
-  sesion = { hay_cuenta: true, sesion_abierta: true, modo: "local", persona: { email: "a@b.c" } };
-  onboarding = { mostrar: false, progreso: { plataforma: "mac", hechos: [], pospuesto: false }, pasos: [] };
+  sesion = { hay_cuenta: true, sesion_abierta: true, persona: { email: "a@b.c" } };
   ocultas = [];
   // jsdom no mide: todo ocupa sitio salvo lo oculto.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -36,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", vi.fn(async (u: RequestInfo | URL) => {
     const url = String(u);
-    const c = url === "/api/sesion" ? sesion : url === "/api/central/formacion/onboarding" ? onboarding : url.startsWith("/api/marca") ? { nombre: "Ana", tiene_logo: false, color: null } : {};
+    const c = url === "/api/sesion" ? sesion : url.startsWith("/api/marca") ? { nombre: "Ana", tiene_logo: false, color: null } : {};
     return new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
   }));
 });
@@ -97,7 +94,6 @@ describe("recorrido", () => {
     expect(globo()!.getAttribute("role")).toBe("dialog");
     expect(document.getElementById(globo()!.getAttribute("aria-labelledby")!)!.textContent).toBe("Empieza siempre aquí");
     expect(document.activeElement?.textContent).toBe("Siguiente");
-    expect(onboardingALaVista()).toBe(true); // el aviso de la meta espera
     await pulsar("Siguiente");
     expect(paso()).toBe("menu");
     await tecla("ArrowRight");
@@ -115,7 +111,6 @@ describe("recorrido", () => {
     expect(globo()!.querySelectorAll(".puntos .si")).toHaveLength(8);
     await pulsar("Empezar");
     expect(globo()).toBeNull();
-    expect(onboardingALaVista()).toBe(false);
     expect(tutorialVisto(localStorage)).toBe(true);
     await act(async () => raiz!.unmount());
     raiz = null;
@@ -173,24 +168,12 @@ describe("recorrido", () => {
     const otraVez = await montar();
     await dormir(700);
     expect(globo()).toBeNull();
-    sesion = { hay_cuenta: true, sesion_abierta: false, modo: "local" };
+    sesion = { hay_cuenta: true, sesion_abierta: false };
     nav.ruta = "/";
     await otraVez();
     await dormir(700);
     expect(globo()).toBeNull();
     expect(tutorialVisto(localStorage)).toBe(false);
-  });
-
-  it("en el central espera a que se cierre el onboarding", async () => {
-    sesion = { ...sesion, modo: "central", rol: "usuario" };
-    onboarding = { ...onboarding, mostrar: true };
-    await montar();
-    await espera(() => document.querySelector("#onb-v2-titulo"), "el onboarding");
-    await dormir(700);
-    expect(globo()).toBeNull();
-    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((b) => b.textContent === TEXTOS.es["v2.f9.onb_luego"])!.click());
-    await espera(globo, "el globo tras el onboarding");
-    expect(paso()).toBe("inicio");
   });
 });
 

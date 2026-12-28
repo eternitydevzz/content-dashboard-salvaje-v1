@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { VentanaDelDia } from "@/componentes/ResumenDia";
 import { resumenInicio } from "@/componentes/Inicio";
+import { guardarMiNombre } from "@/lib/mi-nombre";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,9 +27,9 @@ afterEach(() => {
 const AHORA = new Date("2026-12-28T10:00:00Z");
 const T = "2026-12-20T10:00:00Z";
 const clip = (id: string, estado: string) => ({ id, estado, ediciones: 0 });
-function pintar(d: object, alCerrar = vi.fn(), quien?: string) {
+function pintar(d: object, alCerrar = vi.fn()) {
   const resumen = resumenInicio({ brutos: [{ id: "b1", nombre: "charla", creado_en: T }], clips: [], trabajos: [], galeria: [], cuentas: [{ id: "c1", usuario: "cris" }], publicaciones: [], ...d } as never, AHORA);
-  act(() => raiz.render(createElement(ProveedorIdioma, null, createElement(VentanaDelDia, { resumen, alCerrar, quien }))));
+  act(() => raiz.render(createElement(ProveedorIdioma, null, createElement(VentanaDelDia, { resumen, alCerrar }))));
   act(() => void vi.advanceTimersByTime(2000));
   return { ventana: document.querySelector<HTMLElement>('[role="dialog"]')!, alCerrar };
 }
@@ -68,7 +69,9 @@ describe("la ventana del día", () => {
   });
 
   it("con el nombre de la persona, el saludo lo lleva", () => {
-    const { ventana } = pintar({}, vi.fn(), "Cristian");
+    guardarMiNombre(localStorage, "Cristian");
+    const { ventana } = pintar({});
+    localStorage.clear();
     expect(ventana.querySelector("h2")!.textContent).toBe("Hola, Cristian. Esto es lo que tienes hoy.");
   });
 

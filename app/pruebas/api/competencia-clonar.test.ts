@@ -4,9 +4,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
-import { DobleCentral, MATEO, ID_JOHN, activarModoCentral, desactivarModoCentral } from "../doble-central";
-import { entrarComo } from "../central-fixtura";
-import { reiniciarLimites } from "@/lib/limite";
 import * as sesion from "@/app/api/sesion/route";
 import * as previa from "@/app/api/videos-competencia/[id]/clonar/vista-previa/route";
 import * as clonar from "@/app/api/videos-competencia/[id]/clonar/route";
@@ -150,31 +147,5 @@ describe("modo local", () => {
     const v = await pedirPrevia(reel({ usuario: "otro" }));
     expect((await confirmar(id, { confirmar: true, token_confirmacion: v.cuerpo.token_confirmacion })).cuerpo.error.codigo).toBe("token_invalido");
     expect(trabajos()).toBe(0);
-  });
-});
-
-describe("modo central: rol sin permiso de crear estilos", () => {
-  let doble: DobleCentral;
-  const LUCIA = { id: "6b1d2a3c-0000-4000-8000-00000000000e", email: "lucia@prueba.local", contrasena: "prueba-1234" };
-  beforeEach(() => {
-    ({ db } = prepararApp());
-    reiniciarLimites();
-    activarModoCentral();
-    doble = new DobleCentral().instalar();
-    for (const u of [MATEO, LUCIA]) doble.usuario(u);
-    doble.cliente(ID_JOHN, "John · Digital Guidance");
-    doble.membresia(LUCIA.id, ID_JOHN, "clipper");
-  });
-  afterEach(() => {
-    doble.quitar();
-    desactivarModoCentral();
-  });
-
-  it("el clipper recibe 403 sin_permiso en las dos rutas", async () => {
-    const { cookie: c } = await entrarComo(LUCIA);
-    for (const r of [await pedirPrevia("01NOEXISTE", c), await confirmar("01NOEXISTE", { confirmar: true, token_confirmacion: "x" }, c)]) {
-      expect(r.status).toBe(403);
-      expect(r.cuerpo.error.codigo).toBe("sin_permiso");
-    }
   });
 });

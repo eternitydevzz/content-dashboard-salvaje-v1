@@ -1,18 +1,11 @@
 // T4 (diseño 2026-12-18 §1.2 y §8): DELETE /api/competencia/[id] deja de vigilar una cuenta (borrado lógico de la cuenta y sus vídeos).
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
 import * as competencia from "@/app/api/competencia/route";
 import * as unaCuenta from "@/app/api/competencia/[id]/route";
 import * as videos from "@/app/api/videos-competencia/route";
 import type Database from "better-sqlite3";
-
-// Modo central fingido solo donde se pide: la sesión local no trae rol central, así que exigirEditar debe dar 403.
-const central = vi.hoisted(() => ({ activo: false }));
-vi.mock("@/lib/central/config", async (original) => ({ ...(await original<typeof import("@/lib/central/config")>()), hayCentral: () => central.activo }));
-afterEach(() => {
-  central.activo = false;
-});
 
 const T = "2026-12-01T00:00:00Z";
 let db: Database.Database;
@@ -54,14 +47,6 @@ describe("DELETE /api/competencia/[id]", () => {
     expect((await borrar("NO_EXISTE")).status).toBe(404);
     expect((await borrar(cuenta)).status).toBe(200);
     expect((await borrar(cuenta)).status).toBe(404);
-  });
-
-  it("en modo central, un rol que no puede editar → 403 sin_permiso y la cuenta sigue", async () => {
-    central.activo = true;
-    const r = await borrar(cuenta);
-    expect(r.status).toBe(403);
-    expect((await r.json()).error.codigo).toBe("sin_permiso");
-    expect(db.prepare("SELECT eliminado_en FROM cuenta_competencia WHERE id = ?").get(cuenta)).toEqual({ eliminado_en: null });
   });
 
   it("se puede volver a vigilar tras dejar de hacerlo", async () => {

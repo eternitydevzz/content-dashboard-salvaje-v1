@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// D.7 · Ajustes es la puerta a Cuentas, Mi marca, Este ordenador y Actividad: el índice las abre con un clic, según el rol.
+// D.7 · Ajustes es la puerta a Cuentas, Mi marca, Este ordenador y Actividad: el índice las abre con un clic.
 import { afterEach, expect, it, vi } from "vitest";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,7 +7,6 @@ import { createRoot, type Root } from "react-dom/client";
 vi.mock("next/navigation", () => ({ usePathname: () => "/ajustes", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, replace() {} }) }));
 const { ProveedorIdioma } = await import("@/componentes/Idioma");
 const { GAjustes, temaDeAncla } = await import("@/componentes/GAjustes");
-const { temasDe } = await import("@/componentes/MarcoAjustes");
 const { EVENTO_RECORRIDO } = await import("@/componentes/Cabecera");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -57,13 +56,4 @@ it("«Repetir el recorrido» lo pide con el mismo aviso que el botón de ayuda",
   await act(async () => [...caja.querySelectorAll("button")].find((b) => b.textContent === "Repetir el recorrido")!.click());
   window.removeEventListener(EVENTO_RECORRIDO, oido);
   expect(oido).toHaveBeenCalledTimes(1);
-});
-
-it("con rol, solo salen las pantallas que ese rol puede abrir", async () => {
-  await montar();
-  expect(temasDe(null)).toHaveLength(7);
-  expect(temasDe("superadmin")).toHaveLength(7);
-  expect(temasDe("admin")).not.toContain("sistema");
-  expect(temasDe("director")).toEqual(["conexiones", "cuentas", "marca", "reglas", "perfil"]);
-  expect(temasDe("clipper")).toEqual(["conexiones", "cuentas", "reglas", "perfil"]);
 });

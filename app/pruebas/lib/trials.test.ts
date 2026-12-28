@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe } from "../ayuda";
 import * as sesion from "@/app/api/sesion/route";
-import { crearVersion, type Ids } from "../central-fixtura";
+import { crearVersion, type Ids } from "../fixtura";
 import { nuevoId } from "@/lib/ulid";
 import { traducir, type ClaveTexto } from "@/i18n/textos";
 import { es as textosEs, en as textosEn } from "@/i18n/v2/f4b";

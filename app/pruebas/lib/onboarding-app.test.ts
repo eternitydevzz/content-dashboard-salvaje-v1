@@ -9,9 +9,8 @@ describe("tocaOnboardingApp", () => {
     expect(tocaOnboardingApp({ hay_cuenta: false, sesion_abierta: false }, URL_BASE)).toBe(true);
     expect(tocaOnboardingApp({ hay_cuenta: true, sesion_abierta: true }, URL_BASE)).toBe(true);
   });
-  it("no sale al volver a entrar, en modo central ni con una invitación", () => {
+  it("no sale al volver a entrar, ni con algo en la URL", () => {
     expect(tocaOnboardingApp({ hay_cuenta: true, sesion_abierta: false }, URL_BASE)).toBe(false);
-    expect(tocaOnboardingApp({ modo: "central", hay_cuenta: true, sesion_abierta: true }, URL_BASE)).toBe(false);
     expect(tocaOnboardingApp({ hay_cuenta: false }, `${URL_BASE}?unirme=x`)).toBe(false);
     expect(tocaOnboardingApp({ hay_cuenta: false }, `${URL_BASE}#access_token=x&type=invite`)).toBe(false);
   });

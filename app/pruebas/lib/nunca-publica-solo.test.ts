@@ -167,7 +167,6 @@ describe("FR-034: nada se publica solo", () => {
       [
         path.join("app", "api", "fijados", "fijados.ts"), // publicarImagenSuelta, solo con el token de su vista previa (M4)
         path.join("app", "api", "publicaciones", "route.ts"), // publicar, solo con el token de su vista previa
-        path.join("lib", "central", "encargos.ts"), // publicar un encargo aprobado (lo confirma quien revisa)
       ].sort(),
     );
   });
@@ -182,12 +181,12 @@ describe("FR-034: nada se publica solo", () => {
   it("L4: la búsqueda ve un import relativo y uno con «* as» (no solo «@/lib/publicaciones»)", () => {
     const falsos: [string, string][] = [
       [path.join(SRC, "lib", "uno.ts"), 'import { publicar as p } from "./publicaciones";'],
-      [path.join(SRC, "lib", "central", "dos.ts"), 'import * as todo from "../publicaciones";'],
+      [path.join(SRC, "lib", "otra", "dos.ts"), 'import * as todo from "../publicaciones";'],
       [path.join(SRC, "app", "tres.ts"), 'const m = await import("@/lib/publicaciones");'],
       [path.join(SRC, "lib", "cuatro.ts"), 'import {\n  crearClienteScrapeCreators,\n} from "../integraciones/scrapecreators/cliente";'],
       [path.join(SRC, "lib", "cinco.ts"), 'import { prepararPublicacion } from "./publicaciones";'], // no publica
     ];
-    expect(quienesImportan("lib/publicaciones", ["publicar", "publicarImagenSuelta"], falsos)).toEqual([path.join("app", "tres.ts"), path.join("lib", "central", "dos.ts"), path.join("lib", "uno.ts")]);
+    expect(quienesImportan("lib/publicaciones", ["publicar", "publicarImagenSuelta"], falsos)).toEqual([path.join("app", "tres.ts"), path.join("lib", "otra", "dos.ts"), path.join("lib", "uno.ts")]);
     expect(quienesImportan("integraciones/scrapecreators/cliente", ["crearClienteScrapeCreators"], falsos)).toEqual([path.join("lib", "cuatro.ts")]);
   });
 

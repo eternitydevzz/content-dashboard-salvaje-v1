@@ -15,22 +15,20 @@ const req = (id: string, ok: boolean) => ({ id, ok, detalle: ok ? `${id} 1.0` : 
 const BASE: DatosConexiones = {
   conexiones: [con("claude", "probada"), con("codex", "probada"), con("zernio", "configurada", "wxyz")],
   requisitos: [req("ffmpeg", true), req("ffprobe", true), req("python", true), req("claude", true)],
-  drive: "con_carpeta",
 };
 
 const fila = (d: DatosConexiones, id: string) => filasConexiones(d).find((f) => f.id === id)!;
 
 describe("filasConexiones", () => {
-  it("las 5 filas de la maqueta, en su orden", () => {
-    expect(filasConexiones(BASE).map((f) => f.id)).toEqual(["claude", "codex", "zernio", "drive", "sistema"]);
+  it("las 4 filas de la maqueta, en su orden", () => {
+    expect(filasConexiones(BASE).map((f) => f.id)).toEqual(["claude", "codex", "zernio", "sistema"]);
   });
 
-  it("todo bien: las 5 en verde con los textos de la maqueta", () => {
+  it("todo bien: las 4 en verde con los textos de la maqueta", () => {
     expect(filasConexiones(BASE).map((f) => [f.id, f.semaforo, f.motivo])).toEqual([
       ["claude", "ok", "conectado"],
       ["codex", "ok", "conectado"],
       ["zernio", "ok", "clave_guardada"],
-      ["drive", "ok", "carpeta"],
       ["sistema", "ok", "instalados"],
     ]);
   });
@@ -38,7 +36,7 @@ describe("filasConexiones", () => {
   it("Claude: sin comprobar → aviso; con la prueba fallida → mal; sin instalar → mal", () => {
     expect(fila({ ...BASE, conexiones: [con("claude", "sin_configurar")] }, "claude")).toMatchObject({ semaforo: "aviso", motivo: "sin_comprobar" });
     expect(fila({ ...BASE, conexiones: [con("claude", "error")] }, "claude")).toMatchObject({ semaforo: "mal", motivo: "fallo" });
-    expect(fila({ conexiones: [], requisitos: [req("claude", false)], drive: "con_carpeta" }, "claude")).toMatchObject({ semaforo: "mal", motivo: "no_instalado" });
+    expect(fila({ conexiones: [], requisitos: [req("claude", false)] }, "claude")).toMatchObject({ semaforo: "mal", motivo: "no_instalado" });
   });
 
   it("Codex: sin comprobar → aviso; con la prueba fallida → mal", () => {
@@ -50,16 +48,6 @@ describe("filasConexiones", () => {
     expect(fila({ ...BASE, conexiones: [con("zernio", "probada", "wxyz")] }, "zernio")).toMatchObject({ semaforo: "ok", motivo: "clave_guardada" });
     expect(fila({ ...BASE, conexiones: [con("zernio", "sin_configurar")] }, "zernio")).toMatchObject({ semaforo: "aviso", motivo: "sin_clave" });
     expect(fila({ ...BASE, conexiones: [con("zernio", "error", "wxyz")] }, "zernio")).toMatchObject({ semaforo: "mal", motivo: "clave_mala" });
-  });
-
-  it("Drive: sin carpeta → aviso; sin red → aviso; en modo local no aplica (neutro)", () => {
-    expect(fila({ ...BASE, drive: "sin_carpeta" }, "drive")).toMatchObject({ semaforo: "aviso", motivo: "sin_carpeta" });
-    expect(fila({ ...BASE, drive: "sin_red" }, "drive")).toMatchObject({ semaforo: "aviso", motivo: "sin_red" });
-    expect(fila({ ...BASE, drive: "sin_central" }, "drive")).toMatchObject({ semaforo: "neutro", motivo: "solo_central" });
-  });
-
-  it("Drive no sale a quien no envía a revisión (decisión del dueño, 15-dic): 4 filas, sin «drive»", () => {
-    expect(filasConexiones({ ...BASE, drive: "no_aplica" }).map((f) => f.id)).toEqual(["claude", "codex", "zernio", "sistema"]);
   });
 
   it("ffmpeg y Python: si falta alguno → mal y dice cuáles; sin comprobar → aviso", () => {

@@ -13,7 +13,6 @@ import * as recortar from "@/app/api/brutos/[id]/recortar/route";
 import * as transcripciones from "@/app/api/transcripciones/route";
 import * as versiones from "@/app/api/clips/[id]/versiones/route";
 import { colaDeLaApp } from "@/lib/trabajos";
-import { fijarLectorCentralGanchos } from "@/lib/ganchos-del-trabajo";
 import { nuevoId } from "@/lib/ulid";
 import type Database from "better-sqlite3";
 
@@ -280,23 +279,34 @@ describe("recortar y versiones", () => {
     // Los 6 con más vistas son preguntas, los 4 con menos son historias, el resto «otro»; la plantilla, la de Claude y la
     // manual (las que más vistas sacaron) no cuentan: son texto en pantalla (revisión R1, R-N1, R2 y R7).
     const gancho = (i: number, n: number) => (i >= n - 6 ? `¿Gancho ${i}?` : i < 4 ? `Cuando empecé hace ${i + 2} años` : `Hoy toca ${i}`);
+    const T = "2026-12-01T00:00:00.000Z";
     const medidas = (n: number) => [
-      ...Array.from({ length: n }, (_, i) => ({ gancho: gancho(i, n), tipo: null, origen: "primera_frase", publicada_en: hace(72), vistas_24h: (i + 1) * 100 })),
-      ...["plantilla", "ia", "manual"].map((origen) => ({ gancho: "Nadie te cuenta esto", tipo: null, origen, publicada_en: hace(72), vistas_24h: 99_999 })),
+      ...Array.from({ length: n }, (_, i) => ({ gancho: gancho(i, n), origen: "primera_frase", vistas: (i + 1) * 100 })),
+      ...["plantilla", "ia", "manual"].map((origen) => ({ gancho: "Nadie te cuenta esto", origen, vistas: 99_999 })),
     ];
+    /** Deja en la base solo esas publicaciones, medidas a 24 h. */
+    const sembrar = (n: number) => {
+      const { id: marca } = db.prepare("SELECT id FROM marca").get() as { id: string };
+      const { id: persona } = db.prepare("SELECT id FROM persona").get() as { id: string };
+      for (const tabla of ["metrica", "publicacion", "version", "clip"]) db.prepare(`DELETE FROM ${tabla}`).run();
+      db.prepare("INSERT OR IGNORE INTO bruto (id, marca_id, persona_id, origen, creado_en, actualizado_en) VALUES ('BG', ?, ?, 'archivo', ?, ?)").run(marca, persona, T, T);
+      db.prepare("INSERT INTO clip (id, marca_id, persona_id, bruto_id, inicio_s, fin_s, creado_en, actualizado_en) VALUES ('CG', ?, ?, 'BG', 0, 30, ?, ?)").run(marca, persona, T, T);
+      db.prepare("INSERT OR IGNORE INTO cuenta_social (id, marca_id, persona_id, red, usuario, creado_en, actualizado_en) VALUES ('CS', ?, ?, 'instagram', 'yo', ?, ?)").run(marca, persona, T, T);
+      medidas(n).forEach((m, i) => {
+        db.prepare("INSERT INTO version (id, marca_id, persona_id, clip_id, formato, gancho_pantalla, gancho_origen, creado_en, actualizado_en) VALUES (?, ?, ?, 'CG', 'base', ?, ?, ?, ?)").run(`VG${i}`, marca, persona, m.gancho, m.origen, T, T);
+        db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, publicada_en, creado_en, actualizado_en) VALUES (?, ?, ?, ?, 'CS', 'trial', 'publicada', ?, ?, ?)").run(`PG${i}`, marca, persona, `VG${i}`, hace(72), T, T);
+        db.prepare("INSERT INTO metrica (id, marca_id, persona_id, publicacion_id, leida_en, vistas, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(`MG${i}`, marca, persona, `PG${i}`, hace(48), m.vistas, T, T);
+      });
+    };
     const recortarCon = async (n: number) => {
-      fijarLectorCentralGanchos(async () => medidas(n));
-      try {
-        const b = await brutoConTranscripcion();
-        const r = await recortar.POST(peticion("POST", `/api/brutos/${b.id}/recortar`, { cookie, cuerpo: { max_clips: 1 } }), params({ id: b.id }));
-        const { trabajo_id } = await r.clone().json();
-        const t = await hecho(r);
-        expect(t.estado, t.resultado_json).toBe("hecho");
-        const { opciones } = JSON.parse((db.prepare("SELECT entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { entrada_json: string }).entrada_json);
-        return { opciones, datos: JSON.parse(t.resultado_json).datos };
-      } finally {
-        fijarLectorCentralGanchos(null);
-      }
+      sembrar(n);
+      const b = await brutoConTranscripcion();
+      const r = await recortar.POST(peticion("POST", `/api/brutos/${b.id}/recortar`, { cookie, cuerpo: { max_clips: 1 } }), params({ id: b.id }));
+      const { trabajo_id } = await r.clone().json();
+      const t = await hecho(r);
+      expect(t.estado, t.resultado_json).toBe("hecho");
+      const { opciones } = JSON.parse((db.prepare("SELECT entrada_json FROM trabajo WHERE id = ?").get(trabajo_id) as { entrada_json: string }).entrada_json);
+      return { opciones, datos: JSON.parse(t.resultado_json).datos };
     };
     const con = await recortarCon(12);
     expect(con.opciones.ganchos_medidos.mejores).toEqual([11, 10, 9, 8, 7, 6].map((i) => `¿Gancho ${i}?`));

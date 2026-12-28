@@ -1,5 +1,5 @@
 // Decisión 3.6 (diseño 2026-12-16-ganchos-que-aprenden §4 y §7): el trabajo «versiones» pide los 5 ganchos a Claude como
-// primer paso, con los 6 mejores y los 4 peores medidos (de la marca en local; del cliente entero en modo central), y si
+// primer paso, con los 6 mejores y los 4 peores medidos de la marca, y si
 // algo falla sigue con las plantillas. Claude va con un ejecutor falso o en simulación: nunca de verdad.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
@@ -9,12 +9,12 @@ import { prepararApp } from "../ayuda";
 import { fijarEjecutorIA, pedirJsonAClaude } from "@/lib/ia";
 import type { Ejecutor } from "@/integraciones/comun/ejecutor";
 import { elegirMedidos, validarGanchos, SITIO_GANCHOS_IA, promptGanchos, type Medidos } from "@/lib/ganchos-aprenden";
-import { prepararGanchosDelTrabajo, fijarLectorCentralGanchos, ganchosParaRecortar } from "@/lib/ganchos-del-trabajo";
+import { prepararGanchosDelTrabajo, ganchosParaRecortar } from "@/lib/ganchos-del-trabajo";
 
 const AHORA = new Date("2026-12-16T12:00:00Z");
 const hace = (h: number) => new Date(AHORA.getTime() - h * 3_600_000).toISOString();
 
-describe("elegirMedidos (las medidas ya hechas, como las da el central)", () => {
+describe("elegirMedidos (las medidas ya hechas)", () => {
   it("misma regla que ganchosMedidos: 90 días, un gancho una vez con su mejor, 6 y 4, mínimo 5", () => {
     const medidas = [
       ...Array.from({ length: 11 }, (_, i) => ({ gancho: `gancho ${i}`, tipo: null, publicada_en: hace(48), vistas_24h: (i + 1) * 100 })),
@@ -86,7 +86,6 @@ describe("prepararGanchosDelTrabajo", () => {
   });
   afterEach(() => {
     fijarEjecutorIA(null);
-    fijarLectorCentralGanchos(null);
   });
 
   /** 6 publicaciones medidas a 24 h en la base local, con vistas 100…600. */
@@ -142,37 +141,36 @@ describe("prepararGanchosDelTrabajo", () => {
     expect(r.dominio).toEqual(e.dominio);
     expect(r.aviso).toMatch(/plantillas/);
   });
-
-  it("modo central: los medidos salen del lector del central (el cliente entero); si falla, de la base local", async () => {
-    db.prepare("UPDATE marca SET ganchos_ia = 1").run();
-    medidasLocales();
-    const pedidos: string[] = [];
-    fijarLectorCentralGanchos(async (cliente) => {
-      pedidos.push(cliente);
-      return Array.from({ length: 5 }, (_, i) => ({ gancho: `Del cliente ${i}`, tipo: null, publicada_en: new Date(Date.now() - 72 * 3_600_000).toISOString(), vistas_24h: 1000 + i }));
-    });
-    await prepararGanchosDelTrabajo(db, ids, entrada());
-    expect(pedidos).toEqual(["M"]);
-    expect(prompts[0]).toContain("Del cliente 4 (1004 vistas a 24 h)");
-    expect(prompts[0]).not.toContain("Medido 6");
-    fijarLectorCentralGanchos(async () => {
-      throw new Error("sin red");
-    });
-    await prepararGanchosDelTrabajo(db, ids, entrada());
-    expect(prompts[1]).toContain("Medido 6 (600 vistas a 24 h)");
-  });
 });
 
-describe("ganchosParaRecortar (tanda 3 §15; revisión R1–R3)", () => {
-  afterEach(() => fijarLectorCentralGanchos(null));
-  const medida = (i: number, origen: string | null) => ({ gancho: `Gancho ${origen} ${i}`, tipo: null, origen, publicada_en: new Date(Date.now() - 72 * 3_600_000).toISOString(), vistas_24h: (i + 1) * 100 });
+describe("ganchosParaRecortar (tanda 3 §15; revisión R1–R2)", () => {
+  const T = "2026-12-01T00:00:00.000Z";
+  let db: Database.Database;
+  let n: number;
+  beforeEach(() => {
+    ({ db } = prepararApp());
+    n = 0;
+    db.prepare("INSERT INTO persona (id, email, hash_contrasena, hash_recuperacion, creado_en, actualizado_en) VALUES ('P', 'a@b.c', 'x', 'y', ?, ?)").run(T, T);
+    db.prepare("INSERT INTO marca (id, nombre, creado_en, actualizado_en) VALUES ('M', 'Maestria', ?, ?)").run(T, T);
+    db.prepare("INSERT INTO bruto (id, marca_id, persona_id, origen, creado_en, actualizado_en) VALUES ('B', 'M', 'P', 'archivo', ?, ?)").run(T, T);
+    db.prepare("INSERT INTO clip (id, marca_id, persona_id, bruto_id, inicio_s, fin_s, creado_en, actualizado_en) VALUES ('C', 'M', 'P', 'B', 0, 30, ?, ?)").run(T, T);
+    db.prepare("INSERT INTO cuenta_social (id, marca_id, persona_id, red, usuario, creado_en, actualizado_en) VALUES ('CS', 'M', 'P', 'instagram', 'yo', ?, ?)").run(T, T);
+  });
+  /** Una publicación con ese origen de gancho y (i + 1) · 100 vistas a 24 h. */
+  function medida(i: number, origen: string | null): void {
+    const id = n++;
+    const publicada = new Date(Date.now() - 72 * 3_600_000).toISOString();
+    const leida = new Date(Date.parse(publicada) + 24 * 3_600_000).toISOString();
+    db.prepare("INSERT INTO version (id, marca_id, persona_id, clip_id, formato, gancho_pantalla, gancho_origen, creado_en, actualizado_en) VALUES (?, 'M', 'P', 'C', 'base', ?, ?, ?, ?)").run(`V${id}`, `Gancho ${origen} ${i}`, origen, T, T);
+    db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, publicada_en, creado_en, actualizado_en) VALUES (?, 'M', 'P', ?, 'CS', 'trial', 'publicada', ?, ?, ?)").run(`P${id}`, `V${id}`, publicada, T, T);
+    db.prepare("INSERT INTO metrica (id, marca_id, persona_id, publicacion_id, leida_en, vistas, creado_en, actualizado_en) VALUES (?, 'M', 'P', ?, ?, ?, ?, ?)").run(`M${id}`, `P${id}`, leida, (i + 1) * 100, T, T);
+  }
 
   it("R1/R-N1: solo aprende de lo que se dice (primera_frase); fuera ia, manual, plantilla y sin origen", async () => {
-    const { db } = prepararApp();
-    const fuera = ["ia", "manual", "plantilla"].flatMap((o) => Array.from({ length: 10 }, (_, i) => medida(100 + i, o)));
-    fijarLectorCentralGanchos(async () => [...fuera, medida(200, null)]);
+    for (const o of ["ia", "manual", "plantilla"]) for (let i = 0; i < 10; i++) medida(100 + i, o);
+    medida(200, null);
     expect(await ganchosParaRecortar(db, "M")).toBeUndefined();
-    fijarLectorCentralGanchos(async () => [...fuera, ...Array.from({ length: 10 }, (_, i) => medida(i, "primera_frase"))]);
+    for (let i = 0; i < 10; i++) medida(i, "primera_frase");
     const r = await ganchosParaRecortar(db, "M");
     expect(r?.mejores).toHaveLength(6);
     expect(r?.peores).toHaveLength(4);
@@ -180,43 +178,11 @@ describe("ganchosParaRecortar (tanda 3 §15; revisión R1–R3)", () => {
   });
 
   it("R2: con 9 medidas no manda nada; con 10, 6 mejores y 4 peores", async () => {
-    const { db } = prepararApp();
-    fijarLectorCentralGanchos(async () => Array.from({ length: 9 }, (_, i) => medida(i, "primera_frase")));
+    for (let i = 0; i < 9; i++) medida(i, "primera_frase");
     expect(await ganchosParaRecortar(db, "M")).toBeUndefined();
-    fijarLectorCentralGanchos(async () => Array.from({ length: 10 }, (_, i) => medida(i, "primera_frase")));
+    medida(9, "primera_frase");
     const r = await ganchosParaRecortar(db, "M");
     expect(r?.mejores).toEqual([9, 8, 7, 6, 5, 4].map((i) => `Gancho primera_frase ${i}`));
     expect(r?.peores).toEqual([0, 1, 2, 3].map((i) => `Gancho primera_frase ${i}`));
-  });
-
-  it("R3: si el central no responde a tiempo, sigue sin ganchos medidos", async () => {
-    const { db } = prepararApp();
-    fijarLectorCentralGanchos(() => new Promise(() => {}));
-    const antes = Date.now();
-    expect(await ganchosParaRecortar(db, "M", 50)).toBeUndefined();
-    expect(Date.now() - antes).toBeLessThan(2000);
-  });
-
-  it("R-N3: si el central se agota, corta la petición y aprende de la base local", async () => {
-    const { db } = prepararApp();
-    const T = "2026-12-01T00:00:00.000Z";
-    db.prepare("INSERT INTO persona (id, email, hash_contrasena, hash_recuperacion, creado_en, actualizado_en) VALUES ('P', 'a@b.c', 'x', 'y', ?, ?)").run(T, T);
-    db.prepare("INSERT INTO marca (id, nombre, creado_en, actualizado_en) VALUES ('M', 'Maestria', ?, ?)").run(T, T);
-    db.prepare("INSERT INTO bruto (id, marca_id, persona_id, origen, creado_en, actualizado_en) VALUES ('B', 'M', 'P', 'archivo', ?, ?)").run(T, T);
-    db.prepare("INSERT INTO clip (id, marca_id, persona_id, bruto_id, inicio_s, fin_s, creado_en, actualizado_en) VALUES ('C', 'M', 'P', 'B', 0, 30, ?, ?)").run(T, T);
-    db.prepare("INSERT INTO cuenta_social (id, marca_id, persona_id, red, usuario, creado_en, actualizado_en) VALUES ('CS', 'M', 'P', 'instagram', 'yo', ?, ?)").run(T, T);
-    const publicada = new Date(Date.now() - 72 * 3_600_000).toISOString();
-    const leida = new Date(Date.parse(publicada) + 24 * 3_600_000).toISOString();
-    for (let i = 0; i < 10; i++) {
-      db.prepare("INSERT INTO version (id, marca_id, persona_id, clip_id, formato, gancho_pantalla, gancho_origen, creado_en, actualizado_en) VALUES (?, 'M', 'P', 'C', 'base', ?, 'primera_frase', ?, ?)").run(`V${i}`, `Local ${i}`, T, T);
-      db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, version_id, cuenta_social_id, tipo, estado, publicada_en, creado_en, actualizado_en) VALUES (?, 'M', 'P', ?, 'CS', 'trial', 'publicada', ?, ?, ?)").run(`P${i}`, `V${i}`, publicada, T, T);
-      db.prepare("INSERT INTO metrica (id, marca_id, persona_id, publicacion_id, leida_en, vistas, creado_en, actualizado_en) VALUES (?, 'M', 'P', ?, ?, ?, ?, ?)").run(`M${i}`, `P${i}`, leida, (i + 1) * 100, T, T);
-    }
-    let senal: AbortSignal | undefined;
-    fijarLectorCentralGanchos((_c, s) => ((senal = s), new Promise(() => {})));
-    const r = await ganchosParaRecortar(db, "M", 50);
-    expect(senal?.aborted).toBe(true);
-    expect(r?.mejores).toEqual([9, 8, 7, 6, 5, 4].map((i) => `Local ${i}`));
-    expect(r?.peores).toEqual([0, 1, 2, 3].map((i) => `Local ${i}`));
   });
 });

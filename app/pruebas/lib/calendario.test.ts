@@ -4,9 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { aEntrada, clave, colorDeCuenta, diasDeLaSemana, enlaceCrear, fechaDeEnlace, porDia, semanasDelMes, type EntradaCalendario } from "@/lib/calendario";
 import type { PublicacionLista } from "@/lib/publicaciones";
-import { menuDe, enlacesDe, fueraDelRol } from "@/componentes/navegacion-v2";
 import { SUELTOS } from "@/componentes/navegacion";
-import { ROLES } from "@/lib/central/tipos";
 
 const zona = process.env.TZ;
 afterEach(() => {
@@ -89,15 +87,8 @@ describe("aEntrada: qué se enseña de cada publicación", () => {
 });
 
 describe("/calendario en los menús", () => {
-  it("modo local: arriba, suelto, con Métricas justo debajo (D.7)", () => {
+  it("arriba, suelto, con Métricas justo debajo (D.7)", () => {
     expect(SUELTOS.map((e) => e.href)).toEqual(["/", "/calendario", "/metricas"]);
-  });
-  it("modo equipo: los roles que crean lo tienen y pueden abrirlo; los demás, no", () => {
-    for (const rol of ROLES) {
-      const crea = ["superadmin", "admin", "director", "clipper"].includes(rol);
-      expect(enlacesDe(menuDe(rol)).some((e) => e.href === "/calendario"), rol).toBe(crea);
-      expect(fueraDelRol(rol, "/calendario"), rol).toBe(!crea);
-    }
   });
 });
 

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const iniciarLectorHorario = vi.fn();
 vi.mock("@/lib/lector-horario", () => ({ iniciarLectorHorario }));
 vi.mock("@/lib/base", () => ({ obtenerBase: () => null }));
-vi.mock("@/lib/central/fondo", () => ({ iniciarCentral: () => false }));
 
 const guardado = { ...process.env };
 

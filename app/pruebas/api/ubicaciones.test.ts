@@ -17,7 +17,6 @@ import { olvidarTokens } from "@/lib/confirmacion";
 import { reiniciarLimites } from "@/lib/limite";
 import { guardarClave } from "@/lib/conexiones";
 import { prepararPublicacion, publicar } from "@/lib/publicaciones";
-import { ubicacionLocal } from "@/lib/central/cuentas-central";
 import { fetchFalso } from "@/integraciones/comun/fetch-falso";
 import type Database from "better-sqlite3";
 
@@ -184,13 +183,5 @@ describe("publicar con ubicación", () => {
     expect(f.llamadas).toHaveLength(0);
     expect((db.prepare("SELECT COUNT(*) n FROM publicacion").get() as { n: number }).n).toBe(0);
     expect((db.prepare("SELECT COUNT(*) n FROM error_app WHERE sitio = 'publicar.ubicacion'").get() as { n: number }).n).toBe(1);
-  });
-});
-
-describe("ubicación que baja del central (auditoría 20-dic §6.12)", () => {
-  it("con un salto de línea o un carácter de control no vale (obligatorio) o queda vacía (opcional)", () => {
-    const base = { ciudad: "Mazatlán", pais: "México", latitud: 23.2, longitud: -106.4 };
-    expect(ubicacionLocal({ ...base, ciudad: "Maz\natlán" }, "c1")).toBeNull();
-    expect(ubicacionLocal({ ...base, estado: "Sina\u0007loa", codigo: "82\n000" }, "c1")).toMatchObject({ estado: null, codigo: null });
   });
 });

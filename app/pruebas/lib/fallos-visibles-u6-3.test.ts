@@ -7,7 +7,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { PPaginas } from "@/componentes/PPaginas";
 import { PDescripciones } from "@/componentes/PDescripciones";
-import { FormEnvio } from "@/componentes/RevEnvio";
 import { traducir } from "@/i18n/textos";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,12 +57,6 @@ describe("U6-3 · fallos visibles", () => {
   it("Descripciones: la lectura caída de las guardadas se dice con Reintentar", async () => {
     fetchQueFalla("/versiones", { versiones: [] });
     await pintar(createElement(PDescripciones, { clipId: "C1" }));
-    expect(reintentar()).not.toBeNull();
-  });
-
-  it("Enviar a revisión: si no se leen las versiones, aviso con Reintentar (no «sin versiones»)", async () => {
-    fetchQueFalla("/versiones", { versiones: [] });
-    await pintar(createElement(FormEnvio, { clips: [{ id: "C1", titulo: "uno" }], cuentas: [], carpetaDrive: null, alCerrar: () => undefined, alEnviado: () => undefined }));
     expect(reintentar()).not.toBeNull();
   });
 });

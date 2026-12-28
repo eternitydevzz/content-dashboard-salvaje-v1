@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { prepararApp, peticion, cookieDe, params } from "../ayuda";
-import { crearVersion } from "../central-fixtura";
+import { crearVersion } from "../fixtura";
 import { nuevoId } from "@/lib/ulid";
 import * as sesion from "@/app/api/sesion/route";
 import * as editar from "@/app/api/clips/[id]/editar/route";

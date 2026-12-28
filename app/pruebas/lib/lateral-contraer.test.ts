@@ -8,8 +8,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { CabeceraVista, type EstadoCabecera } from "@/componentes/Cabecera";
 import { ENLACES_MENU, type EnlaceNav } from "@/componentes/navegacion";
-import { enlacesDe, menuDe } from "@/componentes/navegacion-v2";
-import { ROLES } from "@/lib/central/tipos";
 import { TEXTOS } from "@/i18n/textos";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -30,8 +28,7 @@ describe("menú flotante · enlaces", () => {
     expect(pintados.map((a) => a.match(/href="([^"]*)"/)![1].replaceAll("&amp;", "&"))).toEqual(enlaces.map((e) => e.href));
     enlaces.forEach((e, i) => expect(pintados[i]).toContain(`aria-label="${TEXTOS.es[e.clave]}`));
   };
-  it("modo local: todos los del menú de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), ENLACES_MENU));
-  it.each(ROLES)("modo central, %s: todos los de su menú, con su nombre", (rol) => conNombre(pintar({ ...estado, rol, quien: "Ana" }), enlacesDe(menuDe(rol))));
+  it("todos los del menú de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), ENLACES_MENU));
 
   it("el logo lleva el nombre de la marca y, en el pie, «by Maestria» (D.7: el contador de Errores pasa a la campana)", () => {
     const html = pintar();
