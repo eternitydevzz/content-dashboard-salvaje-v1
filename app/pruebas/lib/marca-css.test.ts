@@ -67,3 +67,31 @@ describe("5B.2 · los colores y las letras de la marca en globals.css", () => {
     expect(css).not.toMatch(/ui-monospace|Menlo/);
   });
 });
+
+describe("5B.6 · movimientos de la marca", () => {
+  const marca = leer("src/app/marca.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const globals = leer("src/app/globals.css");
+  it("las cajas entran subiendo 10 px con la curva de la marca, una cada 0,08 s", () => {
+    expect(marca).toContain("--curva: cubic-bezier(.22, 1, .36, 1);");
+    // backwards, no both: al acabar no deja la pantalla en una capa propia, que taparía sus ventanas con la cabecera.
+    expect(globals).toMatch(/\n\.entra \{ animation: entra \.7s var\(--curva\) backwards; \}/);
+    expect(globals).toMatch(/@keyframes entra \{ from \{ opacity: 0; transform: translateY\(10px\); \}/);
+    const retrasos = [...marca.matchAll(/\n\.d(\d) \{ animation-delay: ([\d.]+)s; \}/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(retrasos.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const [n, s] of retrasos) expect(s).toBeCloseTo(n * 0.08);
+  });
+  it("las ventanas salen en 0,4 s y .late hace latir el botón", () => {
+    expect(globals).toMatch(/\n\.ventana \{[^}]*animation: sube \.4s var\(--curva\) both;/);
+    expect(marca).toMatch(/\n\.late \{ animation: late [\d.]+s [^;]*infinite; \}/);
+    expect(marca).toMatch(/@keyframes late \{/);
+  });
+  it("«reducir movimiento» para todo lo que se anima en marca.css, y globals.css el resto de la app", () => {
+    const corte = marca.indexOf("@media (prefers-reduced-motion: reduce)");
+    expect(corte).toBeGreaterThan(0);
+    const parados = marca.slice(corte).match(/\{\s*([^{}]+?) \{ animation: none !important; \}/)?.[1].split(/,\s*/) ?? [];
+    const animados = [...marca.slice(0, corte).matchAll(/\n([^\n{}@]+) \{[^{}]*animation: /g)].map((m) => m[1].replace(/:nth-child\(\d\)/, ""));
+    expect(new Set(animados)).toEqual(new Set([".fondo > i", ".carga", ".carga::before", ".carga::after", ".late"]));
+    for (const s of animados) expect(parados).toContain(s);
+    expect(globals).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important;/);
+  });
+});

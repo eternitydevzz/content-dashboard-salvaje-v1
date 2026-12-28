@@ -18,6 +18,7 @@
 @keyframes carga-pulso { 50% { box-shadow: 0 0 0 1px rgb(120 180 255 / .3), 0 0 90px 0 rgb(0 112 248 / .95); } }
 @keyframes carga-brillo { from { background-position: 100% 0; } to { background-position: -140% 0; } }
 @keyframes carga-linea { from { background-position: -90% 0; } to { background-position: 190% 0; } }
+@keyframes late { 0% { box-shadow: 0 0 0 0 rgb(0 112 248 / .55); } 70%, 100% { box-shadow: 0 0 0 16px rgb(0 112 248 / 0); } }
 
 @layer components {
 /* Fondo: .fondo, hijo de <body>, con cuatro <i> (luces y sombra) y grano. La .bandera va a continuación, también en <body> (Fondo.tsx).
@@ -40,5 +41,18 @@ html:not(.dark) .bandera { left: 0; width: auto; height: 960px; mix-blend-mode: 
 .carga.entera { position: fixed; inset: 0; z-index: 1; min-height: 0; pointer-events: none; }
 .carga::before { content: ""; width: 104px; height: 104px; border-radius: 50%; background: var(--logo) center / 40% no-repeat, radial-gradient(closest-side, #fff 0 55%, transparent 57%), radial-gradient(closest-side, #050d26 0 88%, transparent 90%), conic-gradient(from var(--giro), rgb(77 163 255 / 0) 0 50%, #0070f8 78%, #4da3ff 92%, #fff 100%); box-shadow: 0 0 0 1px rgb(120 180 255 / .16), 0 0 60px -6px rgb(0 112 248 / .7); animation: carga-giro 1.5s linear infinite, carga-pulso 2.4s ease-in-out infinite; }
 .carga::after { content: ""; width: 168px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #4da3ff, #fff, #4da3ff, transparent) 0 0 / 45% 100% no-repeat, rgb(120 180 255 / .16); animation: carga-linea 1.5s cubic-bezier(.6, 0, .4, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .carga { color: var(--muted); background: none; } }
+
+/* Movimiento (5B.6): curva --curva, entre .2 y .7 s. .d1… van junto a .entra (globals.css) y escalonan las cajas; .late, en un solo
+   botón por pantalla. globals.css ya para todo con «reducir movimiento»; aquí se para lo de esta hoja, para que no dependa de la otra. */
+.d1 { animation-delay: .08s; }
+.d2 { animation-delay: .16s; }
+.d3 { animation-delay: .24s; }
+.d4 { animation-delay: .32s; }
+.d5 { animation-delay: .4s; }
+.d6 { animation-delay: .48s; }
+.late { animation: late 2.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+.fondo > i, .carga, .carga::before, .carga::after, .late { animation: none !important; }
+.carga { color: var(--muted); background: none; }
+}
 }
