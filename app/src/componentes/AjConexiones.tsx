@@ -1,11 +1,12 @@
 "use client";
-// E3 · «Conexiones de tu equipo» (V.ajustes de docs/maqueta-v2.html): Claude, Codex, Zernio, Google Drive y ffmpeg/Python
+// E3 · «Conexiones de tu equipo», con los grupos de docs/maqueta-nueva.html (D.7): Claude, Codex, Zernio, Google Drive y ffmpeg/Python
 // con el estado real de este equipo (GET /api/conexiones/estado) y su chip ok/aviso/mal. «Reconectar» abre, en la misma
 // fila, el flujo que ya existía: probar la sesión de Claude o Codex (nunca `claude -p`), guardar o probar la clave de
 // Zernio (nunca se enseña), dónde va la carpeta de Drive y qué programa falta con cómo instalarlo. Lo demás de la tarjeta
 // de claves de la v1 (ScrapeCreators, Pexels, Pixabay, Blender) sigue en «Otras conexiones». Al pie, «Repetir onboarding».
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plug, UserRound } from "lucide-react";
+import { flushSync } from "react-dom";
+import { ChevronDown, FolderOpen, Image, Monitor, Plug, Send, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import type { ConexionPublica } from "@/contratos/tipos";
 import type { ClaveTexto } from "@/i18n/textos";
 import { conexionesVisibles } from "@/lib/conexiones-ui";
@@ -25,7 +26,11 @@ const NOMBRE: Record<IdFilaConexion, ClaveTexto> = {
   drive: "v2.e3.n_drive",
   sistema: "v2.e3.n_sistema",
 };
-/** Las filas de la tarjeta; el resto de conexiones visibles de la v1 van en «Otras conexiones». */
+const ICONO: Record<IdFilaConexion, LucideIcon> = { claude: Sparkles, zernio: Send, sistema: Monitor, codex: Image, drive: FolderOpen };
+/** D.7: lo imprescindible, separado de lo opcional. */
+const HACEN_FALTA: IdFilaConexion[] = ["claude", "zernio", "sistema"];
+const CUANDO_LAS_NECESITES: IdFilaConexion[] = ["codex", "drive"];
+/** Las que tienen fila propia; el resto de conexiones visibles de la v1 van en «Otras conexiones». */
 const PRINCIPALES: readonly string[] = ["claude", "codex", "zernio"];
 const NOMBRE_PROGRAMA: Record<string, string> = { ffmpeg: "ffmpeg", ffprobe: "ffprobe", python: "Python" };
 
@@ -48,6 +53,9 @@ function AyudaDrive({ central }: { central: boolean }) {
           type="button"
           className="btn btn-borde btn-peq"
           onClick={() => {
+            // Está en otro tema de Ajustes: primero se abre (GAjustes oye hashchange) y luego se enfoca.
+            window.history.replaceState(null, "", "#mi-perfil");
+            flushSync(() => window.dispatchEvent(new Event("hashchange")));
             perfil.scrollIntoView({ behavior: "smooth", block: "start" });
             (perfil.querySelector<HTMLElement>("input, select, textarea, button") ?? perfil).focus();
           }}
@@ -84,52 +92,64 @@ export function AjConexionesVista({ datos, alRecargar }: { datos: DatosEstado; a
     return c ? <ul><FilaConexion c={c} alCambiar={cambiar} /></ul> : null;
   }
 
+  const fila = (id: IdFilaConexion) => {
+    const f = filas.find((x) => x.id === id);
+    if (!f) return null;
+    const nombre = t(NOMBRE[id]);
+    const abierto = abierta === id;
+    const Icono = ICONO[id];
+    return (
+      <li key={id} className="border-t border-[var(--borde)] first:border-t-0" data-fila={id}>
+        <div className="con">
+          <span className="log" aria-hidden="true"><Icono /></span>
+          <div>
+            <b>{nombre}</b>{" "}
+            <span className={`chip ${CHIP[f.semaforo]} whitespace-normal [overflow-wrap:anywhere]`} data-semaforo={f.semaforo}>{textoChip(f, t)}</span>
+            <p className="xs">{t(`d7.ajustes.para_${id}`)}</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-borde btn-peq"
+            aria-expanded={abierto}
+            aria-controls={`reconectar-${id}`}
+            aria-label={t("v2.e3.reconectar_de", { nombre })}
+            onClick={() => setAbierta(abierto ? null : id)}
+          >
+            {t("v2.e3.reconectar")}
+          </button>
+        </div>
+        {abierto && (
+          <div id={`reconectar-${id}`} className="pb-4">
+            {panel(id)}
+          </div>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <div className="vidrio tarjeta" data-aj-conexiones>
-      <h2 className="flex items-center gap-2 text-base font-bold"><Plug />{t("v2.e3.titulo")}</h2>
-      <p className="sub mt-1">{t("v2.e3.sub")}</p>
-      <ul className="mt-1">
-        {filas.map((f) => {
-          const nombre = t(NOMBRE[f.id]);
-          const abierto = abierta === f.id;
-          return (
-            <li key={f.id} className="border-b border-[var(--borde)] py-[11px]" data-fila={f.id}>
-              {/* En móvil, chip y botón bajan juntos a la derecha, bajo el nombre. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <b className="mr-auto">{nombre}</b>
-                <div className="ml-auto flex min-w-0 items-center gap-2">
-                <span className={`chip ${CHIP[f.semaforo]} min-w-0 whitespace-normal [overflow-wrap:anywhere]`} data-semaforo={f.semaforo}>{textoChip(f, t)}</span>
-                <button
-                  type="button"
-                  className="btn btn-borde btn-peq"
-                  aria-expanded={abierto}
-                  aria-controls={`reconectar-${f.id}`}
-                  aria-label={t("v2.e3.reconectar_de", { nombre })}
-                  onClick={() => setAbierta(abierto ? null : f.id)}
-                >
-                  {t("v2.e3.reconectar")}
-                </button>
-                </div>
-              </div>
-              {abierto && (
-                <div id={`reconectar-${f.id}`} className="mt-2">
-                  {panel(f.id)}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+    <div className="pila" data-aj-conexiones>
+      <section className="caja">
+        <h2>{t("d7.ajustes.hacen_falta")}</h2>
+        <ul className="mt">{HACEN_FALTA.map(fila)}</ul>
+      </section>
+      <section className="caja">
+        <h2>{t("d7.ajustes.cuando")}</h2>
+        <ul className="mt">{CUANDO_LAS_NECESITES.map(fila)}</ul>
+      </section>
       {otras.length > 0 && (
-        <details className="group mt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
-            <ChevronDown className="i14 transition-transform group-open:rotate-180" aria-hidden="true" />
-            {t("v2.e3.otras")}
+        <details className="mas">
+          <summary>
+            <Plug aria-hidden="true" />
+            <span>{t("v2.e3.otras")}</span>
+            <ChevronDown aria-hidden="true" />
           </summary>
-          <p className="sub mt-1">{t("v2.e3.otras_sub")}</p>
-          <ul className="mt-1">
-            {otras.map((c) => <FilaConexion key={c.servicio} c={c} alCambiar={cambiar} />)}
-          </ul>
+          <div>
+            <p className="s">{t("v2.e3.otras_sub")}</p>
+            <ul>
+              {otras.map((c) => <FilaConexion key={c.servicio} c={c} alCambiar={cambiar} />)}
+            </ul>
+          </div>
         </details>
       )}
       <AjOnboarding enLinea />
@@ -142,16 +162,16 @@ export function AjConexiones() {
   const { carga, recargar, refrescar } = useCarga<DatosEstado>("/api/conexiones/estado");
   if (carga.cargando) {
     return (
-      <div className="vidrio tarjeta">
-        <h2 className="flex items-center gap-2 text-base font-bold"><Plug />{t("v2.e3.titulo")}</h2>
+      <div className="caja">
+        <h2>{t("v2.e3.titulo")}</h2>
         <div className="mt-3"><Esqueleto filas={5} /></div>
       </div>
     );
   }
   if (carga.fallo) {
     return (
-      <div className="vidrio tarjeta">
-        <h2 className="flex items-center gap-2 text-base font-bold"><Plug />{t("v2.e3.titulo")}</h2>
+      <div className="caja">
+        <h2>{t("v2.e3.titulo")}</h2>
         <div className="mt-3"><AvisoFallo tipo={carga.fallo} reintentar={recargar} /></div>
       </div>
     );

@@ -18,6 +18,7 @@ import { AvisoFallo, Vacio } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
+import { MarcoAjustes } from "./MarcoAjustes";
 import { VentanaF2 } from "./EqInvitar";
 
 type Red = "instagram" | "tiktok" | "youtube" | "facebook";
@@ -31,7 +32,7 @@ const SIGLA: Record<Red, string> = { instagram: "ig", tiktok: "tt", youtube: "yt
 interface Ubicacion { id: string; ciudad: string; estado: string | null; pais: string; codigo: string | null; latitud: number | null; longitud: number | null }
 
 /** Etiqueta de campo como `label.et` de la maqueta (12 px, seminegrita, texto-2). */
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 
 const CAMPOS_VACIOS: CamposUbicacion = { ciudad: "", estado: "", pais: "", codigo: "", latitud: "", longitud: "" };
 
@@ -168,18 +169,11 @@ export function ACuentas() {
   );
 
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-      <h1 id="titulo-pantalla" className="sr-only">{t("a.cue_titulo")}</h1>
-
-      <div className="vidrio tarjeta flex flex-wrap items-center gap-3">
-        <span className="grid size-11 flex-none place-items-center rounded-[14px] bg-[var(--primario-suave)] text-[var(--enfasis)]" aria-hidden="true"><Link2 /></span>
-        <div className="min-w-0 flex-1 basis-60">
-          <h2 className="text-base font-bold">{t("cue.tus_cuentas")}</h2>
-          <p className="sub">{t(central ? "v2.f3a.sub" : "cue.tus_cuentas_sub")}</p>
-        </div>
+    <MarcoAjustes aqui="cuentas" texto={t(central ? "v2.f3a.sub" : "cue.tus_cuentas_sub")}>
+      <div className="fila e">
+        <h2>{t("cue.tus_cuentas")}</h2>
         {!soloLectura && (
-          <button type="button" className="btn btn-primario min-h-12 px-5 text-[15px]" data-conectar onClick={() => setConectando(true)}>
+          <button type="button" className="btn btn-primario" data-conectar onClick={() => setConectando(true)}>
             <Plus aria-hidden="true" />
             {t("cue.conectar")}
           </button>
@@ -198,9 +192,9 @@ export function ACuentas() {
       {/* Las dos pestañas quedan montadas (hidden): al volver no se pierde lo escrito. */}
       <div role={verUbicaciones ? "tabpanel" : undefined} id="cue-panel-cuentas" aria-labelledby={verUbicaciones ? "cue-pestana-cuentas" : undefined} hidden={pestana !== "cuentas"} className="flex flex-col gap-4">
         {cuentas.carga.cargando ? (
-          <div className="vidrio tarjeta"><Esqueleto filas={2} /></div>
+          <div className="caja"><Esqueleto filas={2} /></div>
         ) : cuentas.carga.fallo ? (
-          <div className="vidrio tarjeta"><AvisoFallo tipo={cuentas.carga.fallo} reintentar={cuentas.recargar} /></div>
+          <div className="caja"><AvisoFallo tipo={cuentas.carga.fallo} reintentar={cuentas.recargar} /></div>
         ) : central ? (
           <CuentasCentral
             cuentas={lista}
@@ -215,7 +209,7 @@ export function ACuentas() {
             recargar={cuentas.recargar}
           />
         ) : lista.length === 0 ? (
-          <Vacio className="vidrio tarjeta" texto={t("cue.vacio")} boton={soloLectura ? undefined : t("cue.conectar")} onClick={() => setConectando(true)} />
+          <Vacio className="caja" texto={t("cue.vacio")} boton={soloLectura ? undefined : t("cue.conectar")} onClick={() => setConectando(true)} />
         ) : (
           <div className="cuentas">
             {lista.map((c) => (
@@ -240,8 +234,8 @@ export function ACuentas() {
       </div>
 
       {verUbicaciones && (
-        <div role="tabpanel" id="cue-panel-ubicaciones" aria-labelledby="cue-pestana-ubicaciones" hidden={pestana !== "ubicaciones"} className="vidrio tarjeta">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-bold"><MapPin />{t("a.cue_ubi_titulo")}</h2>
+        <div role="tabpanel" id="cue-panel-ubicaciones" aria-labelledby="cue-pestana-ubicaciones" hidden={pestana !== "ubicaciones"} className="caja">
+          <h2 className="mb-1 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("a.cue_ubi_titulo")}</h2>
           <p className="sub mb-3">{t("a.cue_ubi_sub")}</p>
           {!ubicaciones.carga.cargando && ubicaciones.carga.fallo ? (
             <AvisoFallo tipo={ubicaciones.carga.fallo} reintentar={ubicaciones.recargar} />
@@ -295,7 +289,7 @@ export function ACuentas() {
               </details>
               <div className="fila sm:col-span-2">
                 <span className="sp" />
-                <button type="submit" className="btn btn-primario" disabled={guardandoUbi || !campos.ciudad.trim() || !campos.pais.trim()}>
+                <button type="submit" className="btn btn-borde" disabled={guardandoUbi || !campos.ciudad.trim() || !campos.pais.trim()}>
                   <MapPin />
                   {guardandoUbi ? t("a.cue_guardando") : t("a.cue_ubi_boton")}
                 </button>
@@ -325,7 +319,7 @@ export function ACuentas() {
           />
         </VentanaF2>
       )}
-    </section>
+    </MarcoAjustes>
   );
 }
 
@@ -442,7 +436,7 @@ function TarjetaCuenta({ cuenta: c, sub, falta, extra, ajustes }: { cuenta: Cuen
   const redTexto = t(`v2.f3a.red_${c.red}` as ClaveTexto);
   const lista = !!c.zernio_cuenta_id && c.estado === "activa";
   return (
-    <article className="vidrio tarjeta cuenta" data-cuenta={c.id}>
+    <article className="caja cuenta" data-cuenta={c.id}>
       <div className="flex items-center gap-3">
         <span className="avatar">
           <span aria-hidden="true">{c.usuario.charAt(0)}</span>
@@ -672,7 +666,7 @@ function CuentasCentral({
       </div>
 
       {visibles.length === 0 ? (
-        <p className="vidrio tarjeta vacio">{t(filtro ? "v2.f3a.vacio_red" : "v2.f3a.vacio")}</p>
+        <p className="caja vacio">{t(filtro ? "v2.f3a.vacio_red" : "v2.f3a.vacio")}</p>
       ) : (
         <div className="cuentas">
           {visibles.map((c) => (

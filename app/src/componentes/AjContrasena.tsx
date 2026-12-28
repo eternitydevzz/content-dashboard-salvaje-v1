@@ -2,14 +2,14 @@
 // Tarjeta «Contraseña» de Ajustes (spec 2026-12-19-cambiar-contrasena-design): en modo central y para TODOS los roles (también
 // el superadmin, que no ve «Mi perfil»). Cambia la contraseña con la actual y la nueva (PUT /api/central/perfil/contrasena)
 // o, si no recuerda la actual, pide el email de restablecer (POST, el de E4).
-import { useEffect, useState } from "react";
-import { KeyRound, Mail } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, KeyRound, Lock, Mail } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
 import { useIdioma } from "./Idioma";
 
 /** Etiqueta de campo como `label.et` de la maqueta. */
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 const MIN = 8;
 const MAX = 72;
 
@@ -17,6 +17,12 @@ type Campo = "actual" | "nueva" | "repetir";
 
 export function AjContrasenaVista() {
   const { t } = useIdioma();
+  // El enlace de /contrasena-nueva (/ajustes#contrasena) la abre y la enseña.
+  const caja = useRef<HTMLDetailsElement>(null);
+  const [abierta] = useState(() => window.location.hash === "#contrasena");
+  useEffect(() => {
+    if (abierta) caja.current?.scrollIntoView?.({ block: "start" });
+  }, [abierta]);
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [repetir, setRepetir] = useState("");
@@ -57,8 +63,13 @@ export function AjContrasenaVista() {
   const ayuda = (c: Campo, extra?: string) => [mal(c) ? "contrasena-aviso" : null, extra].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div id="contrasena" className="vidrio tarjeta" data-contrasena>
-      <h2 className="mb-3 flex items-center gap-2 text-base font-bold"><KeyRound />{t("v2.e4.cc_titulo")}</h2>
+    <details ref={caja} id="contrasena" className="mas" data-contrasena open={abierta || undefined}>
+      <summary>
+        <Lock aria-hidden="true" />
+        <span>{t("v2.e4.cc_titulo")}</span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>
       <form className="flex flex-col gap-3" onSubmit={(e) => void cambiar(e)} noValidate>
         <label className="flex flex-col gap-1.5">
           <span className={ET}>{t("v2.e4.cc_actual")}</span>
@@ -78,7 +89,7 @@ export function AjContrasenaVista() {
             <Mail />{enviando ? t("v2.e4.contrasena_enviando") : t("v2.e4.cc_olvido")}
           </button>
           <span className="sp" />
-          <button type="submit" className="btn btn-primario" disabled={cambiando}><KeyRound />{cambiando ? t("v2.e4.cc_cambiando") : t("v2.e4.contrasena")}</button>
+          <button type="submit" className="btn btn-borde" disabled={cambiando}><KeyRound />{cambiando ? t("v2.e4.cc_cambiando") : t("v2.e4.contrasena")}</button>
         </div>
         {aviso && (
           <p id="contrasena-aviso" role={aviso.ok ? "status" : "alert"} className={`aviso-caja ${aviso.ok ? "info" : ""} [overflow-wrap:anywhere]`}>
@@ -86,7 +97,8 @@ export function AjContrasenaVista() {
           </p>
         )}
       </form>
-    </div>
+      </div>
+    </details>
   );
 }
 

@@ -4,7 +4,7 @@
 // /api/ganchos/aprenden: «Tus ganchos» (TusGanchos, el mismo bloque que la tarjeta de Métricas). Solo lee y guarda
 // ajustes: no llama a Claude.
 import { useEffect, useState } from "react";
-import { Save, Sparkles } from "lucide-react";
+import { Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
@@ -12,7 +12,7 @@ import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 import { TusGanchos, type DatosGanchos } from "./TusGanchos";
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 const TOPE_MAXIMO = 200;
 
 /** El tope del campo: entero de 0 a 200, o null si no vale. */
@@ -55,8 +55,8 @@ export function AjGanchos() {
   }
 
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="mb-1 flex items-center gap-2 text-base font-bold"><Sparkles />{t("v2.gan.titulo")}</h2>
+    <div className="caja">
+      <h2 className="mb-1 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("v2.gan.titulo")}</h2>
       <p className="sub mb-3">{t("v2.gan.sub")}</p>
       {carga.cargando ? (
         <Esqueleto filas={2} />
@@ -65,9 +65,10 @@ export function AjGanchos() {
       ) : (
         <>
           <form className="flex flex-col gap-3" onSubmit={(e) => void guardar(e)}>
-            <label className="flex items-center gap-2 text-sm font-semibold">
+            <label className="interruptor">
               <input id="gan-activar" type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
-              {t("v2.gan.activar")}
+              <i aria-hidden="true" />
+              <span>{t("v2.gan.activar")}</span>
             </label>
             <div className="rejilla g2 !gap-3">
               <label className="flex flex-col gap-1.5">
@@ -86,7 +87,7 @@ export function AjGanchos() {
             <div className="fila">
               <span className="sub">{t("v2.gan.hoy", { usadas: carga.datos.llamadas_hoy, tope: carga.datos.claude_tope_dia })}</span>
               <span className="sp" />
-              <button type="submit" className="btn btn-primario" disabled={guardando}><Save />{guardando ? t("g.aju_guardando") : t("v2.gan.guardar")}</button>
+              <button type="submit" className="btn btn-borde" disabled={guardando}><Save />{guardando ? t("g.aju_guardando") : t("v2.gan.guardar")}</button>
             </div>
             {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
             {hecho && <p role="status" className="aviso-caja info">{t("g.aju_guardado")}</p>}

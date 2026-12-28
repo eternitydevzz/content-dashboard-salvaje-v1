@@ -3,7 +3,7 @@
 // los Trial Reels; en modo «la misma para todas», cuál es esa ubicación (C4). Solo para el superadmin en modo central (puede(rol, "ajustes_globales")); la RLS del central lo repite.
 // En modo local o con otro rol no pinta nada: GAjustes sigue como en la v1.
 import { useEffect, useState } from "react";
-import { Globe2, Save } from "lucide-react";
+import { ChevronDown, Save, Users } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { puede } from "@/lib/permisos";
 import { ROLES, type Rol } from "@/lib/central/tipos";
@@ -13,7 +13,7 @@ import type { ClaveTexto } from "@/i18n/textos";
 import { useIdioma } from "./Idioma";
 import { AvisoFallo } from "./Estados";
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 
 const ETIQUETA: Record<CampoAjuste, ClaveTexto> = {
   tarifa_por_mil: "v2.f5b.ag_tarifa",
@@ -76,9 +76,14 @@ export function AjustesGlobalesVista({
   );
 
   return (
-    <div className="vidrio tarjeta" data-ajustes-globales>
-      <h2 className="flex items-center gap-2 text-base font-bold"><Globe2 />{t("v2.f5b.ag_titulo")}</h2>
-      <p className="sub mb-3 mt-1">{t("v2.f5b.ag_sub")}</p>
+    <details className="mas" data-ajustes-globales>
+      <summary>
+        <Users aria-hidden="true" />
+        <span>{t("v2.f5b.ag_titulo")}</span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>
+      <p className="sub mb-3">{t("v2.f5b.ag_sub")}</p>
       <form className="flex flex-col gap-3" onSubmit={(e) => void guardar(e)}>
         <div className="rejilla g2 !gap-3">
           {campo("tarifa_por_mil", "decimal")}
@@ -116,11 +121,12 @@ export function AjustesGlobalesVista({
         </label>
         <div className="fila">
           <span className="sp" />
-          <button type="submit" className="btn btn-primario" disabled={guardando}><Save />{guardando ? t("v2.f5b.ag_guardando") : t("v2.f5b.ag_guardar")}</button>
+          <button type="submit" className="btn btn-borde" disabled={guardando}><Save />{guardando ? t("v2.f5b.ag_guardando") : t("v2.f5b.ag_guardar")}</button>
         </div>
         {aviso && <p role={aviso.ok ? "status" : "alert"} className={`aviso-caja ${aviso.ok ? "info" : ""} [overflow-wrap:anywhere]`}>{aviso.texto}</p>}
       </form>
-    </div>
+      </div>
+    </details>
   );
 }
 

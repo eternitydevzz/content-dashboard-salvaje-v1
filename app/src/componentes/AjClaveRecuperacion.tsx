@@ -1,7 +1,7 @@
 "use client";
 // Ajustes → «Clave de recuperación» (F1-9): saca una nueva con la contraseña. Solo en local (en central no existe).
 import { useEffect, useState } from "react";
-import { LifeBuoy } from "lucide-react";
+import { ChevronDown, LifeBuoy } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
 import { ClaveRecuperacion } from "./Onboarding";
@@ -35,8 +35,13 @@ export function AjClaveRecuperacion() {
   }
 
   return (
-    <div className="vidrio tarjeta flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-base font-bold"><LifeBuoy />{t("rec6.titulo")}</h2>
+    <details className="mas">
+      <summary>
+        <LifeBuoy aria-hidden="true" />
+        <span>{t("rec6.titulo")}</span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div className="flex flex-col gap-3">
       {clave ? (
         <>
           <p className="sub">{t("onb.rec_nueva_clave")}</p>
@@ -47,13 +52,14 @@ export function AjClaveRecuperacion() {
         <form className="flex flex-col gap-3" onSubmit={(e) => void sacar(e)}>
           <p className="sub">{t("rec6.sub")}</p>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("onb.contrasena")}</span>
+            <span className="et !mb-0">{t("onb.contrasena")}</span>
             <CampoContrasena value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" />
           </label>
           <button className="btn btn-borde self-start" disabled={!contrasena || ocupado}>{t("rec6.sacar")}</button>
         </form>
       )}
       {fallo && <p role="alert" className="aviso-caja">{fallo}</p>}
-    </div>
+      </div>
+    </details>
   );
 }

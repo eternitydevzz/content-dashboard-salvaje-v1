@@ -2,19 +2,19 @@
 // Pantalla Ajustes (A4): conexiones fuera del onboarding, idioma de los textos generados (FR-008)
 // y tope mensual de créditos (FR-012). Nunca se muestra una clave: solo «configurada» y sus 4 últimos caracteres (regla 4).
 // P8 (regla 30): créditos usados este mes con GET /api/creditos, con aviso a partir del 80 % del tope.
-// E3 (v2): rejilla de V.ajustes de docs/maqueta-v2.html: a la izquierda «Conexiones de tu equipo» (AjConexiones, con
-// «Repetir onboarding» al pie); a la derecha «Ajustes globales» o «Mi perfil», y debajo las preferencias de la marca.
+// D.7 (docs/maqueta-nueva.html): tres temas del índice de Ajustes (MarcoAjustes): Conexiones, «Textos y límites» (#reglas) y «Mi perfil» (#perfil).
 import { useEffect, useState } from "react";
 import type { Marca } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { cuerpoAjustes, IDIOMAS_GENERADOS } from "@/lib/configuracion-ui";
 import type { ClaveTexto } from "@/i18n/textos";
 import { guardarSonidos, sonidosActivos } from "@/lib/sfx";
-import { Coins, Save, SlidersHorizontal } from "lucide-react";
+import { Coins, Save } from "lucide-react";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
-import { useIdioma } from "./Idioma";
+import { EVENTO_RECORRIDO } from "./Cabecera";
+import { SelectorIdioma, useIdioma } from "./Idioma";
 import { AjustesGlobales } from "./AjustesGlobales";
 import { AjServidor } from "./AjServidor";
 import { AjPerfil } from "./AjPerfil";
@@ -22,9 +22,10 @@ import { AjContrasena } from "./AjContrasena";
 import { AjClaveRecuperacion } from "./AjClaveRecuperacion";
 import { AjConexiones } from "./AjConexiones";
 import { AjGanchos } from "./AjGanchos";
+import { MarcoAjustes } from "./MarcoAjustes";
 
 /** Etiqueta de campo como `label.et` de la maqueta (12 px, seminegrita, texto-2). */
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 
 interface Creditos {
   usados_mes: number;
@@ -120,8 +121,8 @@ function Preferencias() {
   }
 
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="mb-3 flex items-center gap-2 text-base font-bold"><SlidersHorizontal />{t("g.aju_preferencias")}</h2>
+    <div className="caja">
+      <h2 className="mb-3">{t("g.aju_preferencias")}</h2>
       {marca.carga.cargando ? (
         <Esqueleto filas={2} />
       ) : marca.carga.fallo ? (
@@ -155,40 +156,80 @@ function Preferencias() {
       <div className="mt-4 border-t border-[var(--borde)] pt-4">
         <CreditosDelMes recarga={recargaCreditos} />
       </div>
-      <div className="mt-4 border-t border-[var(--borde)] pt-4">
-        <Sonidos />
-      </div>
     </div>
   );
 }
 
-export function GAjustes() {
+/** Las preferencias de este navegador: idioma, sonidos y el recorrido guiado. */
+function LaApp() {
   const { t } = useIdioma();
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 id="titulo-pantalla" className="sr-only">{t("g.aju_titulo")}</h1>
-        <p className="sub">{t("g.aju_sub")}</p>
+    <section className="caja">
+      <h2>{t("d7.ajustes.la_app")}</h2>
+      <div className="pila mt">
+        <SelectorIdioma />
+        <Sonidos />
+        <div className="fila e">
+          <div className="crece">
+            <b>{t("d7.ajustes.rec_titulo")}</b>
+            <p className="xs">{t("d7.ajustes.rec_sub")}</p>
+          </div>
+          <button type="button" className="btn btn-borde btn-peq" onClick={() => window.dispatchEvent(new Event(EVENTO_RECORRIDO))}>{t("d7.ajustes.rec_repetir")}</button>
+        </div>
       </div>
-      {/* Como la maqueta: dos columnas en pantallas anchas. Izquierda, las conexiones; derecha, los ajustes. */}
-      <div className="grid items-start gap-4 min-[1100px]:grid-cols-2">
-        <AjConexiones />
-        <div className="flex min-w-0 flex-col gap-4">
-          {/* F5b (v2): «Ajustes globales», solo el superadmin en modo central; si no, no pinta nada. */}
-          <AjustesGlobales />
-          {/* E4: «Mi perfil», en modo central para quien no tiene Ajustes globales; si no, no pinta nada. */}
-          <AjPerfil />
-          {/* «Contraseña», en modo central para todos (también el superadmin); si no, no pinta nada. */}
-          <AjContrasena />
-          <AjClaveRecuperacion />
+    </section>
+  );
+}
+
+type Tema = "conexiones" | "reglas" | "perfil";
+/** De la dirección al tema. «#contrasena» (enlace de /contrasena-nueva) y «#mi-perfil» (Conexiones → Drive) están dentro de Mi perfil. */
+export function temaDeAncla(ancla: string): Tema {
+  const a = ancla.replace("#", "");
+  return a === "reglas" ? "reglas" : ["perfil", "mi-perfil", "contrasena"].includes(a) ? "perfil" : "conexiones";
+}
+
+export function GAjustes() {
+  const { t } = useIdioma();
+  const [tema, setTema] = useState<Tema>("conexiones");
+  useEffect(() => {
+    const leer = () => setTema(temaDeAncla(window.location.hash));
+    leer();
+    window.addEventListener("hashchange", leer);
+    window.addEventListener("popstate", leer);
+    return () => {
+      window.removeEventListener("hashchange", leer);
+      window.removeEventListener("popstate", leer);
+    };
+  }, []);
+  // Los tres temas quedan montados (hidden): al volver a uno no se pierde lo escrito.
+  return (
+    <MarcoAjustes aqui={tema} texto={t("g.aju_sub")} alElegir={(id) => (id === "conexiones" || id === "reglas" || id === "perfil") && setTema(id)}>
+      <div hidden={tema !== "conexiones"} data-tema-ajustes="conexiones">
+        <div className="pila">
+          <AjConexiones />
+          {/* F1b (A11): Servidor central, solo para el superadmin (la API responde 403 a los demás y no se pinta). */}
+          <AjServidor />
+        </div>
+      </div>
+      <div hidden={tema !== "reglas"} data-tema-ajustes="reglas">
+        <div className="pila">
           <Preferencias />
           {/* Decisión 3.6: «Ganchos que aprenden» y el aspecto del gancho, ajustes de la marca. */}
           <AjGanchos />
+          {/* F5b (v2): «Ajustes globales», solo el superadmin en modo central; si no, no pinta nada. */}
+          <AjustesGlobales />
         </div>
       </div>
-      {/* F1b (A11): Servidor central, solo para el superadmin (la API responde 403 a los demás y no se pinta). */}
-      <AjServidor />
-    </section>
+      <div hidden={tema !== "perfil"} data-tema-ajustes="perfil">
+        <div className="pila">
+          {/* E4: «Mi perfil», en modo central para quien no tiene Ajustes globales; si no, no pinta nada. */}
+          <AjPerfil />
+          <LaApp />
+          {/* «Contraseña», en modo central para todos (también el superadmin); si no, no pinta nada. */}
+          <AjContrasena />
+          <AjClaveRecuperacion />
+        </div>
+      </div>
+    </MarcoAjustes>
   );
 }

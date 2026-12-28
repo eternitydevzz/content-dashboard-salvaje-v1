@@ -3,7 +3,7 @@
 // reproductor (GET /api/marca/musica/:id/audio, con Range), «Subir pista» (MP3, M4A o WAV, ≤ 30 MB, 5 s–15 min) y
 // «Borrar» con confirmación en la propia fila. Claude la pone de fondo cuando se la piden en el chat.
 import { useRef, useState } from "react";
-import { Music, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Music, Trash2, Upload } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { traducirError } from "@/lib/errores-ui";
 import { ACEPTA_MUSICA, MAXIMO_PISTA_BYTES, duracionPista, type PistaPublica } from "@/lib/musica-ui";
@@ -13,7 +13,7 @@ import { useCarga } from "./useCarga";
 import { EVENTO_MARCA_CAMBIADA } from "./GProgresoMarca";
 import { useIdioma } from "./Idioma";
 
-const ET = "text-[12px] font-semibold text-[var(--texto-2)]";
+const ET = "et !mb-0";
 type ErrorApi = { codigo: string; mensaje: string; mensaje_en?: string };
 
 export function GMusicaMarca() {
@@ -70,9 +70,14 @@ export function GMusicaMarca() {
 
   const pistas = lista.carga.cargando || lista.carga.fallo ? [] : lista.carga.datos.pistas;
   return (
-    <div id="marca-musica" className="vidrio tarjeta scroll-mt-4" data-musica-marca>
-      <h2 className="flex items-center gap-2 text-base font-bold"><Music aria-hidden="true" />{t("mus.titulo")}</h2>
-      <p className="sub mt-1">{t("mus.sub")}</p>
+    <details id="marca-musica" className="mas scroll-mt-4" data-musica-marca>
+      <summary>
+        <Music aria-hidden="true" />
+        <span>{t("mus.titulo")}{pistas.length > 0 && <small> {pistas.length}</small>}</span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>
+      <p className="sub">{t("mus.sub")}</p>
       <p className="aviso-caja info mt-3">{t("mus.aviso")}</p>
       {lista.carga.cargando ? (
         <div className="mt-3"><Esqueleto filas={2} /></div>
@@ -118,7 +123,7 @@ export function GMusicaMarca() {
           <input ref={entrada} type="file" accept={ACEPTA_MUSICA} className="min-w-0 max-w-full" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
         </label>
         <div>
-          <button type="submit" className="btn btn-primario" disabled={!archivo || subiendo}>
+          <button type="submit" className="btn btn-borde" disabled={!archivo || subiendo}>
             <Upload />
             {subiendo ? t("mus.subiendo") : t("mus.subir")}
           </button>
@@ -126,6 +131,7 @@ export function GMusicaMarca() {
       </form>
       {fallo && <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p>}
       {hecho && <p role="status" className="aviso-caja info mt-3 [overflow-wrap:anywhere]">{hecho}</p>}
-    </div>
+      </div>
+    </details>
   );
 }

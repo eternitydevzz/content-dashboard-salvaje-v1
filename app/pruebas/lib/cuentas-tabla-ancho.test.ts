@@ -166,8 +166,8 @@ describe("Cuentas · «Conectar cuenta» en 3 pasos", () => {
 
 describe("Cuentas · subtítulo y vacío (auditoría front fácil)", () => {
   it("el subtítulo corto de la maqueta, en los dos idiomas", () => {
-    expect(pantalla().querySelector(".vidrio.tarjeta .sub")!.textContent).toBe(traducir("es", "cue.tus_cuentas_sub"));
-    expect(pantalla("en").querySelector(".vidrio.tarjeta .sub")!.textContent).toBe("Connect an account and the app posts to it.");
+    expect(pantalla().querySelector(".tit p")!.textContent).toBe(traducir("es", "cue.tus_cuentas_sub"));
+    expect(pantalla("en").querySelector(".tit p")!.textContent).toBe("Connect an account and the app posts to it.");
   });
 
   it("«cue.vacio» está traducido al inglés", () => {

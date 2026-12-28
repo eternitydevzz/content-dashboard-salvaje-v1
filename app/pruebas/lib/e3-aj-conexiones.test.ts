@@ -85,15 +85,16 @@ const reconectar = async (id: string) => {
 describe("Ajustes · Conexiones de tu equipo", () => {
   it("las 5 filas de la maqueta, con su chip y su «Reconectar», con todo bien", async () => {
     await pintar(TODO_BIEN);
-    expect(caja.textContent).toContain("Conexiones de tu equipo");
+    // D.7: lo imprescindible, separado de lo opcional.
+    expect([...caja.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Para que la app funcione", "Cuando las necesites"]);
     const filas = [...caja.querySelectorAll<HTMLElement>("[data-fila]")];
-    expect(filas.map((f) => f.querySelector("b")!.textContent)).toEqual(["Claude", "Codex (ChatGPT)", "Zernio", "Google Drive", "ffmpeg y Python"]);
+    expect(filas.map((f) => f.querySelector("b")!.textContent)).toEqual(["Claude", "Zernio", "ffmpeg y Python", "Codex (ChatGPT)", "Google Drive"]);
     expect(filas.map((f) => f.querySelector("[data-semaforo]")!.textContent)).toEqual([
       "Conectado con tu suscripción",
-      "Conectado",
       "Clave guardada",
-      "Tu carpeta de revisiones",
       "Instalados",
+      "Conectado",
+      "Tu carpeta de revisiones",
     ]);
     expect(filas.every((f) => f.querySelector("[data-semaforo]")!.className.includes("chip ok"))).toBe(true);
     expect(filas.map((f) => [...f.querySelectorAll("button")].filter((b) => b.textContent === "Reconectar").length)).toEqual([1, 1, 1, 1, 1]);

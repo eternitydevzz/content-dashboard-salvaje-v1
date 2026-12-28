@@ -6,12 +6,13 @@
 import { useState } from "react";
 import { llamar } from "@/lib/llamar";
 import { cuerpoClaveCli, estadoClaveCli, formatoBytes, resultadoActualizar, resumenLimpieza, cuerpoConfirmarLimpieza, type VistaLimpieza } from "@/lib/configuracion-ui";
-import { Clock, Copy, Download, Eraser, HardDrive, KeyRound, Plus, Server, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Download, Eraser, KeyRound, Plus, Trash2 } from "lucide-react";
 import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { GCopias } from "./GCopias";
 import { useIdioma } from "./Idioma";
+import { MarcoAjustes } from "./MarcoAjustes";
 import { ListaRequisitos } from "./Onboarding";
 import type { ClaveTexto } from "@/i18n/textos";
 
@@ -48,8 +49,8 @@ function Estado() {
   }
 
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><Server />{t("g.sis_estado")}</h2>
+    <div className="caja">
+      <h2 className="mb-2 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("g.sis_estado")}</h2>
       {s.carga.cargando ? (
         <Esqueleto filas={4} alto="h-8" />
       ) : s.carga.fallo ? (
@@ -90,8 +91,8 @@ function EspacioDisco({ vuelta }: { vuelta: number }) {
   const { t, idioma } = useIdioma();
   const d = useCarga<Disco>(`/api/sistema/disco?v=${vuelta}`);
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><HardDrive />{t("g.sis_disco")}</h2>
+    <div className="caja">
+      <h2 className="mb-2 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("g.sis_disco")}</h2>
       {d.carga.cargando ? (
         <Esqueleto filas={3} alto="h-8" />
       ) : d.carga.fallo ? (
@@ -162,8 +163,8 @@ function LimpiarPublicado({ alLimpiar }: { alLimpiar: () => void }) {
 
   const resumen = vista ? resumenLimpieza(vista, idioma) : null;
   return (
-    <div className="vidrio tarjeta flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-base font-bold"><Eraser />{t("g.lim_titulo")}</h2>
+    <div className="caja flex flex-col gap-2">
+      <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("g.lim_titulo")}</h2>
       <p className="sub">{t("g.lim_sub")}</p>
       {!vista && (
         <div>
@@ -307,13 +308,13 @@ function FormClaveMcp({ personas, alCrear, alCancelar }: { personas: DatosClaves
 
   return (
     <form className="mt-4 flex flex-col gap-3 rounded-2xl border border-[var(--borde-fuerte)] bg-[var(--solido)] p-4" onSubmit={(e) => void crear(e)} aria-label={t("v2.f6.nueva")}>
-      <h3 className="text-base font-bold">{t("v2.f6.nueva")}</h3>
+      <h3 className="text-[18px] font-semibold tracking-[-.02em]">{t("v2.f6.nueva")}</h3>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("v2.f6.nombre")}</span>
+        <span className="et !mb-0">{t("v2.f6.nombre")}</span>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} autoComplete="off" placeholder={t("v2.f6.nombre_ejemplo")} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("v2.f6.para")}</span>
+        <span className="et !mb-0">{t("v2.f6.para")}</span>
         <select value={persona} onChange={(e) => setPersona(e.target.value)}>
           <option value="">{t("v2.f6.elige_persona")}</option>
           {personas.map((p) => (
@@ -322,7 +323,7 @@ function FormClaveMcp({ personas, alCrear, alCancelar }: { personas: DatosClaves
         </select>
       </label>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-[12px] font-semibold text-[var(--texto-2)]">{t("v2.f6.permisos")}</legend>
+        <legend className="et">{t("v2.f6.permisos")}</legend>
         <div className="flex flex-wrap gap-2">
           {PERMISOS_MCP.map((p) => (
             <label key={p} className="chip gris cursor-pointer">
@@ -338,7 +339,7 @@ function FormClaveMcp({ personas, alCrear, alCancelar }: { personas: DatosClaves
         </div>
       </fieldset>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("v2.f6.caduca")}</span>
+        <span className="et !mb-0">{t("v2.f6.caduca")}</span>
         <select value={dias} onChange={(e) => setDias(e.target.value as typeof dias)}>
           <option value="90">{t("v2.f6.caduca_90")}</option>
           <option value="30">{t("v2.f6.caduca_30")}</option>
@@ -379,7 +380,7 @@ function ClavesMcp({ datos, recargar }: { datos: DatosClavesMcp; recargar: () =>
 
   return (
     <>
-      <div className="vidrio tarjeta">
+      <div className="caja">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-[260px] flex-1">
             <div className="titulo-seccion">{t("v2.f6.solo_superadmin")}</div>
@@ -387,7 +388,7 @@ function ClavesMcp({ datos, recargar }: { datos: DatosClavesMcp; recargar: () =>
             <p className="sub">{t("v2.f6.sub")}</p>
           </div>
           {!abierto && (
-            <button type="button" className="btn btn-primario" onClick={() => { setAbierto(true); setNueva(null); }}><KeyRound />{t("v2.f6.crear")}</button>
+            <button type="button" className="btn btn-borde" onClick={() => { setAbierto(true); setNueva(null); }}><KeyRound />{t("v2.f6.crear")}</button>
           )}
         </div>
         {abierto && (
@@ -404,8 +405,8 @@ function ClavesMcp({ datos, recargar }: { datos: DatosClavesMcp; recargar: () =>
         {nueva && <ClaveNueva nombre={nueva.nombre} clave={nueva.clave} alCerrar={() => setNueva(null)} />}
       </div>
 
-      <div className="vidrio tarjeta">
-        <h3 className="mb-1.5 text-base font-bold">{t("v2.f6.lista")}</h3>
+      <div className="caja">
+        <h3 className="mb-1.5 text-[18px] font-semibold tracking-[-.02em]">{t("v2.f6.lista")}</h3>
         {fallo && <p role="alert" className="aviso-caja mb-2 [overflow-wrap:anywhere]">{fallo}</p>}
         {datos.claves.length === 0 ? (
           <p className="vacio">{t("v2.f6.vacio")}</p>
@@ -467,14 +468,14 @@ function ClavesMcp({ datos, recargar }: { datos: DatosClavesMcp; recargar: () =>
       </div>
 
       <div className="rejilla g2 items-start">
-        <div className="vidrio tarjeta">
-          <h3 className="mb-2.5 text-base font-bold">{t("v2.f6.por_cli")}</h3>
+        <div className="caja">
+          <h3 className="mb-2.5 text-[18px] font-semibold tracking-[-.02em]">{t("v2.f6.por_cli")}</h3>
           <code className="codigo block whitespace-pre-wrap [overflow-wrap:anywhere]">
             {`mclips login --central ${central}\nmclips metricas --cliente john --dias 7\nmclips versiones crear --cliente john --bruto video.mp4 --estilo viral2`}
           </code>
         </div>
-        <div className="vidrio tarjeta">
-          <h3 className="mb-2.5 text-base font-bold">{t("v2.f6.por_mcp")}</h3>
+        <div className="caja">
+          <h3 className="mb-2.5 text-[18px] font-semibold tracking-[-.02em]">{t("v2.f6.por_mcp")}</h3>
           <code className="codigo block whitespace-pre-wrap [overflow-wrap:anywhere]">{`claude mcp add maestria-clips --transport http ${url} --header "Authorization: Bearer mc_live_…"`}</code>
           <p className="sub mt-2.5">{t("v2.f6.herramientas")}</p>
         </div>
@@ -528,16 +529,16 @@ function ClavesCli() {
   if (vistaCentral) return vistaCentral.puede_crear ? <ClavesMcp datos={vistaCentral} recargar={claves.recargar} /> : null;
   const lista = ((datos as { claves: ClaveCli[] } | null)?.claves ?? []) as ClaveCli[];
   return (
-    <div className="vidrio tarjeta">
-      <h2 className="flex items-center gap-2 text-base font-bold"><KeyRound />{t("g.cla_titulo")}</h2>
+    <div className="caja">
+      <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("g.cla_titulo")}</h2>
       <p className="sub mt-1">{t("g.cla_sub")}</p>
 
       <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => void crear(e)}>
         <label className="flex min-w-0 flex-1 basis-[220px] flex-col gap-1.5">
-          <span className="text-[12px] font-semibold text-[var(--texto-2)]">{t("g.cla_nombre")}</span>
+          <span className="et !mb-0">{t("g.cla_nombre")}</span>
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} autoComplete="off" placeholder="Claude Code" />
         </label>
-        <button type="submit" className="btn btn-primario" disabled={creando || !nombre.trim()}><Plus />{creando ? t("g.cla_creando") : t("g.cla_crear")}</button>
+        <button type="submit" className="btn btn-borde" disabled={creando || !nombre.trim()}><Plus />{creando ? t("g.cla_creando") : t("g.cla_crear")}</button>
       </form>
       {nueva ? <ClaveNueva nombre={nueva.nombre} clave={nueva.clave} alCerrar={() => setNueva(null)} mcpLocal /> : <div className="mt-3"><ComandoMcp /></div>}
       {fallo && <p role="alert" className="aviso-caja mt-3 [overflow-wrap:anywhere]">{fallo}</p>}
@@ -607,8 +608,8 @@ function MedirCerrada() {
   }
 
   return (
-    <div className="vidrio tarjeta flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-base font-bold"><Clock />{t("g.medir_cerrada")}</h2>
+    <div className="caja flex flex-col gap-2">
+      <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("g.medir_cerrada")}</h2>
       <label className="interruptor">
         <input type="checkbox" checked={encendido} disabled={ocupado} onChange={(e) => void cambiar(e.target.checked)} />
         <i aria-hidden="true" />
@@ -624,26 +625,25 @@ export function GSistema() {
   const { t } = useIdioma();
   const [vueltaDisco, setVueltaDisco] = useState(0);
   return (
-    <section className="entra flex flex-col gap-4" aria-labelledby="titulo-pantalla">
-      <div>
-        {/* El título se ve en la cabecera azul: aquí solo para lectores de pantalla. */}
-        <h1 id="titulo-pantalla" className="sr-only">{t("g.sis_titulo")}</h1>
-        <p className="sub">{t("g.sis_sub")}</p>
-      </div>
-      {/* Como la maqueta («claves»): las claves de Claude arriba y, debajo, tarjetas de dos en dos en pantallas anchas. */}
-      <ClavesCli />
-      <div className="rejilla g2 items-start">
-        <Estado />
-        <EspacioDisco vuelta={vueltaDisco} />
-      </div>
-      <div className="rejilla g2 items-start">
-        <div className="vidrio tarjeta">
-          <ListaRequisitos nivel="h2" />
-        </div>
-        <LimpiarPublicado alLimpiar={() => setVueltaDisco((v) => v + 1)} />
-        <GCopias />
-      </div>
+    <MarcoAjustes aqui="sistema" texto={t("g.sis_sub")}>
+      <GCopias />
+      <EspacioDisco vuelta={vueltaDisco} />
+      <LimpiarPublicado alLimpiar={() => setVueltaDisco((v) => v + 1)} />
+      <Estado />
       <MedirCerrada />
-    </section>
+      <div className="caja">
+        <ListaRequisitos nivel="h2" />
+      </div>
+      <details className="mas">
+        <summary>
+          <KeyRound aria-hidden="true" />
+          <span>{t("d7.ajustes.programadores")} <small>{t("d7.ajustes.programadores_sub")}</small></span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        <div className="pila">
+          <ClavesCli />
+        </div>
+      </details>
+    </MarcoAjustes>
   );
 }

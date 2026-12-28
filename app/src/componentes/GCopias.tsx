@@ -1,7 +1,7 @@
 "use client";
 // Sistema → «Copia de seguridad» (F5-3): crear una copia de todo y volver a una anterior.
 import { useState } from "react";
-import { Archive } from "lucide-react";
+import { ChevronDown, Save } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import type { Copias } from "@/lib/copias";
 import { AvisoFallo } from "./Estados";
@@ -55,10 +55,14 @@ export function GCopias() {
   };
 
   return (
-    <div className="vidrio tarjeta flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-base font-bold"><Archive />{t("cop6.titulo")}</h2>
-      <p className="sub">{t("cop6.sub")}</p>
-      <button type="button" className="btn btn-primario self-start" disabled={ocupado} onClick={() => void pedir("POST")}>{t(ocupado ? "cop6.haciendo" : "cop6.crear")}</button>
+    <div className="caja flex flex-col gap-3">
+      <div className="fila e">
+        <div className="crece basis-60">
+          <h2>{t("cop6.titulo")}</h2>
+          <p className="xs">{t("cop6.sub")}</p>
+        </div>
+        <button type="button" className="btn btn-primario" disabled={ocupado} onClick={() => void pedir("POST")}><Save aria-hidden="true" />{t(ocupado ? "cop6.haciendo" : "cop6.crear")}</button>
+      </div>
       {fallo && <p role="alert" className="aviso-caja">{fallo}</p>}
       {!d ? (
         c.carga.cargando ? <Esqueleto filas={2} /> : c.carga.fallo ? <AvisoFallo tipo={c.carga.fallo} reintentar={c.recargar} /> : null
@@ -66,11 +70,18 @@ export function GCopias() {
         <>
           {d.pendiente && <p role="status" className="aviso-caja info">{t("cop6.pendiente", { fecha: titulo(d.pendiente) })}</p>}
           {d.fallo && !d.pendiente && <p role="alert" className="aviso-caja">{t("cop6.fallo", { fecha: titulo(d.fallo) })}</p>}
-          <ul className="flex flex-col">{d.copias.map((n) => fila(n, false))}</ul>
-          <p className="sub [overflow-wrap:anywhere]">{t("cop6.donde")} <code className="clave">{d.carpeta}</code></p>
+          <details className="mas">
+            <summary><span>{t("d7.ajustes.copia_anterior")} <small>{d.copias.length}</small></span><ChevronDown aria-hidden="true" /></summary>
+            <div>
+              <ul className="flex flex-col">{d.copias.map((n) => fila(n, false))}</ul>
+              <p className="ay [overflow-wrap:anywhere]">{t("cop6.donde")} <code className="clave">{d.carpeta}</code></p>
+            </div>
+          </details>
 
           {/* Fase 5.5: la misma copia, en otro disco. */}
-          <h3 className="titulo-seccion mt-2 border-t border-[var(--borde)] pt-4">{t("cop6.otro_titulo")}</h3>
+          <details className="mas" open={(!!d.destino && !d.destino_disponible) || undefined}>
+            <summary><span>{t("cop6.otro_titulo")}</span><ChevronDown aria-hidden="true" /></summary>
+            <div className="flex flex-col gap-3">
           <p className="sub">{t("cop6.otro_sub")}</p>
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void pedir("PUT", undefined, { destino: (carpeta ?? d.destino ?? "").trim() || null }); }}>
             <div className="min-w-0 flex-1 basis-[240px]">
@@ -82,11 +93,13 @@ export function GCopias() {
           {d.destino && !d.destino_disponible && <p role="alert" className="aviso-caja">{t("cop6.otro_desconectado")}</p>}
           {d.destino && d.destino_disponible && (
             <>
-              <button type="button" className="btn btn-primario self-start" disabled={ocupado} onClick={() => void pedir("POST", undefined, { externa: true })}>{t(ocupado ? "cop6.haciendo" : "cop6.otro_crear")}</button>
+              <button type="button" className="btn btn-borde self-start" disabled={ocupado} onClick={() => void pedir("POST", undefined, { externa: true })}>{t(ocupado ? "cop6.haciendo" : "cop6.otro_crear")}</button>
               <ul className="flex flex-col">{d.externas.map((n) => fila(n, true))}</ul>
             </>
           )}
           <p className="sub">{t("cop6.otro_claves")}</p>
+            </div>
+          </details>
         </>
       )}
     </div>
