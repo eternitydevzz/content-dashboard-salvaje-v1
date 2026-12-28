@@ -386,11 +386,20 @@ function useCuantos() {
 }
 
 /** Una foto 9:16 (con lo que vaya encima); si falla, se queda el fondo de la pieza. */
-export function Foto({ src, children }: { src: string | null; children?: React.ReactNode }) {
+export function Foto({ src, children, alRomper }: { src: string | null; children?: React.ReactNode; alRomper?: (src: string) => void }) {
   const [rota, setRota] = useState<string | null>(null);
   return (
     <span className="clip">
-      {src && rota !== src && <img src={src} alt="" loading="lazy" onError={() => setRota(src)} />}
+      {src && rota !== src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => { setRota(src); alRomper?.(src); }}
+          // Una imagen de relleno (un clip aún sin fotograma: llega de 1 a 16 px, lisa) tampoco es una foto que enseñar.
+          onLoad={(e) => { if (e.currentTarget.naturalWidth < 32) { setRota(src); alRomper?.(src); } }}
+        />
+      )}
       {children}
     </span>
   );
@@ -399,6 +408,9 @@ export function Foto({ src, children }: { src: string | null; children?: React.R
 /** El cartel de Inicio: título, una frase, UN botón y hasta tres fotos. */
 export function Cartel({ titulo, texto, boton, href, icono: Icono, fotos }: { titulo: string; texto: React.ReactNode; boton: string; href: string; icono: LucideIcon; fotos: (string | null)[] }) {
   const { t } = useIdioma();
+  // Solo las fotos que existen y cargan: un clip sin imagen dejaba una caja gris vacía sobre el cartel.
+  const [rotas, setRotas] = useState<string[]>([]);
+  const buenas = fotos.filter((f): f is string => !!f && !rotas.includes(f));
   return (
     <section className="cartel" aria-labelledby="inicio-hoy">
       <div>
@@ -410,10 +422,10 @@ export function Cartel({ titulo, texto, boton, href, icono: Icono, fotos }: { ti
           {boton}
         </Link>
       </div>
-      {fotos.length > 0 && (
+      {buenas.length > 0 && (
         <div className="abanico" aria-hidden="true">
-          {fotos.map((f, i) => (
-            <Foto key={i} src={f} />
+          {buenas.map((f) => (
+            <Foto key={f} src={f} alRomper={(s) => setRotas((r) => [...r, s])} />
           ))}
         </div>
       )}
@@ -421,11 +433,16 @@ export function Cartel({ titulo, texto, boton, href, icono: Icono, fotos }: { ti
   );
 }
 
-function CartelVista({ cartel: c }: { cartel: CartelInicio }) {
+/** El nombre de un vídeo sin la extensión de su archivo («version.mp4» → «version»): en un título, la extensión solo estorba. */
+export const sinExtension = (nombre: string): string => nombre.replace(/\.(mp4|mov|m4v|webm|mkv|avi|mp3|wav|m4a)$/i, "");
+
+export function CartelVista({ cartel: c }: { cartel: CartelInicio }) {
   const { t, idioma } = useIdioma();
   const cuantos = useCuantos();
-  const video = c.bruto ? nombreBruto(c.bruto, idioma, t("v2.bruto_sin_nombre")) : "";
-  const clip = c.frase ? `«${c.frase}»` : t("d7.inicio.un_clip", { video });
+  const video = c.bruto ? sinExtension(nombreBruto(c.bruto, idioma, t("v2.bruto_sin_nombre"))) : "";
+  // Con frase, el clip se llama por ella. Sin frase, el título no lleva el nombre del archivo: el vídeo se dice debajo.
+  const clip = c.frase ? `«${c.frase}»` : null;
+  const con = (texto: string) => (clip || !video ? texto : `${t("d7.inicio.de_video", { video })} ${texto}`);
   const meta = c.toca ? t(c.toca.faltan === 1 ? "d7.inicio.publicar_meta_1" : "d7.inicio.publicar_meta", { usuario: c.toca.usuario, cuantas: cuantos(c.toca.faltan, c.toca.tipo) }) : null;
   const comun = { href: c.href, fotos: c.fotos };
   switch (c.tipo) {
@@ -433,13 +450,13 @@ function CartelVista({ cartel: c }: { cartel: CartelInicio }) {
       return <Cartel {...comun} fotos={[null, null, null]} icono={Upload} titulo={t("d7.inicio.subir_titulo")} texto={t("d7.inicio.subir_texto")} boton={t("d7.inicio.subir_boton")} />;
     case "publicar":
       return c.bruto ? (
-        <Cartel {...comun} icono={Send} titulo={t("d7.inicio.publicar_titulo", { clip })} texto={meta ?? t("d7.inicio.publicar_texto")} boton={t("d7.inicio.publicar_boton")} />
+        <Cartel {...comun} icono={Send} titulo={clip ? t("d7.inicio.publicar_titulo", { clip }) : t("d7.inicio.publicar_titulo_listo")} texto={con(meta ?? t("d7.inicio.publicar_texto"))} boton={t("d7.inicio.publicar_boton")} />
       ) : (
         <Cartel {...comun} icono={Send} titulo={t("d7.inicio.publicar_titulo_sin", { usuario: c.toca!.usuario })} texto={meta} boton={t("d7.inicio.publicar_boton_sin")} />
       );
     case "editar":
     case "editado":
-      return <Cartel {...comun} icono={Clapperboard} titulo={t(`d7.inicio.${c.tipo}_titulo`, { clip })} texto={t(`d7.inicio.${c.tipo}_texto`)} boton={t(`d7.inicio.${c.tipo}_boton`)} />;
+      return <Cartel {...comun} icono={Clapperboard} titulo={clip ? t(`d7.inicio.${c.tipo}_titulo`, { clip }) : t(`d7.inicio.${c.tipo}_titulo_sin`)} texto={con(t(`d7.inicio.${c.tipo}_texto`))} boton={t(`d7.inicio.${c.tipo}_boton`)} />;
     case "cortar":
       return <Cartel {...comun} icono={Clapperboard} titulo={t("d7.inicio.cortar_titulo", { video: `«${video}»` })} texto={t("d7.inicio.cortar_texto")} boton={t("d7.inicio.cortar_boton")} />;
     default:

@@ -157,6 +157,8 @@ export const es = {
   "d7.publicar.comp_tu": "Tú y ellos",
   "d7.publicar.comp_veces": "«×8» quiere decir 8 veces sus vistas de siempre. Toca un vídeo para usarlo.",
   "d7.publicar.comp_creditos": "Cada búsqueda gasta créditos de ScrapeCreators. Siempre te decimos cuántos antes.",
+  "d7.publicar.comp_vacio_titulo": "Sigue a quien te inspira",
+  "d7.publicar.comp_vacio_texto": "Escribe su cuenta y te enseñamos sus vídeos que mejor funcionan, para que saques ideas para los tuyos.",
   // Guiones
   "d7.publicar.gui_sub": "Elige un vídeo que funcionó y te escribimos tu versión para grabarla.",
   "d7.publicar.gui_enlace": "Pega un enlace de Instagram o TikTok",
@@ -323,6 +325,8 @@ export const en: typeof es = {
   "d7.publicar.comp_tu": "You and them",
   "d7.publicar.comp_veces": "“×8” means 8 times their usual views. Tap a video to use it.",
   "d7.publicar.comp_creditos": "Each search spends ScrapeCreators credits. We always tell you how many first.",
+  "d7.publicar.comp_vacio_titulo": "Follow who inspires you",
+  "d7.publicar.comp_vacio_texto": "Type their account and we show you their best-performing videos, so you can get ideas for yours.",
   // Guiones
   "d7.publicar.gui_sub": "Choose a video that worked and we write your version for you to record.",
   "d7.publicar.gui_enlace": "Paste an Instagram or TikTok link",

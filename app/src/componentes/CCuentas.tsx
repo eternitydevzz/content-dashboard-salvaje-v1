@@ -132,8 +132,9 @@ export function CCuentas({ alCambiar }: { alCambiar?: () => void }) {
   const formAbierto = abierto || lista?.length === 0;
   const ocupado = (id: string) => preparando !== null || enviando || id in trabajos;
 
-  const formulario = (
-    <form onSubmit={anadir} className="vidrio tarjeta flex w-80 max-w-full flex-none flex-col gap-3">
+  // `ancho`: dentro de la caja de bienvenida (sin cuentas), el formulario va a todo su ancho y sin otra caja alrededor.
+  const formulario = (ancho = false) => (
+    <form onSubmit={anadir} className={ancho ? "flex w-full flex-col gap-3 text-left" : "vidrio tarjeta flex w-80 max-w-full flex-none flex-col gap-3"}>
       <div className="flex gap-2" role="group" aria-label={t("b.comp2.red")}>
         {(["instagram", "tiktok"] as const).map((r) => (
           <button key={r} type="button" className="btn btn-borde flex-1" aria-pressed={red === r} onClick={() => setRed(r)}>
@@ -181,14 +182,19 @@ export function CCuentas({ alCambiar }: { alCambiar?: () => void }) {
       ) : (
         <>
           {lista!.length === 0 && (
-            <div className="vacio"><Radar className="mx-auto mb-2" aria-hidden="true" /><p>{t("b.comp2.vacio")}</p></div>
+            <div data-vacio-cuentas className="caja mx-auto flex w-full max-w-[520px] flex-col items-center gap-4 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-[var(--primario-suave)] text-[var(--enfasis)]" aria-hidden="true"><Radar /></span>
+              <h2 className="text-[22px] font-semibold">{t("d7.publicar.comp_vacio_titulo")}</h2>
+              <p className="s max-w-[42ch]">{t("d7.publicar.comp_vacio_texto")}</p>
+              {formulario(true)}
+            </div>
           )}
           {/* Front fácil (plan 2026-12-20 §2b): «Añadir cuenta» primero y tarjetas de una fila, para que los vídeos
               entren en la primera pantalla. */}
-          <ul className="flex gap-3 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+          <ul className={lista!.length === 0 ? "hidden" : "flex gap-3 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible"}>
             <li className="flex flex-none">
-              {formAbierto ? (
-                formulario
+              {lista!.length === 0 ? null : formAbierto ? (
+                formulario()
               ) : (
                 <button type="button" className="vigilada anadir w-48" onClick={() => setAbierto(true)}>{t("b.comp2.anadir")}</button>
               )}

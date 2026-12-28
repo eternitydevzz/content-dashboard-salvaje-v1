@@ -151,8 +151,8 @@ describe("CCuentas · tarjetas", () => {
   it("vacío: frase y la caja de añadir ya abierta", async () => {
     preparar({ cuentas: [] });
     raiz.render(createElement(ProveedorIdioma, null, createElement(CCuentas, {})));
-    await esperar(() => caja.textContent?.includes("Añade la primera"), "el vacío");
-    expect(caja.textContent).toContain("Añade la primera cuenta que quieras vigilar");
+    await esperar(() => caja.textContent?.includes("Sigue a quien te inspira"), "el vacío");
+    expect(caja.textContent).toContain("Sigue a quien te inspira");
     expect(caja.querySelector("input")).not.toBeNull();
   });
 });
@@ -178,6 +178,23 @@ describe("CCuentas · añadir", () => {
     const form = caja.querySelector("form")!;
     expect(form.className).toMatch(/\bw-80\b/);
     expect(form.className).toContain("max-w-full");
+  });
+
+  // 28-dic (Cristian): sin cuentas, la pantalla era un aviso suelto en medio y un formulario pequeño en una esquina.
+  it("sin ninguna cuenta: una sola caja centrada con para qué sirve y el formulario dentro, a todo su ancho", async () => {
+    preparar({ cuentas: [] });
+    raiz.render(createElement(ProveedorIdioma, null, createElement(CCuentas, {})));
+    await esperar(() => caja.querySelector("form"), "el formulario");
+    const bienvenida = caja.querySelector("[data-vacio-cuentas]")!;
+    expect(bienvenida).not.toBeNull();
+    expect(bienvenida.className).toContain("mx-auto");
+    expect(bienvenida.querySelector("h2")!.textContent).toBe("Sigue a quien te inspira");
+    expect(bienvenida.textContent).toContain("sus vídeos que mejor funcionan");
+    const form = bienvenida.querySelector("form")!;
+    expect(form.className).toContain("w-full");
+    expect(form.className).not.toMatch(/\bw-80\b/);
+    expect(caja.querySelector(".vacio")).toBeNull();
+    expect(caja.querySelectorAll("form").length).toBe(1);
   });
 
   it("tarjetas bajas: una sola fila con la red, el @usuario y «Buscar virales» como botón pequeño", async () => {
