@@ -547,6 +547,22 @@ describe("fijados en Zernio (P4-3)", () => {
     expect(fila(id)).toMatchObject({ estado: "en_zernio", zernio_post_id: "NUEVO" });
   });
 
+  it("un dudoso de una cuenta que se publica en otra: se busca en la SUYA; si está, queda como suyo y no se envía a la otra", async () => {
+    crear = () => g(500, {});
+    const id = await unFijado("Frase dudosa");
+    await publicarIds([id]);
+    const otra = crearCuenta(db, { marca_id, persona_id }, "otra_ig");
+    db.prepare("UPDATE cuenta_social SET zernio_cuenta_id = 'ZC_OTRA' WHERE id = ?").run(otra);
+    const enOtra = async () => (await publicarConToken(cookie, { ids: [id], cuenta_social_id: otra })).json();
+    const bien = lista;
+    lista = () => g(500, {}); // sin poder mirar: sigue dudoso y sigue siendo de su cuenta
+    expect((await enOtra()).fijados[0]).toMatchObject({ estado: "dudoso", cuenta_social_id: cuenta });
+    lista = bien;
+    posts = [enZernio("PSUYO", "Frase dudosa")];
+    expect((await enOtra()).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PSUYO", cuenta_social_id: cuenta });
+    expect(envios()).toHaveLength(1);
+  });
+
   it("un 409 (ya estaba publicada) cuenta como hecho: con su post queda publicado, no «Falló»", async () => {
     crear = () => duplicado("P409");
     const id = await unFijado("Ya estaba");
