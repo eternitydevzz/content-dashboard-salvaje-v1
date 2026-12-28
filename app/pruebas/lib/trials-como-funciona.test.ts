@@ -42,16 +42,16 @@ describe("Trial Reels: «Cómo funciona» a la vista", () => {
     const ventana = document.querySelector('[role="dialog"]')!;
     expect(ventana).not.toBeNull();
     expect(ventana.closest(".capa")).not.toBeNull();
-    expect(ventana.querySelector("h2")!.textContent).toContain(traducir("es", "v2.f4b.reglas_titulo"));
-    for (const t of ["Mismo vídeo", "4 días", "Top 20 %"]) expect(ventana.textContent).toContain(t);
+    expect(ventana.querySelector("h2")!.textContent).toContain(traducir("es", "d7.publicar.tri_reglas"));
+    for (const t of ["mismo vídeo", "4 días", "El 20 % mejor"]) expect(ventana.textContent).toContain(t);
     await act(async () => (ventana.querySelector(`button[aria-label="${traducir("es", "v2.f2.cerrar")}"]`) as HTMLButtonElement).click());
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it("«Ganadores» vacío: «Ver los subidos» cambia a esa pestaña", async () => {
+  it("«Ganadores» vacío: «Ver los que están en prueba» cambia a esa pestaña", async () => {
     await montar();
     await act(async () => boton("Ganadores · 0").click());
-    await act(async () => boton("Ver los subidos").click());
-    expect(boton("Subidos · 0").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => boton("Ver los que están en prueba").click());
+    expect(boton("En prueba · 0").getAttribute("aria-pressed")).toBe("true");
   });
 });
