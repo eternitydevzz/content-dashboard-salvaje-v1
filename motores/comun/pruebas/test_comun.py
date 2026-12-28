@@ -11,7 +11,7 @@ import jsonschema
 import pytest
 
 from comun import motor
-from conftest import ID_MARCA, ID_TRABAJO, esquema
+from conftest import esquema
 
 EJEMPLOS = Path(__file__).resolve().parents[1] / "ejemplos"
 
