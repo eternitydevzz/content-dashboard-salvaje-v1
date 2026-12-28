@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProveedorIdioma } from "@/componentes/Idioma";
-import { AyudaConectar, VistaRequisitos } from "@/componentes/Onboarding";
+import { AyudaConectar, promptInstalar, VistaRequisitos } from "@/componentes/Onboarding";
 import { traducir } from "@/i18n/textos";
 
 const pintar = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(ProveedorIdioma, null, el));
@@ -28,6 +28,27 @@ describe("VistaRequisitos", () => {
     expect(html.match(/chip aviso/g)?.length).toBe(2);
     expect(html.match(/chip ok/g)?.length).toBe(4);
     expect(html).toContain(traducir("es", "n1.req_otra_vez"));
+  });
+
+  it("cada programa que falta lleva su botón «Instalar con Claude»; los que están bien, no", () => {
+    const html = pintar(createElement(VistaRequisitos, { requisitos: [...REQUISITOS], alRecargar: () => {} }));
+    expect(html.split(traducir("es", "n1.req_claude_boton")).length - 1).toBe(2);
+    const todo = REQUISITOS.map((r) => ({ ...r, ok: true, como_arreglar: null }));
+    expect(pintar(createElement(VistaRequisitos, { requisitos: todo, alRecargar: () => {} }))).not.toContain(traducir("es", "n1.req_claude_boton"));
+  });
+
+  it("el prompt para Claude dice qué falta, qué propone la app y cómo instalarlo sin tocar los datos", () => {
+    const python = REQUISITOS[2];
+    for (const idioma of ["es", "en"] as const) {
+      const prompt = promptInstalar(idioma, python);
+      expect(prompt).toContain("Python");
+      expect(prompt).toContain(python.detalle);
+      expect(prompt).toContain(idioma === "es" ? python.como_arreglar : traducir("en", "n1.req_arreglo_python"));
+      expect(prompt).toContain("mac/instalar.sh --comprobar");
+      expect(prompt).toContain("Instalar Maestria Clips.command");
+      expect(prompt).not.toMatch(/\{\w+\}/);
+    }
+    expect(traducir("es", "n1.req_claude_titulo")).toBe("Copia el prompt a Claude");
   });
 
   it("si está todo, lo dice", () => {

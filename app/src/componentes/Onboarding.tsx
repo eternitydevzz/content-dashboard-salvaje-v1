@@ -3,7 +3,7 @@
 import { avisarAntesDeSalir, conexionesVisibles, destinoTrasEntrar, yaConfigurada } from "@/lib/conexiones-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import type { ConexionPublica, Servicio } from "@/contratos/tipos";
 import { llamar } from "@/lib/llamar";
 import { cuerpoUbicacion, textoUbicacion, type CamposUbicacion } from "@/lib/cuentas-ui";
@@ -16,7 +16,8 @@ import { useCarga } from "./useCarga";
 import { AvisoFallo, Cargando } from "./Estados";
 import { EnlacePideAcceso, guardarCodigoAcceso } from "./EqPedirAcceso";
 import { FormContrasenaInvitacion, FormUnirme, invitacionEnLaUrl, type TokensInvitacion } from "./Unirme";
-import type { ClaveTexto } from "@/i18n/textos";
+import { traducir, type ClaveTexto, type IdiomaInterfaz } from "@/i18n/textos";
+import { VentanaF2 } from "./EqInvitar";
 
 // R3: «unirme» (pegar el enlace de invitación) y «contrasena_inv» (elegir la contraseña con el enlace del email).
 type Paso = "cuenta" | "recuperar" | "unirme" | "contrasena_inv" | "clave" | "conexiones" | "ubicacion" | "listo";
@@ -444,9 +445,22 @@ const ARREGLO_EN: Record<string, ClaveTexto> = {
 /** FR-043: los nombres que no son de un programa se traducen. */
 const NOMBRE_TRADUCIDO: Record<string, ClaveTexto> = { navegador: "n1.req_nombre_navegador" };
 
+/** El prompt que se copia a Claude para que instale un programa que falta: qué falta, qué propone la app y los pasos. */
+export function promptInstalar(idioma: IdiomaInterfaz, r: Pick<RequisitoVista, "id" | "detalle" | "detalle_en" | "como_arreglar">): string {
+  return traducir(idioma, "n1.req_claude_prompt", {
+    nombre: NOMBRE_TRADUCIDO[r.id] ? traducir(idioma, NOMBRE_TRADUCIDO[r.id]) : (NOMBRE_REQUISITO[r.id] ?? r.id),
+    detalle: enIdioma(r.detalle, r.detalle_en, idioma),
+    arreglo: (idioma === "en" && ARREGLO_EN[r.id] ? traducir(idioma, ARREGLO_EN[r.id]) : r.como_arreglar) ?? "",
+  });
+}
+
 /** Requisitos del equipo (regla 35): lo que falta, en aviso y con cómo arreglarlo; lo que está, con su versión. No bloquea. */
 export function VistaRequisitos({ requisitos, alRecargar }: { requisitos: RequisitoVista[]; alRecargar: () => void }) {
   const { t, idioma } = useIdioma();
+  // «Instalar con Claude»: el prompt de la fila pulsada, ya copiado si el navegador deja.
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const copiar = (texto: string) => navigator.clipboard.writeText(texto).then(() => setCopiado(true), () => setCopiado(false));
   const faltan = requisitos.filter((r) => !r.ok).length;
   return (
     <div>
@@ -464,6 +478,11 @@ export function VistaRequisitos({ requisitos, alRecargar }: { requisitos: Requis
               <b className="min-w-[110px]">{NOMBRE_TRADUCIDO[r.id] ? t(NOMBRE_TRADUCIDO[r.id]) : (NOMBRE_REQUISITO[r.id] ?? r.id)}</b>
               <span className={`chip ${r.ok ? "ok" : "aviso"}`}>{t(r.ok ? "n1.req_bien" : "n1.req_falta")}</span>
               <span className="sub min-w-0 flex-1 basis-[180px] [overflow-wrap:anywhere]">{enIdioma(r.detalle, r.detalle_en, idioma)}</span>
+              {!r.ok && (
+                <button type="button" className="btn btn-borde btn-peq" onClick={() => { const p = promptInstalar(idioma, r); setPrompt(p); void copiar(p); }}>
+                  <Sparkles aria-hidden="true" />{t("n1.req_claude_boton")}
+                </button>
+              )}
             </div>
             {!r.ok && r.como_arreglar && (
               <p className="mt-1 text-[13.5px] [overflow-wrap:anywhere]">{idioma === "en" && ARREGLO_EN[r.id] ? t(ARREGLO_EN[r.id]) : r.como_arreglar}</p>
@@ -472,6 +491,14 @@ export function VistaRequisitos({ requisitos, alRecargar }: { requisitos: Requis
         ))}
       </ul>
       <button type="button" className="btn btn-borde mt-2" onClick={alRecargar}>{t("n1.req_otra_vez")}</button>
+      {prompt !== null && (
+        <VentanaF2 titulo={t("n1.req_claude_titulo")} icono={Sparkles} alCerrar={() => setPrompt(null)}>
+          <p className="sub">{t("n1.req_claude_sub")}</p>
+          <pre className="mt-2 max-h-[40vh] overflow-auto whitespace-pre-wrap rounded-[14px] border border-[var(--borde)] p-3 text-[13px] [overflow-wrap:anywhere]">{prompt}</pre>
+          <button type="button" className="btn btn-primario mt-3" onClick={() => void copiar(prompt)}>{t("n1.req_claude_copiar")}</button>
+          <p role="status" className="sub mt-2">{copiado ? t("n1.req_claude_copiado") : ""}</p>
+        </VentanaF2>
+      )}
     </div>
   );
 }
