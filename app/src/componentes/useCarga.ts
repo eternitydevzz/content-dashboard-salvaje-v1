@@ -6,7 +6,7 @@ import type { Fallo } from "./Estados";
 
 export type Carga<T, F extends string = Fallo> = { cargando: true } | { cargando: false; fallo: F; datos?: undefined } | { cargando: false; datos: T; fallo?: undefined };
 
-/** Con `permiso`, el 403 es «sin_permiso» (Logs → Errores en modo central); sin él, como siempre: 403 → «red». */
+/** Con `permiso`, el 403 es «sin_permiso» (TusGanchos); sin él, como siempre: 403 → «red». */
 export interface OpcionesCarga {
   permiso?: boolean;
 }

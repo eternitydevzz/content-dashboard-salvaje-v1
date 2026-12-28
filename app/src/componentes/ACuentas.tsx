@@ -1,32 +1,24 @@
 "use client";
 // Pantalla Cuentas (A1): las cuentas propias que publican por Zernio. Lista y alta (GET/POST /api/cuentas).
 // B2 (regla 20): ubicación de la marca, ubicación propia de cada cuenta y alta de ubicaciones.
-// v2 · F3a (modo central): las 4 redes con filtro, clipper asignado, compartir y ubicación por cuenta o global. Lo que
-// enseña cada rol sale de puede(); la barrera de verdad es la RLS del central.
 // Front fácil (plan 2026-12-20 §2a, maqueta v3 V.cuentas): «Conectar cuenta» arriba abre una ventana de 3 pasos; cada
 // cuenta es una tarjeta con una sola línea de aviso si falta Zernio; metas y ubicación en «Ajustes de la cuenta»
 // plegado; las ubicaciones, en su pestaña. Sin cambios de API.
 import { useState } from "react";
 import type { ClaveTexto } from "@/i18n/textos";
-import { puede } from "@/lib/permisos";
-import type { Rol } from "@/lib/central/tipos";
 import { llamar } from "@/lib/llamar";
 import { cuerpoCuenta, cuerpoUbicacion, textoUbicacion, ubicacionElegida, type CamposUbicacion } from "@/lib/cuentas-ui";
 import { UsuarioPartible } from "@/lib/cortes-usuario";
-import { CircleCheck, Eye, Link2, MapPin, Plug, Plus, Share2, SlidersHorizontal, Users } from "lucide-react";
+import { CircleCheck, Link2, MapPin, Plug, Plus, SlidersHorizontal, Users } from "lucide-react";
 import { AvisoFallo, Vacio } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 import { MarcoAjustes } from "./MarcoAjustes";
-import { VentanaF2 } from "./EqInvitar";
+import { VentanaF2 } from "./VentanaF2";
 
 type Red = "instagram" | "tiktok" | "youtube" | "facebook";
-interface Cuenta { id: string; red: Red; usuario: string; zernio_cuenta_id: string | null; estado: "activa" | "pausada" | "desconectada"; ubicacion_id: string | null; clipper_id?: string | null; compartida?: boolean; meta_reels_dia?: number | null; meta_trials_dia?: number | null }
-/** Lo que GET /api/cuentas añade en modo central. */
-interface DatosCentral { rol: Rol | null; yo?: string; ubicacion_modo: "por_cuenta" | "global"; clippers: { id: string; nombre: string }[] }
-
-const REDES: Red[] = ["instagram", "tiktok", "youtube", "facebook"];
+interface Cuenta { id: string; red: Red; usuario: string; zernio_cuenta_id: string | null; estado: "activa" | "pausada" | "desconectada"; ubicacion_id: string | null; meta_reels_dia?: number | null; meta_trials_dia?: number | null }
 /** Clase del distintivo de cada red (`.red.ig` … en globals.css, como la maqueta). */
 const SIGLA: Record<Red, string> = { instagram: "ig", tiktok: "tt", youtube: "yt", facebook: "fb" };
 interface Ubicacion { id: string; ciudad: string; estado: string | null; pais: string; codigo: string | null; latitud: number | null; longitud: number | null }
@@ -40,7 +32,7 @@ type Pestana = "cuentas" | "ubicaciones";
 
 export function ACuentas() {
   const { t } = useIdioma();
-  const cuentas = useCarga<{ cuentas: Cuenta[]; central?: DatosCentral }>("/api/cuentas");
+  const cuentas = useCarga<{ cuentas: Cuenta[] }>("/api/cuentas");
   const [fallo, setFallo] = useState<string | null>(null);
   const [hecha, setHecha] = useState<string | null>(null);
   const [pestana, setPestana] = useState<Pestana>("cuentas");
@@ -137,12 +129,7 @@ export function ACuentas() {
     </label>
   );
 
-  const central = cuentas.carga.cargando ? undefined : cuentas.carga.datos?.central;
-  const soloLectura = !!central && !puede(central.rol, "conectar_cuentas_propias");
-  const gestiona = !!central && !soloLectura && puede(central.rol, "conectar_cuentas");
-  const verUbicaciones = !soloLectura;
-
-  /** El selector de ubicación de una cuenta (local, o central por cuenta y editable). */
+  /** El selector de ubicación de una cuenta. */
   const selectorUbicacion = (c: Cuenta, alCambiar: (valor: string) => void) => (
     <label className="flex flex-col gap-1.5">
       <span className={ET}>{t("a.cue_ubi_de_cuenta", { usuario: c.usuario })}</span>
@@ -169,47 +156,30 @@ export function ACuentas() {
   );
 
   return (
-    <MarcoAjustes aqui="cuentas" texto={t(central ? "v2.f3a.sub" : "cue.tus_cuentas_sub")}>
+    <MarcoAjustes aqui="cuentas" texto={t("cue.tus_cuentas_sub")}>
       <div className="fila e">
         <h2>{t("cue.tus_cuentas")}</h2>
-        {!soloLectura && (
-          <button type="button" className="btn btn-primario" data-conectar onClick={() => setConectando(true)}>
-            <Plus aria-hidden="true" />
-            {t("cue.conectar")}
-          </button>
-        )}
+        <button type="button" className="btn btn-primario" data-conectar onClick={() => setConectando(true)}>
+          <Plus aria-hidden="true" />
+          {t("cue.conectar")}
+        </button>
       </div>
 
-      {verUbicaciones && (
-        <div className="fila">
-          <div className="pestanas max-w-full flex-wrap" role="tablist" aria-label={t("a.cue_titulo")}>
-            {pestanaBoton("cuentas", <Users className="i14" aria-hidden="true" />, t("cue.pestana_cuentas", { n: lista.length }))}
-            {pestanaBoton("ubicaciones", <MapPin className="i14" aria-hidden="true" />, t("cue.pestana_ubicaciones"))}
-          </div>
+      <div className="fila">
+        <div className="pestanas max-w-full flex-wrap" role="tablist" aria-label={t("a.cue_titulo")}>
+          {pestanaBoton("cuentas", <Users className="i14" aria-hidden="true" />, t("cue.pestana_cuentas", { n: lista.length }))}
+          {pestanaBoton("ubicaciones", <MapPin className="i14" aria-hidden="true" />, t("cue.pestana_ubicaciones"))}
         </div>
-      )}
+      </div>
 
       {/* Las dos pestañas quedan montadas (hidden): al volver no se pierde lo escrito. */}
-      <div role={verUbicaciones ? "tabpanel" : undefined} id="cue-panel-cuentas" aria-labelledby={verUbicaciones ? "cue-pestana-cuentas" : undefined} hidden={pestana !== "cuentas"} className="flex flex-col gap-4">
+      <div role="tabpanel" id="cue-panel-cuentas" aria-labelledby="cue-pestana-cuentas" hidden={pestana !== "cuentas"} className="flex flex-col gap-4">
         {cuentas.carga.cargando ? (
           <div className="caja"><Esqueleto filas={2} /></div>
         ) : cuentas.carga.fallo ? (
           <div className="caja"><AvisoFallo tipo={cuentas.carga.fallo} reintentar={cuentas.recargar} /></div>
-        ) : central ? (
-          <CuentasCentral
-            cuentas={lista}
-            central={central}
-            cliente={marca.carga.cargando ? null : (marca.carga.datos?.nombre ?? null)}
-            soloLectura={soloLectura}
-            gestiona={gestiona}
-            metas={(c, editable) => <MetasCuenta cuenta={c} alGuardar={editable ? (campo, v) => void guardarMeta(c, campo, v) : undefined} />}
-            selectorUbicacion={selectorUbicacion}
-            ubicaciones={ubis}
-            alAvisar={avisar}
-            recargar={cuentas.recargar}
-          />
         ) : lista.length === 0 ? (
-          <Vacio className="caja" texto={t("cue.vacio")} boton={soloLectura ? undefined : t("cue.conectar")} onClick={() => setConectando(true)} />
+          <Vacio className="caja" texto={t("cue.vacio")} boton={t("cue.conectar")} onClick={() => setConectando(true)} />
         ) : (
           <div className="cuentas">
             {lista.map((c) => (
@@ -230,74 +200,71 @@ export function ACuentas() {
             ))}
           </div>
         )}
-        {central && <p className="sub">{t("v2.f3a.ubi_ayuda")}</p>}
       </div>
 
-      {verUbicaciones && (
-        <div role="tabpanel" id="cue-panel-ubicaciones" aria-labelledby="cue-pestana-ubicaciones" hidden={pestana !== "ubicaciones"} className="caja">
-          <h2 className="mb-1 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("a.cue_ubi_titulo")}</h2>
-          <p className="sub mb-3">{t("a.cue_ubi_sub")}</p>
-          {!ubicaciones.carga.cargando && ubicaciones.carga.fallo ? (
-            <AvisoFallo tipo={ubicaciones.carga.fallo} reintentar={ubicaciones.recargar} />
-          ) : (
-            <label className="mb-4 flex flex-col gap-1.5">
-              <span className={ET}>{t("a.cue_ubi_marca")}</span>
-              <select value={deMarca ?? ""} onChange={(e) => void elegirDeMarca(e.target.value)} className="max-w-full sm:max-w-md">
-                <option value="">{t("a.cue_ubi_ninguna")}</option>
-                {opciones}
-              </select>
-              {ubis.length === 0 && !ubicaciones.carga.cargando && <span className="sub">{t("a.cue_ubi_vacio")}</span>}
-            </label>
-          )}
-          {ubis.length > 0 && (
-            <div className="mb-4">
-              <h3 className="titulo-seccion mb-2">{t("a.cue_ubi_lista")}</h3>
-              <ul className="flex flex-col gap-2">
-                {ubis.map((u) => (
-                  <li key={u.id} className="fila flex-wrap">
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{textoUbicacion(u)}</span>
-                    {quitando === u.id ? (
-                      <>
-                        <span className="sub w-full sm:w-auto">{t("a.cue_ubi_quitar_seguro", { nombre: textoUbicacion(u) })}</span>
-                        <button type="button" className="btn btn-peligro btn-peq" onClick={() => void quitarUbicacion(u)}>{t("a.cue_ubi_quitar_si")}</button>
-                        <button type="button" className="btn btn-borde btn-peq" onClick={() => setQuitando(null)}>{t("b.vid.cancelar")}</button>
-                      </>
-                    ) : (
-                      <button type="button" className="btn btn-borde btn-peq" aria-label={`${t("a.cue_ubi_quitar")} ${textoUbicacion(u)}`} onClick={() => setQuitando(u.id)}>{t("a.cue_ubi_quitar")}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className="border-t border-[var(--borde)] pt-4">
-            <h3 className="titulo-seccion mb-3">{t("a.cue_ubi_anadir")}</h3>
-            <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => void crearUbicacion(e)}>
-              {campo("ciudad", 80, { required: true })}
-              {campo("estado", 80)}
-              {campo("pais", 80, { required: true })}
-              {campo("codigo", 20)}
-              <p className="sub sm:col-span-2">{t("a.cue_ubi_metadatos")}</p>
-              {/* Diseño 2026-12-19: las coordenadas son opcionales; sin ellas el vídeo sale sin GPS. */}
-              <details className="sm:col-span-2">
-                <summary className="cursor-pointer text-[13px] font-semibold">{t("a.cue_ubi_avanzado")}</summary>
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {campo("latitud", 20, { inputMode: "decimal", placeholder: "20.6597" })}
-                  {campo("longitud", 20, { inputMode: "decimal", placeholder: "-105.2253" })}
-                  <p className="sub sm:col-span-2">{t("a.cue_ubi_ayuda")}</p>
-                </div>
-              </details>
-              <div className="fila sm:col-span-2">
-                <span className="sp" />
-                <button type="submit" className="btn btn-borde" disabled={guardandoUbi || !campos.ciudad.trim() || !campos.pais.trim()}>
-                  <MapPin />
-                  {guardandoUbi ? t("a.cue_guardando") : t("a.cue_ubi_boton")}
-                </button>
-              </div>
-            </form>
+      <div role="tabpanel" id="cue-panel-ubicaciones" aria-labelledby="cue-pestana-ubicaciones" hidden={pestana !== "ubicaciones"} className="caja">
+        <h2 className="mb-1 flex items-center gap-2 text-[18px] font-semibold tracking-[-.02em]">{t("a.cue_ubi_titulo")}</h2>
+        <p className="sub mb-3">{t("a.cue_ubi_sub")}</p>
+        {!ubicaciones.carga.cargando && ubicaciones.carga.fallo ? (
+          <AvisoFallo tipo={ubicaciones.carga.fallo} reintentar={ubicaciones.recargar} />
+        ) : (
+          <label className="mb-4 flex flex-col gap-1.5">
+            <span className={ET}>{t("a.cue_ubi_marca")}</span>
+            <select value={deMarca ?? ""} onChange={(e) => void elegirDeMarca(e.target.value)} className="max-w-full sm:max-w-md">
+              <option value="">{t("a.cue_ubi_ninguna")}</option>
+              {opciones}
+            </select>
+            {ubis.length === 0 && !ubicaciones.carga.cargando && <span className="sub">{t("a.cue_ubi_vacio")}</span>}
+          </label>
+        )}
+        {ubis.length > 0 && (
+          <div className="mb-4">
+            <h3 className="titulo-seccion mb-2">{t("a.cue_ubi_lista")}</h3>
+            <ul className="flex flex-col gap-2">
+              {ubis.map((u) => (
+                <li key={u.id} className="fila flex-wrap">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{textoUbicacion(u)}</span>
+                  {quitando === u.id ? (
+                    <>
+                      <span className="sub w-full sm:w-auto">{t("a.cue_ubi_quitar_seguro", { nombre: textoUbicacion(u) })}</span>
+                      <button type="button" className="btn btn-peligro btn-peq" onClick={() => void quitarUbicacion(u)}>{t("a.cue_ubi_quitar_si")}</button>
+                      <button type="button" className="btn btn-borde btn-peq" onClick={() => setQuitando(null)}>{t("b.vid.cancelar")}</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-borde btn-peq" aria-label={`${t("a.cue_ubi_quitar")} ${textoUbicacion(u)}`} onClick={() => setQuitando(u.id)}>{t("a.cue_ubi_quitar")}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
+        )}
+        <div className="border-t border-[var(--borde)] pt-4">
+          <h3 className="titulo-seccion mb-3">{t("a.cue_ubi_anadir")}</h3>
+          <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => void crearUbicacion(e)}>
+            {campo("ciudad", 80, { required: true })}
+            {campo("estado", 80)}
+            {campo("pais", 80, { required: true })}
+            {campo("codigo", 20)}
+            <p className="sub sm:col-span-2">{t("a.cue_ubi_metadatos")}</p>
+            {/* Diseño 2026-12-19: las coordenadas son opcionales; sin ellas el vídeo sale sin GPS. */}
+            <details className="sm:col-span-2">
+              <summary className="cursor-pointer text-[13px] font-semibold">{t("a.cue_ubi_avanzado")}</summary>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {campo("latitud", 20, { inputMode: "decimal", placeholder: "20.6597" })}
+                {campo("longitud", 20, { inputMode: "decimal", placeholder: "-105.2253" })}
+                <p className="sub sm:col-span-2">{t("a.cue_ubi_ayuda")}</p>
+              </div>
+            </details>
+            <div className="fila sm:col-span-2">
+              <span className="sp" />
+              <button type="submit" className="btn btn-borde" disabled={guardandoUbi || !campos.ciudad.trim() || !campos.pais.trim()}>
+                <MapPin />
+                {guardandoUbi ? t("a.cue_guardando") : t("a.cue_ubi_boton")}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </div>
 
       {fallo && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{fallo}</p>}
       {hecha && <p role="status" className="aviso-caja info">{hecha}</p>}
@@ -305,13 +272,9 @@ export function ACuentas() {
       {conectando && (
         <VentanaF2 titulo={t("cue.conectar_titulo")} icono={Link2} alCerrar={() => setConectando(false)}>
           <FormConectar
-            redes={central ? REDES : ["instagram"]}
-            conZernio={!central || gestiona}
-            clippers={gestiona ? central!.clippers : null}
-            sub={central ? t(gestiona ? "v2.f3a.conectar_sub" : "v2.f3a.conectar_sub_clipper") : null}
             alHecho={(usuario) => {
               setConectando(false);
-              avisar(null, t(central ? "v2.f3a.hecha" : "a.cue_hecha", { usuario }));
+              avisar(null, t("a.cue_hecha", { usuario }));
               setPestana("cuentas");
               cuentas.refrescar(); // F7-41
             }}
@@ -324,38 +287,20 @@ export function ACuentas() {
 }
 
 /**
- * El alta en 3 pasos (red, usuario, código de Zernio), sin ventana para poder pintarlo en pruebas. En local solo
- * Instagram (la API v1 no deja otra); en central las 4 redes, y el id de Zernio y el clipper solo para quien gestiona.
+ * El alta en 3 pasos (red, usuario, código de Zernio), sin ventana para poder pintarlo en pruebas. Solo
+ * Instagram (la API no deja otra).
  */
-export function FormConectar({
-  redes,
-  conZernio,
-  clippers,
-  sub,
-  alHecho,
-  alCancelar,
-}: {
-  redes: Red[];
-  conZernio: boolean;
-  clippers: { id: string; nombre: string }[] | null;
-  sub: string | null;
-  alHecho: (usuario: string) => void;
-  alCancelar: () => void;
-}) {
+export function FormConectar({ alHecho, alCancelar }: { alHecho: (usuario: string) => void; alCancelar: () => void }) {
   const { t } = useIdioma();
-  const [red, setRed] = useState<Red>(redes[0]);
   const [usuario, setUsuario] = useState("");
   const [zernio, setZernio] = useState("");
-  const [clipper, setClipper] = useState("");
   const [ayuda, setAyuda] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const redTexto = (r: Red) => t(`v2.f3a.red_${r}` as ClaveTexto);
-
   const pasos: [string, boolean][] = [
     [t("cue.paso_red"), true],
     [t("cue.paso_usuario"), !!usuario.trim()],
-    ...(conZernio ? ([[t("cue.paso_zernio"), !!zernio.trim()]] as [string, boolean][]) : []),
+    [t("cue.paso_zernio"), !!zernio.trim()],
   ];
   const actual = pasos.findIndex(([, hecho]) => !hecho);
 
@@ -363,7 +308,7 @@ export function FormConectar({
     e.preventDefault();
     setGuardando(true);
     setError(null);
-    const cuerpo = { ...cuerpoCuenta(usuario, conZernio ? zernio : ""), red, ...(clippers && clipper ? { clipper_id: clipper } : {}) };
+    const cuerpo = cuerpoCuenta(usuario, zernio);
     const r = await llamar<{ cuenta: { usuario: string } }>("/api/cuentas", { metodo: "POST", cuerpo });
     setGuardando(false);
     if (r.error) return setError(r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
@@ -372,7 +317,6 @@ export function FormConectar({
 
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => void enviar(e)} data-form-conectar>
-      {sub && <p className="sub">{sub}</p>}
       <ol className="conectar-pasos" aria-label={t("cue.conectar_titulo")}>
         {pasos.map(([texto, hecho], i) => (
           <li key={texto} className={`paso ${i === actual ? "va" : hecho ? "hecho" : ""}`} aria-current={i === actual ? "step" : undefined}>
@@ -383,40 +327,27 @@ export function FormConectar({
       </ol>
       <fieldset className="flex flex-wrap gap-2">
         <legend className={`${ET} mb-1.5`}>{t("v2.f3a.red")}</legend>
-        {redes.map((r) => (
-          <label key={r} className={`chip min-h-9 cursor-pointer gap-2 ${red === r ? "" : "gris"}`}>
-            <input type="radio" name="red" value={r} checked={red === r} onChange={() => setRed(r)} className="!w-auto" />
-            <span className={`red ${SIGLA[r]} !h-5 !w-5 !text-[8px]`} aria-hidden="true">{SIGLA[r].toUpperCase()}</span>
-            {redTexto(r)}
-          </label>
-        ))}
+        <label className="chip min-h-9 cursor-pointer gap-2">
+          <input type="radio" name="red" value="instagram" defaultChecked className="!w-auto" />
+          <span className="red ig !h-5 !w-5 !text-[8px]" aria-hidden="true">IG</span>
+          {t("v2.f3a.red_instagram")}
+        </label>
       </fieldset>
       <label className="flex flex-col gap-1.5">
         <span className={ET}>{t("v2.f3a.usuario")}</span>
         <input value={usuario} onChange={(e) => setUsuario(e.target.value)} required maxLength={51} autoComplete="off" spellCheck={false} placeholder={t("a.cue_usuario_ejemplo")} aria-describedby="ayuda-usuario-conectar" />
         <span id="ayuda-usuario-conectar" className="sub">{t("a.cue_usuario_ayuda")}</span>
       </label>
-      {conZernio && (
-        <div className="flex flex-col gap-1.5">
-          <span className="flex flex-wrap items-center gap-2">
-            <label htmlFor="conectar-zernio" className={ET}>{t("cue.paso_zernio")}</label>
-            <button type="button" className="text-[12px] font-semibold text-[var(--enfasis)] underline-offset-2 hover:underline" aria-expanded={ayuda} aria-controls="conectar-zernio-ayuda" onClick={() => setAyuda(!ayuda)}>
-              {t("cue.donde")}
-            </button>
-          </span>
-          <input id="conectar-zernio" value={zernio} onChange={(e) => setZernio(e.target.value)} maxLength={100} autoComplete="off" spellCheck={false} placeholder="66b2e19d8c3f5a7e9d0b1c2d" />
-          <p id="conectar-zernio-ayuda" className="sub" hidden={!ayuda}>{t("cue.donde_ayuda")}</p>
-        </div>
-      )}
-      {clippers && (
-        <label className="flex flex-col gap-1.5">
-          <span className={ET}>{t("v2.f3a.asignar")}</span>
-          <select name="clipper" value={clipper} onChange={(e) => setClipper(e.target.value)}>
-            <option value="">{t("v2.f3a.sin_asignar")}</option>
-            {clippers.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-          </select>
-        </label>
-      )}
+      <div className="flex flex-col gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
+          <label htmlFor="conectar-zernio" className={ET}>{t("cue.paso_zernio")}</label>
+          <button type="button" className="text-[12px] font-semibold text-[var(--enfasis)] underline-offset-2 hover:underline" aria-expanded={ayuda} aria-controls="conectar-zernio-ayuda" onClick={() => setAyuda(!ayuda)}>
+            {t("cue.donde")}
+          </button>
+        </span>
+        <input id="conectar-zernio" value={zernio} onChange={(e) => setZernio(e.target.value)} maxLength={100} autoComplete="off" spellCheck={false} placeholder="66b2e19d8c3f5a7e9d0b1c2d" />
+        <p id="conectar-zernio-ayuda" className="sub" hidden={!ayuda}>{t("cue.donde_ayuda")}</p>
+      </div>
       {error && <p role="alert" className="aviso-caja [overflow-wrap:anywhere]">{error}</p>}
       <div className="fila mt-2">
         <span className="sp" />
@@ -431,7 +362,7 @@ export function FormConectar({
 }
 
 /** Tarjeta de una cuenta (maqueta v3 `.cuenta`): avatar con la red, @usuario, una línea debajo y el estado en un chip. */
-function TarjetaCuenta({ cuenta: c, sub, falta, extra, ajustes }: { cuenta: Cuenta; sub: React.ReactNode; falta: React.ReactNode; extra?: React.ReactNode; ajustes: React.ReactNode }) {
+function TarjetaCuenta({ cuenta: c, sub, falta, ajustes }: { cuenta: Cuenta; sub: React.ReactNode; falta: React.ReactNode; ajustes: React.ReactNode }) {
   const { t } = useIdioma();
   const redTexto = t(`v2.f3a.red_${c.red}` as ClaveTexto);
   const lista = !!c.zernio_cuenta_id && c.estado === "activa";
@@ -456,7 +387,6 @@ function TarjetaCuenta({ cuenta: c, sub, falta, extra, ajustes }: { cuenta: Cuen
         )}
       </div>
       {!c.zernio_cuenta_id && falta}
-      {extra}
       <details>
         <summary><SlidersHorizontal className="i14" aria-hidden="true" />{t("cue.ajustes")}</summary>
         <div className="flex flex-col gap-3">{ajustes}</div>
@@ -533,14 +463,9 @@ function QuitarCuenta({ cuenta: c, alQuitar }: { cuenta: Cuenta; alQuitar: () =>
 }
 
 /** Las dos metas diarias de una cuenta (enteros 0–50; vacío = sin meta). La `key` rehace los campos si la API cambia el valor. */
-function MetasCuenta({ cuenta: c, alGuardar }: { cuenta: Cuenta; alGuardar?: (campo: "meta_reels_dia" | "meta_trials_dia", valor: string) => void }) {
+function MetasCuenta({ cuenta: c, alGuardar }: { cuenta: Cuenta; alGuardar: (campo: "meta_reels_dia" | "meta_trials_dia", valor: string) => void }) {
   const { t } = useIdioma();
-  const campo = (clave: "meta_reels_dia" | "meta_trials_dia", rotulo: ClaveTexto) => !alGuardar ? (
-    <span className="flex items-center gap-2">
-      <b className="w-16 text-center">{c[clave] ?? "—"}</b>
-      <span className="sub">{t(rotulo)}</span>
-    </span>
-  ) : (
+  const campo = (clave: "meta_reels_dia" | "meta_trials_dia", rotulo: ClaveTexto) => (
     <label className="flex items-center gap-2">
       <input
         key={`${c.id}-${clave}-${c[clave] ?? ""}`}
@@ -562,178 +487,5 @@ function MetasCuenta({ cuenta: c, alGuardar }: { cuenta: Cuenta; alGuardar?: (ca
       {campo("meta_reels_dia", "a.cue_meta_reels")}
       {campo("meta_trials_dia", "a.cue_meta_trials")}
     </div>
-  );
-}
-
-/** Modo central (F3a): las mismas tarjetas con filtro por red; asignar, compartir y Zernio dentro de cada tarjeta. */
-function CuentasCentral({
-  cuentas,
-  central,
-  cliente,
-  soloLectura,
-  gestiona,
-  metas,
-  selectorUbicacion,
-  ubicaciones,
-  alAvisar,
-  recargar,
-}: {
-  cuentas: Cuenta[];
-  central: DatosCentral;
-  /** Nombre del cliente activo (su marca local se llama igual); null si no se sabe. */
-  cliente: string | null;
-  soloLectura: boolean;
-  /** Quien conecta cuentas (puede «conectar_cuentas»): asigna, pone el id de Zernio y comparte cualquiera. */
-  gestiona: boolean;
-  /** Las metas al día de una cuenta (20261229000100): editables solo para la dirección del cliente. */
-  metas: (c: Cuenta, editable: boolean) => React.ReactNode;
-  selectorUbicacion: (c: Cuenta, alCambiar: (valor: string) => void) => React.ReactNode;
-  ubicaciones: Ubicacion[];
-  alAvisar: (fallo: string | null, hecha: string | null) => void;
-  recargar: () => void;
-}) {
-  const { t } = useIdioma();
-  const [filtro, setFiltro] = useState<Red | null>(null);
-  const [zernioDe, setZernioDe] = useState<Record<string, string>>({});
-  const nombres = new Map(central.clippers.map((c) => [c.id, c.nombre]));
-  // Como cuenta_social_proteger del central: las metas las pone la dirección del cliente.
-  const fijaMetas = !!central.rol && ["superadmin", "admin", "director"].includes(central.rol);
-  const visibles = filtro ? cuentas.filter((c) => c.red === filtro) : cuentas;
-  // Quien conecta cuentas cambia cualquiera; el clipper, solo las suyas (como la RLS del central).
-  const editable = (c: Cuenta) => !soloLectura && (gestiona || (!!central.yo && c.clipper_id === central.yo));
-  const mensaje = (r: { error: { codigo: string; mensaje: string } }) => (r.error.codigo === "error_red" ? t("app.error_red") : r.error.mensaje);
-  const redTexto = (r: Red) => t(`v2.f3a.red_${r}` as ClaveTexto);
-  const textoDe = (id: string | null) => {
-    const u = id ? ubicaciones.find((x) => x.id === id) : undefined;
-    return u ? textoUbicacion(u) : null;
-  };
-
-  async function cambiar(c: Cuenta, cuerpo: Record<string, unknown>, hecha: string) {
-    alAvisar(null, null);
-    const r = await llamar(`/api/cuentas/${c.id}`, { metodo: "PUT", cuerpo });
-    if (r.error) return alAvisar(mensaje(r), null);
-    alAvisar(null, hecha);
-    recargar();
-  }
-
-  /** S2-2: el id de Zernio lo pone quien conecta cuentas (el central no deja al clipper). */
-  const falta = (c: Cuenta) => (
-    <div className="falta flex-wrap">
-      <Plug className="i14 flex-none" aria-hidden="true" />
-      {gestiona ? (
-        <form
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void cambiar(c, { zernio_cuenta_id: (zernioDe[c.id] ?? "").trim() }, t("v2.f3a.zernio_hecho"));
-          }}
-        >
-          <span className="w-full">{t("cue.falta")}</span>
-          <input
-            aria-label={t("v2.f3a.zernio_de", { usuario: c.usuario })}
-            placeholder="66b2e19d8c3f5a7e9d0b1c2d"
-            value={zernioDe[c.id] ?? ""}
-            onChange={(e) => setZernioDe({ ...zernioDe, [c.id]: e.target.value })}
-            maxLength={100}
-            autoComplete="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 !py-1.5"
-          />
-          <button type="submit" className="btn btn-borde btn-peq" disabled={!(zernioDe[c.id] ?? "").trim()}>{t("cue.falta_boton")}</button>
-        </form>
-      ) : (
-        <span className="flex-1">{t("v2.f3a.zernio_lo_pone")}</span>
-      )}
-    </div>
-  );
-
-  return (
-    <>
-      {soloLectura && (
-        <div className="aviso-ro">
-          <Eye />
-          {t("v2.f3a.solo_lectura")}
-        </div>
-      )}
-      <div className="fila">
-        <div className="pestanas max-w-full flex-wrap" role="group" aria-label={t("v2.f3a.filtro")} data-filtro-red>
-          {[null, ...REDES].map((r) => (
-            <button key={r ?? "todas"} type="button" aria-pressed={filtro === r} className={filtro === r ? "on" : undefined} onClick={() => setFiltro(r)}>
-              {r ? redTexto(r) : t("v2.f3a.todas")}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {visibles.length === 0 ? (
-        <p className="caja vacio">{t(filtro ? "v2.f3a.vacio_red" : "v2.f3a.vacio")}</p>
-      ) : (
-        <div className="cuentas">
-          {visibles.map((c) => (
-            <TarjetaCuenta
-              key={c.id}
-              cuenta={c}
-              sub={
-                <>
-                  <span data-cliente>{cliente || "—"}</span>
-                  {/* Los seguidores no se guardan en la base local ni en el central (solo Zernio los sabe). */}
-                  {" · "}
-                  <span data-seguidores>—</span>
-                  {c.compartida && <span className="chip gris ml-2">{t("v2.f3a.compartida")}</span>}
-                </>
-              }
-              falta={falta(c)}
-              extra={
-                <div className="flex flex-wrap items-end gap-2">
-                  {gestiona ? (
-                    <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span className={ET}>{t("cue.clipper")}</span>
-                      <select
-                        data-asignar
-                        aria-label={t("v2.f3a.clipper_de", { usuario: c.usuario })}
-                        value={c.clipper_id ?? ""}
-                        onChange={(e) => void cambiar(c, { clipper_id: e.target.value || null }, t("v2.f3a.asignada_hecha"))}
-                        className="max-w-full !py-2"
-                      >
-                        <option value="">{t("v2.f3a.sin_asignar")}</option>
-                        {central.clippers.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-                      </select>
-                    </label>
-                  ) : (
-                    <p className="min-w-0 flex-1 text-[13px]" data-clipper>
-                      <span className={ET}>{t("cue.clipper")}: </span>
-                      {c.clipper_id ? (nombres.get(c.clipper_id) ?? "—") : t("v2.f3a.sin_asignar")}
-                    </p>
-                  )}
-                  {editable(c) && (
-                    <button
-                      type="button"
-                      data-compartir
-                      className="btn btn-borde btn-peq whitespace-nowrap"
-                      onClick={() => void cambiar(c, { compartida: !c.compartida }, t(c.compartida ? "v2.f3a.no_compartida_hecha" : "v2.f3a.compartida_hecha"))}
-                    >
-                      <Share2 />
-                      {t(c.compartida ? "v2.f3a.dejar_compartir" : "v2.f3a.compartir")}
-                    </button>
-                  )}
-                </div>
-              }
-              ajustes={
-                <>
-                  {metas(c, fijaMetas)}
-                  {central.ubicacion_modo === "global" ? (
-                    <p className="sub" data-ubicacion-global>{t("v2.f3a.ubi_global")}</p>
-                  ) : editable(c) ? (
-                    selectorUbicacion(c, (v) => void cambiar(c, { ubicacion_id: ubicacionElegida(v) }, t("a.cue_ubi_cambiada", { usuario: c.usuario })))
-                  ) : (
-                    <p className="sub">{textoDe(c.ubicacion_id) ?? t("a.cue_ubi_usar_marca")}</p>
-                  )}
-                </>
-              }
-            />
-          ))}
-        </div>
-      )}
-    </>
   );
 }

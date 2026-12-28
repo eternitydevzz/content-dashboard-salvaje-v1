@@ -19,12 +19,12 @@ import type { ClaveTexto } from "@/i18n/textos";
 // Por carga de la página: al navegar dentro de la app no vuelve a salir; al recargar, sí.
 let yaSalio = false;
 
-export function ResumenDelDia({ resumen, quien }: { resumen: ResumenInicio; quien?: string }) {
+export function ResumenDelDia({ resumen }: { resumen: ResumenInicio }) {
   const [abierto, setAbierto] = useState(() => typeof window !== "undefined" && debeSalirResumen(yaSalio, window.localStorage));
   useEffect(() => {
     yaSalio = true;
   }, []);
-  return abierto ? <VentanaDelDia resumen={resumen} quien={quien} alCerrar={() => setAbierto(false)} /> : null;
+  return abierto ? <VentanaDelDia resumen={resumen} alCerrar={() => setAbierto(false)} /> : null;
 }
 
 /** Cuántas letras del saludo van escritas (todas de golpe con «reducir movimiento»). */
@@ -43,18 +43,16 @@ function useEscrito(texto: string): number {
   return n;
 }
 
-/** `quien`: el nombre de la persona en modo equipo. Sin él, el de «Tu nombre» de Ajustes; sin ninguno, el saludo va sin nombre. */
-export function VentanaDelDia({ resumen, quien, alCerrar }: { resumen: ResumenInicio; quien?: string; alCerrar: () => void }) {
+/** Saluda con el nombre de «Tu nombre» (Ajustes); sin él, el saludo va sin nombre. */
+export function VentanaDelDia({ resumen, alCerrar }: { resumen: ResumenInicio; alCerrar: () => void }) {
   const { t, idioma } = useIdioma();
   const modal = useVentanaModal<HTMLDivElement>(alCerrar);
   const primero = useRef<HTMLAnchorElement>(null);
   const cerrar = useRef<HTMLButtonElement>(null);
   useEffect(() => (primero.current ?? cerrar.current)?.focus(), []);
   const { cartel, camino, dia } = resumen;
-  // En equipo, el nombre del perfil; en local, el que la persona puso en Ajustes («Tu nombre»).
-  const [nombre] = useState(() => quien ?? (typeof window === "undefined" ? null : leerMiNombre(window.localStorage)));
-  const quienEs = quien ?? nombre;
-  const frase = quienEs ? t("d7.dia.frase_nombre", { nombre: quienEs }) : t("d7.dia.frase");
+  const [nombre] = useState(() => (typeof window === "undefined" ? null : leerMiNombre(window.localStorage)));
+  const frase = nombre ? t("d7.dia.frase_nombre", { nombre }) : t("d7.dia.frase");
   const letras = useEscrito(frase);
   const cifra = (n: number | null) => (n === null ? "—" : numero(n, idioma));
   const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDe(idioma), { hour: "2-digit", minute: "2-digit" });

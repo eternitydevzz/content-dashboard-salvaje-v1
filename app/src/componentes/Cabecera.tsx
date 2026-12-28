@@ -12,14 +12,9 @@ import type { ClaveTexto, IdiomaInterfaz } from "@/i18n/textos";
 import { SelectorIdioma, useIdioma } from "./Idioma";
 import { BotonTema } from "./Tema";
 import { Campana } from "./Campana";
-import { AJUSTES, GRUPOS_NAVEGACION, NAVEGACION, SUELTOS, entradaDelMenu, enlaceActivo, tituloDocumento, type EnlaceNav, type GrupoNav } from "./navegacion";
-import { menuDe, pantallasDe, sinMontar } from "./navegacion-v2";
-import { OnboardingV2 } from "./OnboardingV2";
+import { AJUSTES, GRUPOS_NAVEGACION, NAVEGACION, SUELTOS, entradaDelMenu, enlaceActivo, tituloDocumento, type EnlaceNav } from "./navegacion";
 import { Buscador } from "./Buscador";
-import { SelectorCliente } from "./EqClientes";
 import { FIRMA, MARCA_MAESTRIA, marcaApp, type MarcaApp } from "@/lib/marca-app";
-import { ROLES, type Rol } from "@/lib/central/tipos";
-import { puede } from "@/lib/permisos";
 
 /** Aviso de Mi marca a la cabecera para que vuelva a pedir el logo al subirlo o quitarlo (regla 23) y el nombre al guardarlo (FR-006). */
 export const EVENTO_LOGO = "mclips:logo";
@@ -32,50 +27,6 @@ export const EVENTO_ERRORES = "mclips:errores";
 export const EVENTO_RECORRIDO = "mclips:recorrido";
 export function avisarSesion(): void {
   window.dispatchEvent(new Event(EVENTO_SESION));
-}
-
-/**
- * U1 (V2-FR-006): marca «has entrado sin red» (POST /api/sesion con `sin_red: true`). Va en sessionStorage, como el aviso
- * de la meta: dura lo que la sesión del navegador; entrar con red o «Salir» la quitan.
- */
-export const CLAVE_ENTRADA_SIN_RED = "mclips.entrada_sin_red";
-interface AlmacenSesion {
-  getItem(k: string): string | null;
-  setItem(k: string, v: string): void;
-  removeItem(k: string): void;
-}
-export function anotarEntradaSinRed(almacen: AlmacenSesion, sinRed: boolean): void {
-  try {
-    if (sinRed) almacen.setItem(CLAVE_ENTRADA_SIN_RED, "1");
-    else almacen.removeItem(CLAVE_ENTRADA_SIN_RED);
-  } catch {
-    /* sin sessionStorage (modo privado estricto): no hay aviso */
-  }
-}
-function leerEntradaSinRed(): boolean {
-  try {
-    return window.sessionStorage.getItem(CLAVE_ENTRADA_SIN_RED) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** U1: aviso discreto bajo la cabecera tras entrar sin red. Se vuelve a leer cuando el formulario avisa de la sesión. */
-function AvisoEntradaSinRed() {
-  const { t } = useIdioma();
-  const [sinRed, setSinRed] = useState(false);
-  useEffect(() => {
-    const leer = () => setSinRed(leerEntradaSinRed());
-    leer();
-    window.addEventListener(EVENTO_SESION, leer);
-    return () => window.removeEventListener(EVENTO_SESION, leer);
-  }, []);
-  if (!sinRed) return null;
-  return (
-    <p role="status" data-entrada-sin-red className="aviso-caja info">
-      {t("v2.e1.entrada_sin_red")}
-    </p>
-  );
 }
 
 /**
@@ -222,40 +173,27 @@ export interface EstadoCabecera {
   nombre: string | null;
   /** `persona.email` de GET /api/sesion (tarjeta de abajo de la barra lateral); null sin sesión. */
   email: string | null;
-  /** Errores sin arreglar (GET /api/errores?estado=pendientes); en modo local los enseña la campana; 0 si falla. */
+  /** Errores sin arreglar (GET /api/errores?estado=pendientes); los enseña la campana; 0 si falla. */
   errores: number;
-  /** Modo central (v2): el rol en el cliente elegido (GET /api/sesion); con él la barra pinta menuDe(rol). Sin él, la de la v1. */
-  rol?: Rol;
-  /** Modo central (GET /api/sesion `modo`), con o sin rol todavía: en modo local, las pantallas solo del central no se montan (L17). */
-  central?: boolean;
-  /** D1: nombre de la persona del central (`nombre` de GET /api/sesion), para «Buenas tardes, <nombre>» en Inicio. Sin él, solo el saludo. */
-  quien?: string;
   /** F4-3: /api/sesion no contestó: no se sabe si hay sesión. */
   sin_respuesta?: boolean;
 }
 
 export async function cargarEstadoCabecera(): Promise<EstadoCabecera> {
-  const s = await llamar<{ hay_cuenta: boolean; sesion_abierta: boolean; persona?: { email?: unknown } | null; modo?: unknown; rol?: unknown; nombre?: unknown }>(
-    "/api/sesion",
-  );
+  const s = await llamar<{ hay_cuenta: boolean; sesion_abierta: boolean; persona?: { email?: unknown } | null }>("/api/sesion");
   // F4-3: no saber si hay sesión (sin red, 5xx) no es no tenerla: el menú se queda como estaba y se reintenta.
   if (s.error) return { sesion: false, nombre: null, email: null, errores: 0, sin_respuesta: true };
   if (!s.datos.sesion_abierta && !s.datos.hay_cuenta) return { sesion: false, nombre: null, email: null, errores: 0 };
   // Sin sesión, el nombre sale de GET /api/marca/publica (regla 39), que no pide sesión.
   const sesion = s.datos.sesion_abierta;
-  const central = s.datos.modo === "central";
-  const rol = sesion && central && ROLES.includes(s.datos.rol as Rol) ? (s.datos.rol as Rol) : undefined;
-  // En modo central, /api/errores solo responde a quien tiene `ver_logs`: sin él daría 403 en cada carga.
-  const pideErrores = sesion && (!central || puede(rol ?? null, "ver_logs"));
   const [m, e] = await Promise.all([
     llamar<{ nombre?: string | null }>(sesion ? "/api/marca" : "/api/marca/publica"),
-    pideErrores ? llamar<{ errores?: unknown }>("/api/errores?estado=pendientes") : null,
+    sesion ? llamar<{ errores?: unknown }>("/api/errores?estado=pendientes") : null,
   ]);
   const nombre = !m.error && typeof m.datos.nombre === "string" && m.datos.nombre.trim() ? m.datos.nombre.trim() : null;
   const email = sesion && typeof s.datos.persona?.email === "string" ? s.datos.persona.email : null;
   const errores = e && !e.error && Array.isArray(e.datos.errores) ? e.datos.errores.length : 0;
-  const quien = sesion && s.datos.modo === "central" && typeof s.datos.nombre === "string" && s.datos.nombre.trim() ? s.datos.nombre.trim() : undefined;
-  return { sesion, nombre, email, errores, ...(central ? { central } : {}), ...(rol ? { rol } : {}), ...(quien ? { quien } : {}) };
+  return { sesion, nombre, email, errores };
 }
 
 /** Repaso visual A5: el enlace activo del menú lateral se ve entero (el menú se desplaza lo justo; la página no se mueve). */
@@ -266,17 +204,6 @@ export function verEnlaceActivo(nav: HTMLElement | null): void {
   const r = a.getBoundingClientRect();
   if (r.bottom > n.bottom) nav.scrollTop += r.bottom - n.bottom;
   else if (r.top < n.top) nav.scrollTop -= n.top - r.top;
-}
-
-/**
- * Dónde se queda el menú lateral al cambiar de pantalla. C3: el menú del rol (v2, modo central) se queda arriba como en
- * docs/maqueta-v2.html, para que «Inicio» se vea siempre (aunque el activo, p. ej. «Ajustes», quede por debajo); como el <nav>
- * no se vuelve a montar entre pantallas, hay que devolverlo arriba. El de la v1 (modo local) enseña el activo (A5).
- */
-export function colocarMenu(nav: HTMLElement | null, menuDelRol: boolean): void {
-  if (!nav) return;
-  if (menuDelRol) nav.scrollTop = 0;
-  else verEnlaceActivo(nav);
 }
 
 /** Botón «Salir» (A4): DELETE /api/sesion y a /bienvenida. Solo se pinta con la sesión abierta. */
@@ -301,7 +228,6 @@ function BotonSalir() {
             setSaliendo(false);
             return setFallo(true);
           }
-          anotarEntradaSinRed(window.sessionStorage, false);
           // Recarga completa: ninguna pantalla se queda con datos de la sesión cerrada.
           window.location.assign("/bienvenida");
         }}
@@ -314,23 +240,20 @@ function BotonSalir() {
 }
 
 /**
- * E1: tarjeta «yo» del pie de la barra lateral (docs/maqueta-v2.html): avatar con la inicial, el nombre de la persona y, debajo,
- * su rol; con Ajustes y Salir. En modo central sin nombre, el email con el rol; en modo local, el email, como antes.
+ * E1: tarjeta «yo» del pie de la barra lateral (docs/maqueta-v2.html): avatar con la inicial y el email; con Ajustes y Salir.
  * El selector de idioma sigue debajo (no hay otro sitio con él cuando hay sesión).
  */
 function TarjetaYo({ estado, nombreMarca }: { estado: EstadoCabecera; nombreMarca: string }) {
   const { t } = useIdioma();
-  const quien = estado.quien ?? estado.email;
   return (
     <div className="yo">
-      <div className="ava" aria-hidden="true">{(quien ?? nombreMarca).charAt(0).toUpperCase()}</div>
+      <div className="ava" aria-hidden="true">{(estado.email ?? nombreMarca).charAt(0).toUpperCase()}</div>
       <span className="txt min-w-0 flex-1 leading-tight">
-        {quien && (
-          <b className={`block ${estado.quien ? "truncate" : "break-all"}`} title={estado.email ?? quien}>
-            {quien}
+        {estado.email && (
+          <b className="block break-all" title={estado.email}>
+            {estado.email}
           </b>
         )}
-        {estado.rol && <small className="block">{t(`v2.f2.rol.${estado.rol}`)}</small>}
       </span>
       <Link href="/ajustes" className="ic" aria-label={t("nav.ajustes")} title={t("nav.ajustes")}>
         <Settings />
@@ -344,26 +267,13 @@ function TarjetaYo({ estado, nombreMarca }: { estado: EstadoCabecera; nombreMarc
   );
 }
 
-/** El menú por bloques: lo suelto de arriba y los grupos (Ajustes va aparte, al final). Sin rol (modo local), el de navegacion.ts. */
-function bloquesDe(rol: Rol | undefined): { sueltos: EnlaceNav[]; grupos: GrupoNav[] } {
-  if (!rol) return { sueltos: SUELTOS, grupos: GRUPOS_NAVEGACION };
-  const sueltos: EnlaceNav[] = [];
-  const grupos: GrupoNav[] = [];
-  for (const i of menuDe(rol)) {
-    if ("grupo" in i) grupos.push({ clave: i.grupo, enlaces: [] });
-    else if (i.href !== AJUSTES.href) (grupos.at(-1)?.enlaces ?? sueltos).push(i);
-  }
-  return { sueltos, grupos };
-}
-
-function MenuLateral({ rol, activo }: { rol?: Rol; activo: string | null }) {
+function MenuLateral({ activo }: { activo: string | null }) {
   const { t } = useIdioma();
-  const { sueltos, grupos } = bloquesDe(rol);
   const enlace = (e: EnlaceNav) => <EnlaceLateral key={e.href} e={e} activo={activo === e.href} />;
   return (
     <>
-      {sueltos.map(enlace)}
-      {grupos.map((g) => (
+      {SUELTOS.map(enlace)}
+      {GRUPOS_NAVEGACION.map((g) => (
         <div key={g.clave} role="group" aria-labelledby={`grupo-${g.clave}`}>
           <p id={`grupo-${g.clave}`} className="grupo">{t(g.clave)}</p>
           {g.enlaces.map(enlace)}
@@ -386,16 +296,6 @@ function EnlaceLateral({ e, activo }: { e: EnlaceNav; activo: boolean }) {
       <span className="txt">{nombre}</span>
     </Link>
   );
-}
-
-/**
- * Selector de cliente de la barra lateral (V2-FR-013). Solo en el navegador: sus datos llegan por fetch y usa el router de
- * Next, que no existe al pintar fuera de la app (pruebas con renderToStaticMarkup).
- */
-function SelectorLateral({ rol }: { rol: Rol }) {
-  const [enNavegador, setEnNavegador] = useState(false);
-  useEffect(() => setEnNavegador(true), []);
-  return enNavegador ? <SelectorCliente rol={rol} /> : null;
 }
 
 /** Fecha de la cabecera en la hora de este equipo: «miércoles, 10 de diciembre» / «Wednesday, December 10». */
@@ -440,16 +340,10 @@ export function CabeceraVista({
   // La bienvenida va a pantalla completa, también cuando la sesión se abre a mitad del onboarding.
   const conMarco = ruta !== "/bienvenida" && (estado?.sesion ?? true);
   const nombre = estado?.nombre ? marcaApp({ nombre: estado.nombre, tiene_logo: false, color: null }).nombre : t("app.nombre");
-  // Todo lo que se puede abrir (con rol, lo de su rol), salga o no en el menú: para el título, el buscador y la entrada que se marca.
-  const enlaces = estado?.rol ? pantallasDe(estado.rol) : NAVEGACION;
   const menu = useRef<HTMLElement>(null);
   const hayMenu = !!(sesion && estado);
-  const conMenuRol = !!estado?.rol;
-  const bloqueo = sinMontar(estado, ruta);
-  const activo = bloqueo ? null : entradaDelMenu(enlaceActivo(ruta, pestana, enlaces));
-  useEffect(() => colocarMenu(menu.current, conMenuRol), [ruta, activo, hayMenu, conMenuRol]);
-  // D1: en modo central, el saludo de Inicio lleva el nombre de la persona (no antes de saber la hora).
-  const conQuien = saludo !== "nav.bienvenida" && estado?.quien ? t("v2.d1.saludo_nombre", { saludo: t(saludo), nombre: estado.quien }) : t(saludo);
+  const activo = entradaDelMenu(enlaceActivo(ruta, pestana));
+  useEffect(() => verEnlaceActivo(menu.current), [ruta, activo, hayMenu]);
 
   // La fecha y el saludo solo en el navegador: en el servidor saldrían los del momento de compilar.
   useEffect(() => {
@@ -482,8 +376,8 @@ export function CabeceraVista({
     <div className={conMarco ? "app" : "app app-sin-sesion"}>
       {/* Opción d: el título de la pestaña nombra la pantalla (VoiceOver lo anuncia al cambiar). React lo sube al <head>;
           por eso el layout no fija metadata.title (Next lo volvería a poner al hidratar). */}
-      {hayMenu && ruta !== "/maestro" && ruta !== "/bienvenida" && <MascotaMaestro hrefs={enlaces.map((e) => e.href)} />}
-      <title>{tituloDocumento(ruta, pestana, (c) => t(c, { app: nombre }), enlaces)}</title>
+      {hayMenu && ruta !== "/maestro" && ruta !== "/bienvenida" && <MascotaMaestro hrefs={NAVEGACION.map((e) => e.href)} />}
+      <title>{tituloDocumento(ruta, pestana, (c) => t(c, { app: nombre }))}</title>
       {/* Opción d: con el menú lateral, el primer Tab salta directo a la pantalla (main#contenido). */}
       {conMarco && <a href="#contenido" className="saltar">{t("d.saltar")}</a>}
       {conMarco ? (
@@ -499,18 +393,10 @@ export function CabeceraVista({
           </div>
           {sesion && estado && (
             <>
-              {/* v2 (pintar() de la maqueta): el selector de cliente encima del menú, solo en modo central. */}
-              {estado.rol && (
-                <div className="selector-lateral">
-                  <SelectorLateral rol={estado.rol} />
-                </div>
-              )}
               <nav ref={menu} className="nav" aria-label={t("a3.nav_principal")}>
-                <MenuLateral rol={estado.rol} activo={activo} />
+                <MenuLateral activo={activo} />
               </nav>
               <TarjetaYo estado={estado} nombreMarca={nombre} />
-              {/* F9: en modo central, el onboarding de la v2 se abre solo hasta acabarlo o pulsar «Luego» (A12). */}
-              {estado.rol && <OnboardingV2 automatico />}
             </>
           )}
           <p className="firma">{FIRMA}</p>
@@ -533,9 +419,9 @@ export function CabeceraVista({
               <Menu />
             </button>
             {/* E1: el buscador (paleta de órdenes, ⌘K); luego el tema y, junto a él, la campana de avisos y la ayuda. */}
-            {hayMenu && <Buscador rol={estado?.rol} enlaces={enlaces} />}
+            {hayMenu && <Buscador enlaces={NAVEGACION} />}
             <BotonTema />
-            <Campana ruta={ruta} rol={estado?.rol} errores={hayMenu ? estado?.errores : undefined} />
+            <Campana ruta={ruta} errores={hayMenu ? estado?.errores : undefined} />
             {hayMenu && (
               <button type="button" className="redondo boton-ayuda" aria-label={t("f1.ver_recorrido")} title={t("f1.ver_recorrido")} onClick={() => window.dispatchEvent(new Event(EVENTO_RECORRIDO))}>
                 <CircleHelp />
@@ -553,27 +439,14 @@ export function CabeceraVista({
             <BotonTema className="btn btn-borde !px-2.5" />
           </header>
         )}
-        {sesion && estado && <AvisoEntradaSinRed />}
         {conMarco && ruta === "/" && (
           <div className="saludo">
             {/* Para lectores de pantalla, el título es el <h1> de Inicio. */}
-            <p className="titulo" aria-hidden="true">{conQuien}</p>
+            <p className="titulo" aria-hidden="true">{t(saludo)}</p>
             <p className="fecha">{fecha}</p>
           </div>
         )}
-        {/* §6.3 y L17: una pantalla de otro rol (o solo del central, en modo local) escrita a mano no se monta: su API daría
-            403 o 404. Mientras no se sabe el rol, las de la tabla v2 esperan. */}
-        {bloqueo ? (
-          <main id="contenido" className="contenido" tabIndex={-1}>
-            {bloqueo !== "esperar" && (
-              <p role="alert" className="aviso-caja info">
-                {t(bloqueo === "rol" ? "v2.sin_pantalla" : "v2.e3.solo_central")} <Link href="/">{t("v2.sin_pantalla_inicio")}</Link>
-              </p>
-            )}
-          </main>
-        ) : (
-          children
-        )}
+        {children}
       </div>
     </div>
   );

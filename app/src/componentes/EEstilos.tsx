@@ -2,8 +2,8 @@
 // Pantalla Estilos (front fácil, Fase 5; D.7, maqueta nueva). Primero «¿qué estilos tengo?»: la galería, cada tarjeta con la foto
 // del gancho del reel original o, sin él, la de su vídeo de prueba (GET /api/estilos/:id/poster?gancho=1). «Copiar el de un reel»
 // cambia la pantalla por EEstiloEnlace en 3 pasos (sigue montado al volver, para no perder un análisis en marcha; con ?clip=, desde
-// Editar, se abre directamente). Al tocar un estilo se abre su panel (EDetalleEstilo). Subir archivos de estilo (EAnadirEstilo) y, en
-// modo central, carpetas, publicar y motores (EEstilosCarpetas, F7/C5) van en «Opciones avanzadas», al final.
+// Editar, se abre directamente). Al tocar un estilo se abre su panel (EDetalleEstilo). Subir archivos de estilo (EAnadirEstilo)
+// va en «Opciones avanzadas», al final.
 // T10: /estilos?estilo=<id> (Competencia → «Usarlo en mis vídeos») abre la ficha de ese estilo.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { llamar } from "@/lib/llamar";

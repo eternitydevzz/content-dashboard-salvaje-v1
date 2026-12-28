@@ -1,23 +1,15 @@
 "use client";
 // E1: el «Buscar… ⌘K» de la cabecera de docs/maqueta-v2.html, hecho paleta de órdenes. Se abre con clic, ⌘K / Ctrl+K y «/»;
 // es un diálogo modal (foco atrapado, Esc cierra y devuelve el foco) con una lista que se recorre con flechas y Enter.
-// Busca en todas las pantallas que se pueden abrir, salgan o no en el menú (pantallasDe(rol) en modo central; NAVEGACION en local) y, en modo central, en los
-// clippers, el equipo, las cuentas y los clips del cliente activo, con rutas de la API que ya existían (sin llamadas externas).
+// Busca en todas las pantallas que se pueden abrir, salgan o no en el menú (NAVEGACION).
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Clapperboard, Link2, Scissors, Search, Users, X, type LucideIcon } from "lucide-react";
-import { llamar } from "@/lib/llamar";
-import { puede } from "@/lib/permisos";
-import type { Rol } from "@/lib/central/tipos";
-import type { ClaveTexto } from "@/i18n/textos";
+import { Search, X, type LucideIcon } from "lucide-react";
 import { useIdioma } from "./Idioma";
 import type { EnlaceNav } from "./navegacion";
 
-export type TipoResultado = "pantalla" | "clipper" | "persona" | "cuenta" | "clip";
-
 export interface ResultadoBusqueda {
-  tipo: TipoResultado;
   texto: string;
   /** Segunda línea (email, red…): también cuenta para buscar. */
   detalle?: string;
@@ -26,8 +18,6 @@ export interface ResultadoBusqueda {
 }
 
 const MAX_RESULTADOS = 40;
-const ICONO: Record<Exclude<TipoResultado, "pantalla">, LucideIcon> = { clipper: Scissors, persona: Users, cuenta: Link2, clip: Clapperboard };
-const NOMBRE_RED: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", facebook: "Facebook" };
 
 /** Minúsculas, sin acentos y sin espacios de sobra: «FormaCIÓN » → «formacion». */
 export function normalizarBusqueda(s: string): string {
@@ -35,72 +25,22 @@ export function normalizarBusqueda(s: string): string {
 }
 
 /**
- * Los resultados de una consulta. Sin consulta, solo las pantallas (todas). Con ella, los que tienen todas sus palabras
- * en el texto o el detalle; primero los que empiezan por la consulta y, a igualdad, las pantallas; como mucho MAX_RESULTADOS.
+ * Los resultados de una consulta. Sin consulta, todos. Con ella, los que tienen todas sus palabras
+ * en el texto o el detalle; primero los que empiezan por la consulta; como mucho MAX_RESULTADOS.
  */
 export function filtrarResultados(todos: ResultadoBusqueda[], consulta: string): ResultadoBusqueda[] {
   const q = normalizarBusqueda(consulta);
-  if (!q) return todos.filter((r) => r.tipo === "pantalla");
+  if (!q) return todos;
   const palabras = q.split(" ");
   const puntuados = todos.flatMap((r, i) => {
     const texto = normalizarBusqueda(r.texto);
     const pajar = `${texto} ${normalizarBusqueda(r.detalle ?? "")}`;
     if (!palabras.every((p) => pajar.includes(p))) return [];
     const empieza = texto.startsWith(q) || texto.split(" ").some((w) => w.startsWith(palabras[0])) ? 0 : 1;
-    return [{ r, orden: [empieza, r.tipo === "pantalla" ? 0 : 1, i] }];
+    return [{ r, orden: [empieza, i] }];
   });
-  puntuados.sort((a, b) => a.orden[0] - b.orden[0] || a.orden[1] - b.orden[1] || a.orden[2] - b.orden[2]);
+  puntuados.sort((a, b) => a.orden[0] - b.orden[0] || a.orden[1] - b.orden[1]);
   return puntuados.slice(0, MAX_RESULTADOS).map((p) => p.r);
-}
-
-/**
- * Lo del cliente activo (modo central), cada fuente solo si el rol puede abrir su pantalla (y el equipo, si puede invitar,
- * como pide GET /api/central/equipo). Una fuente que falla no tapa las demás.
- */
-export async function cargarDatosBuscador(rol: Rol, hrefs: ReadonlySet<string>): Promise<ResultadoBusqueda[]> {
-  const fuentes: Promise<ResultadoBusqueda[]>[] = [];
-  if (hrefs.has("/clippers")) {
-    fuentes.push(
-      llamar<{ clippers?: { nombre?: unknown }[] }>("/api/central/clippers").then((r) =>
-        r.error || !Array.isArray(r.datos.clippers) ? [] : r.datos.clippers.flatMap((c) => (typeof c.nombre === "string" && c.nombre ? [{ tipo: "clipper" as const, texto: c.nombre, href: "/clippers" }] : [])),
-      ),
-    );
-  }
-  if (hrefs.has("/equipo") && puede(rol, "invitar")) {
-    fuentes.push(
-      llamar<{ personas?: { nombre?: unknown; email?: unknown }[] }>("/api/central/equipo").then((r) =>
-        r.error || !Array.isArray(r.datos.personas)
-          ? []
-          : r.datos.personas.flatMap((p) => {
-              const email = typeof p.email === "string" ? p.email : "";
-              const nombre = typeof p.nombre === "string" && p.nombre.trim() ? p.nombre.trim() : email;
-              return nombre ? [{ tipo: "persona" as const, texto: nombre, detalle: email && email !== nombre ? email : undefined, href: "/equipo" }] : [];
-            }),
-      ),
-    );
-  }
-  if (hrefs.has("/cuentas")) {
-    fuentes.push(
-      llamar<{ cuentas?: { usuario?: unknown; red?: unknown }[] }>("/api/cuentas").then((r) =>
-        r.error || !Array.isArray(r.datos.cuentas)
-          ? []
-          : r.datos.cuentas.flatMap((c) =>
-              typeof c.usuario === "string" && c.usuario ? [{ tipo: "cuenta" as const, texto: `@${c.usuario}`, detalle: NOMBRE_RED[String(c.red)] ?? undefined, href: "/cuentas" }] : [],
-            ),
-      ),
-    );
-  }
-  // Los clips publicados: GET /api/central/publicado responde a todos los roles (la RLS pone el alcance) y su pantalla es de solo lectura.
-  fuentes.push(
-    llamar<{ publicaciones?: { nombre?: unknown; red?: unknown }[] }>("/api/central/publicado").then((r) =>
-      r.error || !Array.isArray(r.datos.publicaciones)
-        ? []
-        : r.datos.publicaciones.flatMap((p) =>
-            typeof p.nombre === "string" && p.nombre.trim() ? [{ tipo: "clip" as const, texto: p.nombre.trim(), detalle: NOMBRE_RED[String(p.red)] ?? undefined, href: "/publicado" }] : [],
-          ),
-    ),
-  );
-  return (await Promise.all(fuentes)).flat();
 }
 
 /** ¿La tecla cae en un sitio donde se escribe? (ahí «/» es una barra, no el atajo). */
@@ -111,7 +51,7 @@ function escribiendoEn(objetivo: EventTarget | null): boolean {
 }
 
 /** El botón de la cabecera y los atajos globales; la paleta solo existe mientras está abierta. */
-export function Buscador({ rol, enlaces }: { rol?: Rol; enlaces: EnlaceNav[] }) {
+export function Buscador({ enlaces }: { enlaces: EnlaceNav[] }) {
   const { t } = useIdioma();
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -159,7 +99,6 @@ export function Buscador({ rol, enlaces }: { rol?: Rol; enlaces: EnlaceNav[] }) 
       </button>
       {abierto && (
         <Paleta
-          rol={rol}
           enlaces={enlaces}
           alCerrar={(devolver) => {
             devolverFoco.current = devolver;
@@ -171,40 +110,24 @@ export function Buscador({ rol, enlaces }: { rol?: Rol; enlaces: EnlaceNav[] }) 
   );
 }
 
-function Paleta({ rol, enlaces, alCerrar }: { rol?: Rol; enlaces: EnlaceNav[]; alCerrar: (devolverFoco: boolean) => void }) {
+function Paleta({ enlaces, alCerrar }: { enlaces: EnlaceNav[]; alCerrar: (devolverFoco: boolean) => void }) {
   const { t } = useIdioma();
   const router = useRouter();
   const id = useId();
   const [consulta, setConsulta] = useState("");
   const [activo, setActivo] = useState(0);
-  const [datos, setDatos] = useState<ResultadoBusqueda[]>([]);
-  const [cargando, setCargando] = useState(!!rol);
   const entrada = useRef<HTMLInputElement>(null);
   const caja = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLUListElement>(null);
 
   const pantallas = useMemo<ResultadoBusqueda[]>(() => {
     const vistos = new Set<string>();
-    return enlaces.flatMap((e) => (vistos.has(e.href) ? [] : (vistos.add(e.href), [{ tipo: "pantalla" as const, texto: t(e.clave), href: e.href, icono: e.icono }])));
+    return enlaces.flatMap((e) => (vistos.has(e.href) ? [] : (vistos.add(e.href), [{ texto: t(e.clave), href: e.href, icono: e.icono }])));
   }, [enlaces, t]);
-  const resultados = useMemo(() => filtrarResultados([...pantallas, ...datos], consulta), [pantallas, datos, consulta]);
+  const resultados = useMemo(() => filtrarResultados(pantallas, consulta), [pantallas, consulta]);
   const elegido = Math.min(activo, Math.max(resultados.length - 1, 0));
 
   useEffect(() => entrada.current?.focus(), []);
-  // Por la lista de rutas (no por el array, que el marco crea de nuevo en cada pintado): así no se vuelve a pedir sin motivo.
-  const rutas = enlaces.map((e) => e.href).join(" ");
-  useEffect(() => {
-    if (!rol) return;
-    let vivo = true;
-    void cargarDatosBuscador(rol, new Set(rutas.split(" "))).then((d) => {
-      if (!vivo) return;
-      setDatos(d);
-      setCargando(false);
-    });
-    return () => {
-      vivo = false;
-    };
-  }, [rol, rutas]);
   useEffect(() => {
     lista.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [elegido, resultados]);
@@ -259,8 +182,8 @@ function Paleta({ rol, enlaces, alCerrar }: { rol?: Rol; enlaces: EnlaceNav[]; a
             aria-controls={idLista}
             aria-autocomplete="list"
             aria-activedescendant={resultados.length ? idOpcion(elegido) : undefined}
-            aria-label={t(rol ? "v2.e1.entrada_central" : "v2.e1.entrada")}
-            placeholder={t(rol ? "v2.e1.entrada_central" : "v2.e1.entrada")}
+            aria-label={t("v2.e1.entrada")}
+            placeholder={t("v2.e1.entrada")}
             autoComplete="off"
             spellCheck={false}
             value={consulta}
@@ -275,10 +198,10 @@ function Paleta({ rol, enlaces, alCerrar }: { rol?: Rol; enlaces: EnlaceNav[]; a
         </div>
         <ul ref={lista} id={idLista} role="listbox" aria-label={t("v2.e1.resultados")} className="paleta-lista">
           {resultados.map((r, i) => {
-            const Icono = r.icono ?? (r.tipo === "pantalla" ? Search : ICONO[r.tipo]);
+            const Icono = r.icono ?? Search;
             return (
               <li
-                key={`${r.tipo}-${r.href}-${r.texto}-${i}`}
+                key={`${r.href}-${r.texto}-${i}`}
                 id={idOpcion(i)}
                 role="option"
                 aria-selected={i === elegido}
@@ -291,14 +214,14 @@ function Paleta({ rol, enlaces, alCerrar }: { rol?: Rol; enlaces: EnlaceNav[]; a
                   <b className="block truncate">{r.texto}</b>
                   {r.detalle && <small className="block truncate">{r.detalle}</small>}
                 </span>
-                <span className="chip">{t(`v2.e1.tipo.${r.tipo}` as ClaveTexto)}</span>
+                <span className="chip">{t("v2.e1.tipo.pantalla")}</span>
               </li>
             );
           })}
         </ul>
         {!resultados.length && <p className="paleta-vacio">{t("v2.e1.sin_resultados", { q })}</p>}
         <p className="paleta-pie">
-          <span aria-live="polite">{cargando ? t("v2.e1.cargando") : q ? t("v2.e1.n_resultados", { n: resultados.length }) : ""}</span>
+          <span aria-live="polite">{q ? t("v2.e1.n_resultados", { n: resultados.length }) : ""}</span>
           <span className="sp" />
           <span aria-hidden="true">{t("v2.e1.ayuda")}</span>
         </p>

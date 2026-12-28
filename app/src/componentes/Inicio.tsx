@@ -90,7 +90,6 @@ export interface DatosInicio {
   brutos: Bruto[] | null;
   clips: Clip[] | null;
   publicaciones: Publicacion[] | null;
-  /** metricas, competencia y conexiones: ausentes en el Inicio del modo central (allí no se leen). */
   metricas?: Metrica[] | null;
   trabajos: Trabajo[] | null;
   competencia?: { id: string; usuario: string }[] | null;
@@ -104,9 +103,6 @@ export interface DatosInicio {
   versiones_listas?: Record<string, number> | null;
   /** Los vídeos con sus clips (GET /api/galeria), para los avisos de contenido. */
   galeria?: BrutoGaleria[] | null;
-  /** Modo central (GET /api/central/objetivos): si quien mira puede poner metas y si lo publicado hoy es lo último leído (sin red). */
-  puede_editar_metas?: boolean;
-  objetivos_sin_conexion?: boolean;
   /** El primer error de las lecturas que fallaron (H11); sin él, todo lo que es null es que no llegó el dato. */
   error?: ErrorApi | null;
 }
@@ -154,37 +150,6 @@ export async function cargarInicio(): Promise<DatosInicio> {
   };
 }
 
-/**
- * Modo central (19-dic, opción A): lo mismo que «Lo que toca hoy», «Toca publicar» y «Objetivos de hoy» del local, con las
- * cuentas, sus metas y lo publicado hoy por el equipo de GET /api/central/objetivos (en la zona del navegador).
- */
-export async function cargarInicioCentral(): Promise<DatosInicio> {
-  const errores: ErrorApi[] = [];
-  const leerUna = <T,>(ruta: string, campo: string) => leer<T>(ruta, campo, errores);
-  const zona = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  type Objetivos = { cuentas: CuentaConMetas[]; publicaciones: Publicacion[] | null; versiones_listas: Record<string, number>; puede_editar_metas: boolean; sin_conexion: boolean };
-  const [brutos, clips, trabajos, galeria, obj] = await Promise.all([
-    leerUna<DatosInicio["brutos"]>("/api/brutos", "brutos"),
-    leerUna<DatosInicio["clips"]>("/api/clips", "clips"),
-    leerUna<DatosInicio["trabajos"]>("/api/trabajos", "trabajos"),
-    leerUna<BrutoGaleria[]>("/api/galeria", "brutos"),
-    leerUna<Objetivos>(`/api/central/objetivos?zona=${encodeURIComponent(zona)}`, ""),
-  ]);
-  return {
-    brutos,
-    clips,
-    trabajos,
-    galeria,
-    // Sin red y sin nada leído antes, las metas salen con 0 hechas y el aviso de que no se pudo leer.
-    publicaciones: obj ? (obj.publicaciones ?? []) : null,
-    cuentas: obj?.cuentas ?? null,
-    versiones_listas: obj?.versiones_listas ?? null,
-    puede_editar_metas: obj?.puede_editar_metas,
-    objetivos_sin_conexion: obj?.sin_conexion,
-    error: errores[0] ?? null,
-  };
-}
-
 export type PasoInicio = { clave: ClaveTexto; href: string; n?: number };
 /** Un trabajo de «Lo que toca hoy» con el vídeo del que es y a dónde lleva (diseño 2026-12-19). */
 export type TrabajoInicio = Trabajo & { bruto: BrutoNombre | null; href: string | null };
@@ -215,9 +180,6 @@ export interface ResumenInicio {
   /** Objetivos de hoy por cuenta; null si /api/cuentas o /api/publicaciones fallaron. */
   objetivos: ObjetivoCuenta[] | null;
   toca: TocaPublicar | null;
-  /** Modo central: false = sin metas no se ofrece ponerlas (lo hace el admin); true = lo publicado hoy es lo último leído. */
-  puedeEditarMetas: boolean;
-  objetivosSinConexion: boolean;
   /** H11: el error de lectura, y si «Lo que toca hoy» quedó sin datos por él (allí no se dice «vacío»). */
   error: ErrorApi | null;
   incompleto: { hoy: boolean };
@@ -342,8 +304,6 @@ export function resumenInicio(d: DatosInicio, ahora: Date): ResumenInicio {
     // El primer día, sin cuentas todavía, pedir metas sobra.
     objetivos: primerDia && !d.cuentas?.length ? null : objetivos,
     toca,
-    puedeEditarMetas: d.puede_editar_metas ?? true,
-    objetivosSinConexion: !!d.objetivos_sin_conexion,
     error: d.error ?? null,
     incompleto: { hoy: !!d.error && [d.trabajos, d.conexiones, d.brutos, d.clips, d.competencia, d.cuentas, d.publicaciones].some((x) => x === null) },
     rendimiento: lecturas.length ? { lecturas, publicaciones: pubs, reels: d.reels ?? null, hoy } : null,
@@ -568,26 +528,19 @@ function TocaPublicarVista({ toca }: { toca: TocaPublicar }) {
   );
 }
 
-function ObjetivosVista({ objetivos, puedeEditar, sinConexion }: { objetivos: ObjetivoCuenta[]; puedeEditar: boolean; sinConexion: boolean }) {
+function ObjetivosVista({ objetivos }: { objetivos: ObjetivoCuenta[] }) {
   const { t, idioma } = useIdioma();
   const cuantos = useCuantos();
   const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDe(idioma), { hour: "2-digit", minute: "2-digit" });
   return (
     <section className="caja" aria-labelledby="inicio-objetivos">
       <h2 id="inicio-objetivos">{t("ini.hoy_objetivos")}</h2>
-      {sinConexion && objetivos.length > 0 && (
-        <p role="status" className="aviso-caja mt-2">{t("ini.hoy_obj_sin_red")}</p>
-      )}
       {objetivos.length > 0 && objetivos.every((o) => o.cumplida) && <p className="s mt-2">{t("ini.hoy_cumplidas")}</p>}
       {objetivos.length === 0 ? (
-        puedeEditar ? (
-          <div className="fila mt-2">
-            <p className="s flex-1">{t("ini.hoy_obj_vacio")}</p>
-            <Link href="/cuentas" className="btn btn-borde btn-peq">{t("ini.hoy_obj_poner")}</Link>
-          </div>
-        ) : (
-          <p className="s mt-2">{t("ini.hoy_obj_sin_permiso")}</p>
-        )
+        <div className="fila mt-2">
+          <p className="s flex-1">{t("ini.hoy_obj_vacio")}</p>
+          <Link href="/cuentas" className="btn btn-borde btn-peq">{t("ini.hoy_obj_poner")}</Link>
+        </div>
       ) : (
         <ul className="lista mt-2">
           {objetivos.map((o) => {
@@ -667,7 +620,7 @@ export function InicioVista({ resumen, reintentar }: { resumen: ResumenInicio; r
   return (
     <>
       <h1 className="sr-only">{t("nav.bienvenida")}</h1>
-      <BloquesHoy resumen={resumen} reintentar={reintentar} conCamino />
+      <BloquesHoy resumen={resumen} reintentar={reintentar} />
       {(resumen.rendimiento || resumen.metas) && (
         <details className="mas mas-datos">
           <summary><ChartLine aria-hidden="true" />{t("ini.hoy_mas_datos")}<ChevronDown aria-hidden="true" /></summary>
@@ -736,11 +689,8 @@ function EnMarcha({ trabajos }: { trabajos: TrabajoInicio[] }) {
   );
 }
 
-/**
- * El cartel, el camino (solo en local: el central no lee todo lo publicado), los objetivos, las vistas, lo que está en marcha y lo
- * pendiente. En modo central va arriba en HoyClipper e InicioEquipo; `cartel` cambia el de siempre por el de ese rol.
- */
-export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel, quien }: { resumen: ResumenInicio; reintentar?: () => void; conCamino?: boolean; cartel?: React.ReactNode; quien?: string }) {
+/** El cartel, el camino, los objetivos, las vistas, lo que está en marcha y lo pendiente. */
+function BloquesHoy({ resumen, reintentar }: { resumen: ResumenInicio; reintentar?: () => void }) {
   const { t, idioma } = useIdioma();
   const { trabajos, avisos, primerDia, error, incompleto } = resumen;
   const video = (b: BrutoNombre) => nombreBruto(b, idioma, t("v2.bruto_sin_nombre"));
@@ -750,15 +700,15 @@ export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel, qui
   const toca = resumen.toca && (resumen.toca.estado === "toca" || resumen.toca.estado === "sin_versiones") ? resumen.toca : null;
   const pendientes = avisos.length + pasos.length + (toca ? Math.max(1, toca.filas.length) : 0);
   const { objetivos, rendimiento } = resumen;
-  const vistas = conCamino && !primerDia ? rendimiento : null;
+  const vistas = !primerDia ? rendimiento : null;
 
   return (
     <>
-      <ResumenDelDia resumen={resumen} quien={quien} />
-      {cartel ?? (resumen.cartel && <CartelVista cartel={resumen.cartel} />)}
+      <ResumenDelDia resumen={resumen} />
+      {resumen.cartel && <CartelVista cartel={resumen.cartel} />}
       {incompleto.hoy ? (
-        <section className="caja" aria-labelledby={cartel || resumen.cartel ? undefined : "inicio-hoy"}>
-          {!cartel && !resumen.cartel && <h2 id="inicio-hoy">{t("f6.hoy")}</h2>}
+        <section className="caja" aria-labelledby={resumen.cartel ? undefined : "inicio-hoy"}>
+          {!resumen.cartel && <h2 id="inicio-hoy">{t("f6.hoy")}</h2>}
           <AvisoLectura error={error} reintentar={reintentar} />
         </section>
       ) : null}
@@ -772,11 +722,11 @@ export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel, qui
           <Link href="/ajustes" className="btn btn-borde">{t("d7.inicio.conectar")}</Link>
         </div>
       )}
-      {primerDia && primerDia.length > 0 && !cartel && <ParaEmpezar cosas={primerDia} />}
-      {conCamino && !primerDia && <Camino camino={resumen.camino} toca={resumen.cartel ? PASO_DE[resumen.cartel.tipo] : undefined} />}
+      {primerDia && primerDia.length > 0 && <ParaEmpezar cosas={primerDia} />}
+      {!primerDia && <Camino camino={resumen.camino} toca={resumen.cartel ? PASO_DE[resumen.cartel.tipo] : undefined} />}
       {(objetivos || vistas) && (
         <div className={objetivos && vistas ? "dos" : "contents"}>
-          {objetivos && <ObjetivosVista objetivos={objetivos} puedeEditar={resumen.puedeEditarMetas} sinConexion={resumen.objetivosSinConexion} />}
+          {objetivos && <ObjetivosVista objetivos={objetivos} />}
           {vistas && <VistasNuevas {...vistas} />}
         </div>
       )}
@@ -803,15 +753,13 @@ export function BloquesHoy({ resumen, reintentar, conCamino = false, cartel, qui
 }
 
 /**
- * Comprueba la sesión y lee con `cargar` (si la API dice que no hay sesión, a la entrada); mientras haya trabajos activos,
- * relee la cola cada 5 s. Lo usan Inicio (local) e InicioHoyCentral.
+ * Comprueba la sesión y lee los datos (si la API dice que no hay sesión, a la entrada); mientras haya trabajos activos,
+ * relee la cola cada 5 s.
  */
-function useDatosInicio(cargar: () => Promise<DatosInicio>) {
+function useDatosInicio() {
   const router = useRouter();
   const [datos, setDatos] = useState<DatosInicio | null>(null);
   const [falloSesion, setFalloSesion] = useState<ErrorApi | null>(null);
-  // El nombre de la persona: GET /api/sesion solo lo da en modo equipo.
-  const [quien, setQuien] = useState<string>();
   const [vuelta, setVuelta] = useState(0);
   const reintentar = useCallback(() => {
     setFalloSesion(null);
@@ -822,21 +770,19 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const s = await llamar<{ sesion_abierta: boolean; nombre?: unknown }>("/api/sesion");
+      const s = await llamar<{ sesion_abierta: boolean }>("/api/sesion");
       if (!vivo) return;
       // H11: que la API no responda no es «no hay sesión»: se avisa y se puede reintentar.
       if (s.error) return setFalloSesion(s.error);
       if (!s.datos.sesion_abierta) return router.replace("/bienvenida");
-      const nombre = typeof s.datos.nombre === "string" ? s.datos.nombre.trim() : "";
-      const d = await cargar();
+      const d = await cargarInicio();
       if (!vivo) return;
-      setQuien(nombre || undefined);
       setDatos(d);
     })();
     return () => {
       vivo = false;
     };
-  }, [router, vuelta, cargar]);
+  }, [router, vuelta]);
 
   // Diseño 2026-12-19: mientras haya trabajos activos, se relee la cola cada 5 s; al acabar el último, todo Inicio una vez
   // (las ediciones y versiones nuevas cambian los avisos y «Toca publicar»).
@@ -849,7 +795,7 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
         const r = await llamar<{ trabajos: Trabajo[] }>("/api/trabajos");
         if (!vivo || r.error) return;
         if (r.datos.trabajos.some(activo)) return setDatos((d) => (d ? { ...d, trabajos: r.datos.trabajos } : d));
-        const todo = await cargar();
+        const todo = await cargarInicio();
         if (vivo) setDatos(todo);
       })();
     }, 5000);
@@ -857,8 +803,8 @@ function useDatosInicio(cargar: () => Promise<DatosInicio>) {
       vivo = false;
       clearInterval(reloj);
     };
-  }, [hayActivos, cargar]);
-  return { datos, falloSesion, reintentar, quien };
+  }, [hayActivos]);
+  return { datos, falloSesion, reintentar };
 }
 
 export function Esqueleto() {
@@ -875,7 +821,7 @@ export function Esqueleto() {
 /** Pantalla Inicio: comprueba la sesión, lee los datos y los pinta; si la API dice que no hay sesión, a la entrada. */
 export function Inicio() {
   const { t } = useIdioma();
-  const { datos, falloSesion, reintentar } = useDatosInicio(cargarInicio);
+  const { datos, falloSesion, reintentar } = useDatosInicio();
 
   if (falloSesion)
     return (
@@ -892,23 +838,4 @@ export function Inicio() {
       </>
     );
   return <InicioVista resumen={resumenInicio(datos, new Date())} reintentar={reintentar} />;
-}
-
-/** Modo central: los bloques de hoy, arriba en HoyClipper e InicioEquipo (el clipper, solo sus cuentas asignadas). `cartel`: el del rol. */
-export function InicioHoyCentral({ cartel }: { cartel?: React.ReactNode } = {}) {
-  const { t } = useIdioma();
-  const { datos, falloSesion, reintentar, quien } = useDatosInicio(cargarInicioCentral);
-  return (
-    <>
-      {/* QA: el <h1> de la pantalla, como en el Inicio local (el título se ve en la cabecera). */}
-      <h1 className="sr-only">{t("nav.bienvenida")}</h1>
-      {falloSesion ? (
-        <AvisoLectura error={falloSesion} reintentar={reintentar} />
-      ) : !datos ? (
-        <Esqueleto />
-      ) : (
-        <BloquesHoy resumen={resumenInicio(datos, new Date())} reintentar={reintentar} cartel={cartel} quien={quien} />
-      )}
-    </>
-  );
 }

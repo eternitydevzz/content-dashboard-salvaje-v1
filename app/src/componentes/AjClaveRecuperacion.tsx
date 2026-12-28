@@ -1,6 +1,6 @@
 "use client";
-// Ajustes → «Clave de recuperación» (F1-9): saca una nueva con la contraseña. Solo en local (en central no existe).
-import { useEffect, useState } from "react";
+// Ajustes → «Clave de recuperación» (F1-9): saca una nueva con la contraseña.
+import { useState } from "react";
 import { ChevronDown, LifeBuoy } from "lucide-react";
 import { llamar } from "@/lib/llamar";
 import { CampoContrasena } from "./CampoContrasena";
@@ -9,19 +9,10 @@ import { useIdioma } from "./Idioma";
 
 export function AjClaveRecuperacion() {
   const { t } = useIdioma();
-  const [local, setLocal] = useState(false);
   const [contrasena, setContrasena] = useState("");
   const [clave, setClave] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    void llamar<{ modo?: string }>("/api/sesion").then((s) => vivo && setLocal(!s.error && s.datos.modo !== "central"));
-    return () => {
-      vivo = false;
-    };
-  }, []);
-  if (!local) return null;
 
   async function sacar(e: React.FormEvent) {
     e.preventDefault();

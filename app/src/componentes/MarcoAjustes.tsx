@@ -5,9 +5,7 @@ import Link from "next/link";
 import { BadgeCheck, FileText, HardDrive, Link2, ScrollText, Send, User, type LucideIcon } from "lucide-react";
 import type { ClaveTexto } from "@/i18n/textos";
 import { useIdioma } from "./Idioma";
-import { rutaDe } from "./navegacion";
 import { Pantalla } from "./Pantalla";
-import { useCarga } from "./useCarga";
 
 export type TemaAjustes = "conexiones" | "cuentas" | "marca" | "reglas" | "perfil" | "sistema" | "logs";
 

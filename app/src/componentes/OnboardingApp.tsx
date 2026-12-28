@@ -19,12 +19,12 @@ import { useIdioma } from "./Idioma";
 import { ClaveRecuperacion, FormCuenta, Onboarding, PasoConexiones, PasoUbicacion } from "./Onboarding";
 
 /**
- * Qué bienvenida toca. OnboardingApp, solo en local y si aún no hay cuenta o ya hay sesión (para completar la marca). Con
- * servidor central, con una invitación o un código en la URL, o con cuenta y sin sesión (entrar), la de siempre.
+ * Qué bienvenida toca. OnboardingApp, si aún no hay cuenta o ya hay sesión (para completar la marca). Con algo
+ * en la URL (?…, #…), o con cuenta y sin sesión (entrar), la de siempre.
  */
-export function tocaOnboardingApp(s: { modo?: string; hay_cuenta?: boolean; sesion_abierta?: boolean }, url: string): boolean {
+export function tocaOnboardingApp(s: { hay_cuenta?: boolean; sesion_abierta?: boolean }, url: string): boolean {
   const u = new URL(url);
-  return s.modo !== "central" && !u.search && !u.hash && (!s.hay_cuenta || !!s.sesion_abierta);
+  return !u.search && !u.hash && (!s.hay_cuenta || !!s.sesion_abierta);
 }
 
 export function Bienvenida() {
@@ -32,7 +32,7 @@ export function Bienvenida() {
   const [haySesion, setHaySesion] = useState(false);
   useEffect(() => {
     let vivo = true;
-    void llamar<{ modo?: string; hay_cuenta?: boolean; sesion_abierta?: boolean }>("/api/sesion").then((r) => {
+    void llamar<{ hay_cuenta?: boolean; sesion_abierta?: boolean }>("/api/sesion").then((r) => {
       if (!vivo) return;
       setHaySesion(!r.error && !!r.datos.sesion_abierta);
       setVista(!r.error && tocaOnboardingApp(r.datos, window.location.href) ? "app" : "clasica");
@@ -243,7 +243,6 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
           <>
             {cabeza("onbc.cuenta_titulo")}
             <FormCuenta
-              central={false}
               alOlvidar={alClasica}
               alEntrar={(creada, c) => {
                 void cargarDatos();

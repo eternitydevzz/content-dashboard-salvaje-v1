@@ -3,7 +3,6 @@
 // con la muestra (202 + trabajo) y aquí se sigue con SeguirTrabajo.
 // U1 (plan v2 §6): en cuanto el estilo está listo (con transcripción: al crearlo; sin ella: al acabar de transcribir) la app
 // lanza sola la validación (POST /api/estilos/:id/validar, render local: no gasta créditos) y dice en qué punto va y si pasó.
-// T1 (V2-FR-060): en modo central se elige su carpeta del menú (Viral por defecto o «+ Nueva carpeta»).
 import { useRef, useState } from "react";
 import type { TrabajoVisto } from "@/lib/seguir-trabajo";
 import { errorDeResultado } from "@/lib/pantallas-b";

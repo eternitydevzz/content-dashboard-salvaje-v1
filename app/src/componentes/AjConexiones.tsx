@@ -1,12 +1,11 @@
 "use client";
-// E3 · «Conexiones de tu equipo», con los grupos de docs/maqueta-nueva.html (D.7): Claude, Codex, Zernio, Google Drive y ffmpeg/Python
+// E3 · «Conexiones de tu equipo», con los grupos de docs/maqueta-nueva.html (D.7): Claude, Codex, Zernio y ffmpeg/Python
 // con el estado real de este equipo (GET /api/conexiones/estado) y su chip ok/aviso/mal. «Reconectar» abre, en la misma
 // fila, el flujo que ya existía: probar la sesión de Claude o Codex (nunca `claude -p`), guardar o probar la clave de
-// Zernio (nunca se enseña), dónde va la carpeta de Drive y qué programa falta con cómo instalarlo. Lo demás de la tarjeta
+// Zernio (nunca se enseña) y qué programa falta con cómo instalarlo. Lo demás de la tarjeta
 // de claves de la v1 (ScrapeCreators, Pexels, Pixabay, Blender) sigue en «Otras conexiones». Al pie, «Repetir onboarding».
 import { useEffect, useMemo, useState } from "react";
-import { flushSync } from "react-dom";
-import { ChevronDown, FolderOpen, Image, Monitor, Plug, Send, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronDown, Image, Monitor, Plug, Send, Sparkles, type LucideIcon } from "lucide-react";
 import type { ConexionPublica } from "@/contratos/tipos";
 import type { ClaveTexto } from "@/i18n/textos";
 import { conexionesVisibles } from "@/lib/conexiones-ui";
@@ -17,18 +16,17 @@ import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 
-const CHIP: Record<Semaforo, string> = { ok: "ok", aviso: "aviso", mal: "mal", neutro: "gris" };
+const CHIP: Record<Semaforo, string> = { ok: "ok", aviso: "aviso", mal: "mal" };
 const NOMBRE: Record<IdFilaConexion, ClaveTexto> = {
   claude: "v2.e3.n_claude",
   codex: "v2.e3.n_codex",
   zernio: "v2.e3.n_zernio",
-  drive: "v2.e3.n_drive",
   sistema: "v2.e3.n_sistema",
 };
-const ICONO: Record<IdFilaConexion, LucideIcon> = { claude: Sparkles, zernio: Send, sistema: Monitor, codex: Image, drive: FolderOpen };
+const ICONO: Record<IdFilaConexion, LucideIcon> = { claude: Sparkles, zernio: Send, sistema: Monitor, codex: Image };
 /** D.7: lo imprescindible, separado de lo opcional. */
 const HACEN_FALTA: IdFilaConexion[] = ["claude", "zernio", "sistema"];
-const CUANDO_LAS_NECESITES: IdFilaConexion[] = ["codex", "drive"];
+const CUANDO_LAS_NECESITES: IdFilaConexion[] = ["codex"];
 /** Las que tienen fila propia; el resto de conexiones visibles de la v1 van en «Otras conexiones». */
 const PRINCIPALES: readonly string[] = ["claude", "codex", "zernio"];
 const NOMBRE_PROGRAMA: Record<string, string> = { ffmpeg: "ffmpeg", ffprobe: "ffprobe", python: "Python" };
@@ -37,34 +35,6 @@ function textoChip(f: FilaEstadoConexion, t: ReturnType<typeof useIdioma>["t"]):
   if (f.motivo === "conectado") return t(f.id === "claude" ? "v2.e3.claude_conectado" : "v2.e3.codex_conectado");
   if (f.motivo === "faltan") return t("v2.e3.faltan", { lista: (f.faltan ?? []).map((id) => NOMBRE_PROGRAMA[id] ?? id).join(", ") });
   return t(`v2.e3.${f.motivo}` as ClaveTexto);
-}
-
-function AyudaDrive({ central }: { central: boolean }) {
-  const { t } = useIdioma();
-  // «Mi perfil» (AjPerfil) solo se pinta para quien no tiene Ajustes globales: si no está, solo la explicación.
-  const [perfil, setPerfil] = useState<HTMLElement | null>(null);
-  useEffect(() => setPerfil(central ? document.getElementById("mi-perfil") : null), [central]);
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="sub min-w-0 flex-1 basis-[220px] [overflow-wrap:anywhere]">{t(central ? "v2.e3.drive_ayuda_central" : "v2.e3.drive_ayuda_local")}</p>
-      {perfil && (
-        <button
-          type="button"
-          className="btn btn-borde btn-peq"
-          onClick={() => {
-            // Está en otro tema de Ajustes: primero se abre (GAjustes oye hashchange) y luego se enfoca.
-            window.history.replaceState(null, "", "#mi-perfil");
-            flushSync(() => window.dispatchEvent(new Event("hashchange")));
-            perfil.scrollIntoView({ behavior: "smooth", block: "start" });
-            (perfil.querySelector<HTMLElement>("input, select, textarea, button") ?? perfil).focus();
-          }}
-        >
-          <UserRound aria-hidden="true" />
-          {t("v2.e3.drive_ir_perfil")}
-        </button>
-      )}
-    </div>
-  );
 }
 
 export interface DatosEstado extends DatosConexiones {
@@ -78,14 +48,12 @@ export function AjConexionesVista({ datos, alRecargar }: { datos: DatosEstado; a
   const [abierta, setAbierta] = useState<IdFilaConexion | null>(null);
   useEffect(() => setConexiones(datos.conexiones), [datos.conexiones]);
   // Al probar o guardar desde «Reconectar», el chip cambia al momento (sin volver a mirar los programas).
-  const filas = useMemo(() => filasConexiones({ conexiones, requisitos: datos.requisitos, drive: datos.drive }), [conexiones, datos.requisitos, datos.drive]);
+  const filas = useMemo(() => filasConexiones({ conexiones, requisitos: datos.requisitos }), [conexiones, datos.requisitos]);
   const cambiar = (nueva: ConexionPublica) => setConexiones((l) => l.map((x) => (x.servicio === nueva.servicio ? nueva : x)));
-  const central = datos.drive !== "sin_central";
   const otras = conexionesVisibles(conexiones).filter((c) => !PRINCIPALES.includes(c.servicio));
   const requisitosSistema = datos.requisitos.filter((r) => (REQUISITOS_SISTEMA as readonly string[]).includes(r.id));
 
   function panel(id: IdFilaConexion) {
-    if (id === "drive") return <AyudaDrive central={central} />;
     if (id === "sistema") return <VistaRequisitos requisitos={requisitosSistema} alRecargar={alRecargar} />;
     const c = conexiones.find((x) => x.servicio === id);
     return c ? <ul><FilaConexion c={c} alCambiar={cambiar} /></ul> : null;

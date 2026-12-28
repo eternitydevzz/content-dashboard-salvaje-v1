@@ -21,15 +21,6 @@ function zonaDe(paso: PasoTutorial): HTMLElement | null {
   return r.width > 0 && r.height > 0 && r.right > 0 && r.left < window.innerWidth ? el : null;
 }
 
-/** ¿Falta por salir el onboarding del central, que se abre solo? En local va en /bienvenida, antes de llegar a Inicio. null = sin sesión. */
-async function onboardingPendiente(): Promise<boolean | null> {
-  const s = await llamar<{ sesion_abierta?: boolean; modo?: string }>("/api/sesion");
-  if (s.error || !s.datos.sesion_abierta) return null;
-  if (s.datos.modo !== "central") return false;
-  const o = await llamar<{ mostrar?: boolean }>("/api/central/formacion/onboarding");
-  return !o.error && o.datos.mostrar === true;
-}
-
 export function Tutorial() {
   const ruta = usePathname();
   const [pasos, setPasos] = useState<PasoTutorial[] | null>(null);
@@ -63,17 +54,14 @@ export function Tutorial() {
     if (ruta !== "/" || tutorialVisto(window.localStorage)) return;
     let vivo = true;
     let reloj: ReturnType<typeof setInterval> | undefined;
-    void onboardingPendiente().then((pendiente) => {
-      if (!vivo || pendiente === null) return;
+    void llamar<{ sesion_abierta?: boolean }>("/api/sesion").then((s) => {
+      if (!vivo || s.error || !s.datos.sesion_abierta) return;
       let vueltas = 0;
       reloj = setInterval(() => {
         if (tutorialVisto(window.localStorage)) return clearInterval(reloj);
-        // Con una ventana abierta (el onboarding, el aviso de la meta) espera a que se cierre.
-        if (document.querySelector('[aria-modal="true"]')) {
-          pendiente = false;
-          return;
-        }
-        if (pendiente || (!document.querySelector(PASOS_TUTORIAL[0].ancla) && ++vueltas < ESPERA_CARTEL)) return;
+        // Con una ventana abierta espera a que se cierre.
+        if (document.querySelector('[aria-modal="true"]')) return;
+        if (!document.querySelector(PASOS_TUTORIAL[0].ancla) && ++vueltas < ESPERA_CARTEL) return;
         clearInterval(reloj);
         empezar();
       }, CADA_MS);

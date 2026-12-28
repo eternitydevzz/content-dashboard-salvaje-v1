@@ -48,7 +48,7 @@ export function textoResultadoLectura(r: ResultadoLectura, t: Traducir): string 
   return texto;
 }
 
-/** B5 §7: «Próxima lectura: en …» (la lectura automática); null sin el dato (ninguna viva o modo central). */
+/** B5 §7: «Próxima lectura: en …» (la lectura automática); null sin el dato (ninguna viva). */
 export function textoProximaLectura(iso: string | null | undefined, ahora: Date, t: Traducir): string | null {
   if (!iso) return null;
   const min = (Date.parse(iso) - ahora.getTime()) / 60_000;

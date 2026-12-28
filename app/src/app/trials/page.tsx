@@ -8,7 +8,7 @@ import { CircleHelp, FlaskConical } from "lucide-react";
 import { Pantalla } from "@/componentes/Pantalla";
 import { TrLista, type DatosTrials, type PestanaTrials } from "@/componentes/TrLista";
 import { TrReglas } from "@/componentes/TrReglas";
-import { VentanaF2 } from "@/componentes/EqInvitar";
+import { VentanaF2 } from "@/componentes/VentanaF2";
 import { AvisoFallo } from "@/componentes/Estados";
 import { Esqueleto } from "@/componentes/Logs";
 import { useCarga } from "@/componentes/useCarga";

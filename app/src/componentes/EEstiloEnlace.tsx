@@ -1,6 +1,6 @@
 "use client";
 // Front fácil, Fase 5 (maqueta v3, V.estilos): «Copia el estilo de un reel viral» en 3 pasos visibles.
-//  1. Pegar el enlace (y el nombre; en modo central, la carpeta del menú, T1) → vista previa con el gasto → CConfirmarGasto
+//  1. Pegar el enlace (y el nombre) → vista previa con el gasto → CConfirmarGasto
 //     (1 crédito de ScrapeCreators, la misma caja que Competencia) → trabajo `estilo_enlace`.
 //  2. «Analizamos»: fases visibles sacadas del paso real del trabajo (lib/estilos-pantalla.ts) y, al terminar, la prueba
 //     en un vídeo tuyo (sin créditos), que encola el servidor (lib/estilo-enlace.ts) y aquí solo se sigue.
