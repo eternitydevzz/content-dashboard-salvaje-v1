@@ -110,7 +110,10 @@ export interface PedidoPublicacion {
   plataforma?: PlataformaZernio;
   /** YouTube: el título del Short (platformOptions.title). NO VERIFICADO con una cuenta real. */
   titulo?: string;
-  /** UUID por publicación lógica; se guarda con la publicación y se repite si se reenvía. */
+  /**
+   * El id de la publicación (o del fijado) en la app: no cambia si se reenvía. Va también como `externalId`, para poder
+   * preguntar luego a Zernio por ella (buscarDuplicado).
+   */
   claveIdempotencia: string;
   /** Sin esto se publica ya (publishNow). */
   programadaPara?: string;
@@ -131,6 +134,8 @@ export interface ResultadoPublicacion {
 
 export interface PostZernio {
   id: string;
+  /** El id que le dimos nosotros al crearla; null si no se le dio (las de antes de esto, o hechas en Zernio). */
+  externalId?: string | null;
   content?: string | null;
   /** draft, pending_approval, scheduled, publishing, published, partial, failed o cancelled (guía post-lifecycle). */
   status?: string;
@@ -324,6 +329,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
       content: p.texto,
       mediaItems,
       platforms: [destino],
+      externalId: p.claveIdempotencia,
     };
     if (p.programadaPara) {
       cuerpo.scheduledFor = p.programadaPara;
@@ -401,28 +407,39 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
   }
 
   /** Una página de GET /posts, lo último creado primero; `cursor`, el de la página anterior (null = no hay más). */
-  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string }): Promise<{ posts: PostZernio[]; cursor: string | null }> {
-    const { data, cursor } = await leerPagina<PostZernio>('/posts', { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, cursor: a.cursor });
+  async function listarPublicaciones(a: { cursor?: string; limite?: number; cuentaId?: string; externalId?: string }): Promise<{ posts: PostZernio[]; cursor: string | null }> {
+    const { data, cursor } = await leerPagina<PostZernio>('/posts', { sort: 'created-desc', limit: a.limite ?? 50, accountId: a.cuentaId, externalId: a.externalId, cursor: a.cursor });
     return { posts: data, cursor };
   }
 
   /**
    * Antes de reenviar una publicación fallida (botón manual, nunca automático): ¿ya está en Zernio?
-   * Coincide por cuenta + texto (+ vídeo, o todas las imágenes de un carrusel, si se dan); ignora las que Zernio marca como fallidas o canceladas.
+   * Primero por `externalId` (nuestro id; list-posts: «Your own id for the post, matched exactly»). Si no aparece, porque
+   * se envió antes de mandarlo, coincide por cuenta + texto (+ vídeo, o todas las imágenes de un carrusel, si se dan); ignora las que Zernio marca como fallidas o canceladas.
    * FR-028b (H2): el post tiene que haberse creado después de `desde` (cuándo se creó la publicación en la app), con un
    * margen de 2 min por si los relojes no cuadran. Uno con fecha anterior (la misma descripción de hace días, o texto
    * vacío) es de otra publicación: no se toma. La fecha se lee de
    * `createdAt` o `created_at`, en ISO o epoch (s o ms). Si hay un candidato (cuenta, texto, no fallido) cuya fecha no se
    * puede leer y ninguno seguro, FALLA CERRADO: lanza `fecha_ilegible` (no devuelve null), para que nadie la reenvíe.
-   * Las respuestas grabadas no traen la clave de idempotencia ni otro dato que ate el post a esta publicación.
    * Mira toda la lista de la cuenta. Si llega al tope de páginas sin acabarla, FALLA CERRADO: `busqueda_incompleta`.
    * `descartar`: ids que no valen (ya son de otra publicación de la app); se sigue buscando como si no estuvieran.
    */
-  async function buscarDuplicado(a: { cuentaId: string; texto: string; desde: string; videoUrl?: string; imagenes?: string[]; maxPaginas?: number; descartar?: (id: string) => boolean }) {
+  async function buscarDuplicado(a: { externalId?: string; cuentaId: string; texto: string; desde: string; videoUrl?: string; imagenes?: string[]; maxPaginas?: number; descartar?: (id: string) => boolean }) {
     const max = a.maxPaginas ?? MAX_PAGINAS_DUPLICADO;
     const limite = Date.parse(a.desde) - MARGEN_DUPLICADO_MS;
+    const incompleta = () => new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
     let dudoso = false;
     let cursor: string | null | undefined;
+    if (a.externalId) {
+      for (let pagina = 1; cursor !== null && pagina <= max; pagina++) {
+        const lote = await listarPublicaciones({ cursor, limite: 100, externalId: a.externalId });
+        const suya = lote.posts.find((p) => p.externalId === a.externalId && !sinSalir(p.status));
+        if (suya) return suya;
+        cursor = lote.cursor;
+      }
+      if (cursor !== null) throw incompleta();
+      cursor = undefined;
+    }
     for (let pagina = 1; cursor !== null && pagina <= max; pagina++) {
       const lote = await listarPublicaciones({ cursor, limite: 100, cuentaId: a.cuentaId });
       cursor = lote.cursor;
@@ -445,7 +462,7 @@ export function crearClienteZernio(o: OpcionesZernio = {}) {
     if (dudoso) {
       throw new ErrorIntegracion('zernio', 'fecha_ilegible', 'Zernio tiene una publicación igual en esa cuenta, pero no puedo leer su fecha para saber si es esta.');
     }
-    if (cursor !== null) throw new ErrorIntegracion('zernio', 'busqueda_incompleta', 'Esta cuenta tiene demasiadas publicaciones en Zernio y no pude mirarlas todas.');
+    if (cursor !== null) throw incompleta();
     return null;
   }
 

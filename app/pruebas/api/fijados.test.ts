@@ -493,6 +493,16 @@ describe("fijados en Zernio (P4-3)", () => {
     expect(envios()).toHaveLength(1);
   });
 
+  it("externalId: un fijado dudoso se encuentra por nuestro id aunque el texto no coincida → 0 reenvíos", async () => {
+    crear = () => g(500, {});
+    const id = await unFijado("Frase dudosa");
+    await publicarIds([id]);
+    expect((envios()[0].cuerpo as { externalId?: string }).externalId).toBe(id);
+    posts = [{ ...enZernio("PEXT", "otro texto"), externalId: id }];
+    expect((await publicarIds([id])).fijados[0]).toMatchObject({ estado: "publicada", zernio_post_id: "PEXT" });
+    expect(envios()).toHaveLength(1);
+  });
+
   it("dudoso y Zernio no deja comprobarlo: sigue dudoso y no se reenvía", async () => {
     crear = () => g(500, {});
     const id = await unFijado();
@@ -622,7 +632,7 @@ describe("fijados en Zernio (P4-3)", () => {
       expect(v.avisos_en.join()).toMatch(/in doubt/);
       const antes = f.llamadas.length;
       const r = await publicarIds([id]);
-      expect(f.llamadas.slice(antes).map((l) => l.metodo)).toEqual(["GET"]);
+      expect(f.llamadas.slice(antes).map((l) => l.metodo)).toEqual(["GET", "GET"]); // por nuestro id y por texto
       expect(envios()).toHaveLength(1); // solo el primero, el de v1
       expect(r.fijados[0]).toMatchObject({ estado: "dudoso", error: expect.stringMatching(/crea una publicación nueva[\s\S]*create a new post/) });
       expect(r.fijados[0]).not.toHaveProperty("zernio_api");

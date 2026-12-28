@@ -346,7 +346,7 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
       /** El post de Zernio que ya es este fijado: publicado → publicada; si no, en_zernio (con su hora si estaba programado). */
       const guardarHallado = (post: PostZernio, programada: string | null) =>
         post.status === "published" ? guardar("publicada", post.id, horaPublicacion(post) ?? ahoraIso()) : guardar("en_zernio", post.id, programada);
-      const buscar = () => zernio.buscarDuplicado({ cuentaId: cuenta.zernio_cuenta_id!, texto: f.frase, desde: f.creado_en, descartar: deOtroFijado(db, f.id) });
+      const buscar = () => zernio.buscarDuplicado({ externalId: f.id, cuentaId: cuenta.zernio_cuenta_id!, texto: f.frase, desde: f.creado_en, descartar: deOtroFijado(db, f.id) });
       try {
         // Ya enviado otra vez (dudoso, o fallido): antes de reenviarlo, ¿lo tiene Zernio? Si no se puede saber, no se reenvía.
         if (f.cuenta_social_id && (f.estado === "dudoso" || f.estado === "fallida")) {

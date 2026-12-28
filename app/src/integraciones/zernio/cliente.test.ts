@@ -94,6 +94,7 @@ describe('Zernio · crear publicación (Trial Reel)', () => {
         },
       ],
       publishNow: true,
+      externalId: pedido.claveIdempotencia,
     });
     // 202: Zernio la acepta y aún no ha salido. La cierra la consulta de estado.
     expect(r).toMatchObject({ postId: '65f1c0a9e2b5af0012ab34cd', estado: 'pendiente', duplicado: false, url: null, status: 202 });
@@ -337,6 +338,27 @@ describe('Zernio · buscarDuplicado mira toda la lista (6.2)', () => {
     await expect(c.buscarDuplicado(a)).rejects.toMatchObject({ codigo: 'respuesta_rara' });
   });
 
+  describe('externalId: nuestro id, primero', () => {
+    const suyo = { ...mio, id: 'POR-ID', externalId: 'PUB1', content: 'Zernio cambió el texto', createdAt: undefined };
+
+    it('la encuentra aunque no coincidan el texto ni la fecha, y no mira la lista entera', async () => {
+      const { c, llamadas } = cliente((_m, u) => lista(u.searchParams.get('externalId') === 'PUB1' ? [suyo] : [], null));
+      expect((await c.buscarDuplicado({ ...a, externalId: 'PUB1' }))?.id).toBe('POR-ID');
+      expect(llamadas).toHaveLength(1);
+    });
+
+    it('si no está (o la que está falló, o es de otro id), sigue con la búsqueda por texto y fecha', async () => {
+      const { c, llamadas } = cliente((_m, u) => lista(u.searchParams.has('externalId') ? [{ ...suyo, status: 'failed' }, { ...suyo, id: 'AJENA', externalId: 'OTRO' }] : [mio], null));
+      expect((await c.buscarDuplicado({ ...a, externalId: 'PUB1' }))?.id).toBe('MIO');
+      expect(llamadas).toHaveLength(2);
+    });
+
+    it('si esa búsqueda falla, lanza: no se lee como «no está»', async () => {
+      const { c } = cliente((_m, u) => (u.searchParams.has('externalId') ? error500 : lista([], null)));
+      await expect(c.buscarDuplicado({ ...a, externalId: 'PUB1' })).rejects.toMatchObject({ status: 500 });
+    });
+  });
+
   it('las canceladas no cuentan', async () => {
     const { c } = cliente(() => lista([{ ...mio, status: 'cancelled' }], null));
     expect(await c.buscarDuplicado(a)).toBeNull();
@@ -454,6 +476,7 @@ describe('Zernio · carrusel de imágenes (C7)', () => {
       mediaItems: [{ type: 'image', url: IMAGENES[0] }, { type: 'image', url: IMAGENES[1] }],
       platforms: [{ platform: 'instagram', accountId: pedido.cuentaId }],
       publishNow: true,
+      externalId: pedido.claveIdempotencia,
     });
     expect(r).toMatchObject({ postId: '65f1c0a9e2b5af0012ab77ef', estado: 'pendiente' });
   });
