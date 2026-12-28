@@ -6,7 +6,7 @@
 --borde: rgb(15 26 51 / .09); --borde-fuerte: rgb(15 26 51 / .16); --brillo: rgb(255 255 255 / .8); --apagado: rgb(110 120 145 / .38);
 --texto: #0b1a33; --texto-2: #3d4f6b; --texto-3: #3d4f6b;
 --primario: #006ae9; --primario-2: #0070f8; --enfasis: #004ba8; --primario-suave: #e6edfd; --marino: #0d1b46;
---oro: #c98a12; --oro-suave: #fdf3dc; --ok: #0a7a4d; --ok-suave: #e3f6ea; --mal: #b4232f; --mal-suave: #fde6e8;
+--oro: #c98a12; --oro-suave: #fdf3dc; --ok: #097248; --ok-suave: #e3f6ea; --mal: #b4232f; --mal-suave: #fde6e8;
 --aviso: #8a5a00; --aviso-suave: #fdf0e1; --morado: #7c4ddb; --morado-suave: #efe8fc;
 --sombra: 0 1px 2px rgb(15 26 51 / .04), 0 8px 32px rgb(15 26 51 / .08); --desenfoque: 30px; --radio: 22px;
 --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;

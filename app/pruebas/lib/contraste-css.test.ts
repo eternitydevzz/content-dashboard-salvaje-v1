@@ -47,6 +47,9 @@ describe("contraste AA en claro", () => {
     expect(contraste(rgb(token(CLARO, "--texto-2")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--enfasis")), FONDO_MAS_OSCURO)).toBeGreaterThanOrEqual(AA);
   });
+  it("--ok, --mal y --aviso sobre un panel (blanco al 55 %) en ese mismo punto", () => {
+    for (const v of ["--ok", "--mal", "--aviso"]) expect(contraste(rgb(token(CLARO, v)), encima([255, 255, 255], 0.55, FONDO_MAS_OSCURO)), v).toBeGreaterThanOrEqual(AA);
+  });
   it("chips verde (.chip.ok) y rojo (.chip.mal)", () => {
     expect(contraste(rgb(token(CLARO, "--ok")), rgb(token(CLARO, "--ok-suave")))).toBeGreaterThanOrEqual(AA);
     expect(contraste(rgb(token(CLARO, "--mal")), rgb(token(CLARO, "--mal-suave")))).toBeGreaterThanOrEqual(AA);
