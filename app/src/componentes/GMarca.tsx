@@ -28,7 +28,7 @@ import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
 import { EVENTO_LOGO } from "./Cabecera";
-import { GColoresMarca } from "./GColoresMarca";
+import { GColoresMarca, MAESTRIA, type Branding } from "./GColoresMarca";
 import { GMusicaMarca } from "./GMusicaMarca";
 import { GProgresoMarca } from "./GProgresoMarca";
 
@@ -432,7 +432,8 @@ function frenarArchivoSuelto(e: DragEvent) {
   e.dataTransfer.dropEffect = "none";
 }
 
-/** 5B.8 · «Volver a la marca Maestria»: quita el logo y los colores propios, tras confirmarlo. Solo sale con marca propia. */
+/** 5B.8 · «Volver a la marca Maestria»: quita el logo y los colores propios, tras confirmarlo. Solo sale con marca propia.
+ * La letra y el @usuario se guardan con los colores: si los hay, se quedan, con los colores de Maestria. */
 export function VolverMaestria({ alVolver }: { alVolver: () => void }) {
   const { t, idioma, marca } = useIdioma();
   const [preguntando, setPreguntando] = useState(false);
@@ -441,7 +442,10 @@ export function VolverMaestria({ alVolver }: { alVolver: () => void }) {
   async function volver() {
     setOcupado(true);
     setAviso(null);
-    const colores = await llamar("/api/marca/branding", { metodo: "PUT", cuerpo: { branding: null } });
+    const guardado = await llamar<{ branding: Branding | null }>("/api/marca/branding");
+    const b = guardado.error ? null : guardado.datos.branding;
+    const branding = b?.letra || b?.handle ? { ...MAESTRIA, letra: b.letra ?? null, handle: b.handle ?? null } : null;
+    const colores = guardado.error ? guardado : await llamar("/api/marca/branding", { metodo: "PUT", cuerpo: { branding } });
     const r = colores.error ? colores : await llamar("/api/marca/logo", { metodo: "DELETE" });
     setOcupado(false);
     setPreguntando(false);
