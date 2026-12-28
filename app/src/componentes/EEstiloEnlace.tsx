@@ -16,10 +16,8 @@ import { errorDeResultado } from "@/lib/pantallas-b";
 import { traducirError, type ErrorApi } from "@/lib/errores-ui";
 import { avisosIdioma } from "@/lib/publicar-ui";
 import { pareceReelInstagram } from "@/lib/estilo-enlace-ui";
-import { carpetaElegida, CARPETA_POR_DEFECTO } from "@/lib/estilos-carpetas";
 import { FASES_ANALISIS, FASES_LOCAL, faseDelAnalisis } from "@/lib/estilos-pantalla";
 import type { EstiloLista } from "@/lib/edicion-ui";
-import { ElegirCarpeta, useCarpetasDeEstilos, type EleccionCarpeta } from "./EEstilosCarpetas";
 import { CConfirmarGasto } from "./CConfirmarGasto";
 import { EComparar } from "./EComparar";
 import { enlaceUsar } from "./EDetalleEstilo";
@@ -77,10 +75,6 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
   const [previa, setPrevia] = useState<(Previa & { nombre: string }) | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
-  const carpetas = useCarpetasDeEstilos();
-  const [carpeta, setCarpeta] = useState<EleccionCarpeta>({ seleccion: CARPETA_POR_DEFECTO, nueva: "" });
-  const conCarpeta = carpetas?.central === true;
-  const carpetaLista = conCarpeta ? carpetaElegida(carpeta.seleccion, carpeta.nueva) : null;
   const botonCopiar = useRef<HTMLButtonElement>(null);
   const [origen, setOrigen] = useState<"enlace" | "video">("enlace");
   // Al cambiar de origen el formulario es otro: el foco pasa al botón que vuelve, en vez de perderse.
@@ -108,9 +102,8 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
     ev.preventDefault();
     setFallo(null);
     if (!pareceReelInstagram(url)) return setFallo(t("enl.url_mal"));
-    if (conCarpeta && !carpetaLista) return setFallo(t("v2.f7.nueva_mal"));
     setPreparando(true);
-    const r = await llamar<Previa>("/api/estilos/enlace/vista-previa", { metodo: "POST", cuerpo: { url: url.trim(), nombre: nombre.trim(), ...(carpetaLista ? { carpeta: carpetaLista } : {}) } });
+    const r = await llamar<Previa>("/api/estilos/enlace/vista-previa", { metodo: "POST", cuerpo: { url: url.trim(), nombre: nombre.trim() } });
     setPreparando(false);
     if (r.error) return setFallo(texto(r.error));
     setPrevia({ ...r.datos, nombre: nombre.trim() });
@@ -129,15 +122,13 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
   async function desdeVideo(ev: React.FormEvent) {
     ev.preventDefault();
     setFallo(null);
-    if (conCarpeta && !carpetaLista) return setFallo(t("v2.f7.nueva_mal"));
     setEnviando(true);
     const n = nombre.trim();
-    const r = await llamar<{ trabajo_id: string; estilo_id: string }>("/api/estilos/local", { metodo: "POST", cuerpo: { bruto_id: brutoId, nombre: n, ...(carpetaLista ? { carpeta: carpetaLista } : {}) } });
+    const r = await llamar<{ trabajo_id: string; estilo_id: string }>("/api/estilos/local", { metodo: "POST", cuerpo: { bruto_id: brutoId, nombre: n } });
     setEnviando(false);
     if (r.error) return setFallo(texto(r.error));
     setBrutoId("");
     setNombre("");
-    setCarpeta({ seleccion: CARPETA_POR_DEFECTO, nueva: "" });
     setAviso(null);
     setVisto(null);
     setMarcha({ estilo_id: r.datos.estilo_id, nombre: n, trabajo: r.datos.trabajo_id, local: true });
@@ -156,7 +147,6 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
     if (r.error) return setFallo(texto(r.error));
     setUrl("");
     setNombre("");
-    setCarpeta({ seleccion: CARPETA_POR_DEFECTO, nueva: "" });
     setAviso(null);
     setVisto(null);
     setMarcha({ estilo_id: r.datos.estilo_id, nombre: n, trabajo: r.datos.trabajo_id });
@@ -231,15 +221,9 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
               <label className="et !mt-0" htmlFor="local-nombre">{t("enl.nombre")}</label>
               <input id="local-nombre" className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
             </div>
-            {conCarpeta && (
-              <div className="min-w-0">
-                <ElegirCarpeta id="local-carpeta" rutas={carpetas.rutas} valor={carpeta} alCambiar={setCarpeta} disabled={enviando} />
-                <p className="ay">{t("v2.f7.carpeta_ayuda")}</p>
-              </div>
-            )}
           <div>
             <div className="fila">
-            <button className="btn btn-primario" data-local-sacar disabled={enviando || !brutoId || !nombre.trim() || (conCarpeta && !carpetaLista)}>
+            <button className="btn btn-primario" data-local-sacar disabled={enviando || !brutoId || !nombre.trim()}>
               <Sparkles aria-hidden="true" />
               {enviando ? t("v2.b2.enviando") : t("v2.b2.sacar")}
             </button>
@@ -261,15 +245,9 @@ export function EEstiloEnlace({ lista, alCambiar, alGuardar }: { lista: EstiloLi
               <label className="et !mt-0" htmlFor="enlace-nombre">{t("enl.nombre")}</label>
               <input id="enlace-nombre" className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} autoComplete="off" />
             </div>
-            {conCarpeta && (
-              <div className="min-w-0">
-                <ElegirCarpeta id="enlace-carpeta" rutas={carpetas.rutas} valor={carpeta} alCambiar={setCarpeta} disabled={preparando || enviando || !!previa} />
-                <p className="ay">{t("v2.f7.carpeta_ayuda")}</p>
-              </div>
-            )}
           <div>
             <div className="fila">
-            <button ref={botonCopiar} className="btn btn-primario" data-enlace-coste disabled={preparando || enviando || !!previa || !url.trim() || urlMal || !nombre.trim() || (conCarpeta && !carpetaLista)}>
+            <button ref={botonCopiar} className="btn btn-primario" data-enlace-coste disabled={preparando || enviando || !!previa || !url.trim() || urlMal || !nombre.trim()}>
               <Sparkles aria-hidden="true" />
               {preparando ? t("enl.preparando") : t("est3.copiar")}
             </button>

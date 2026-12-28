@@ -15,11 +15,7 @@ import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { EVENTO_RECORRIDO } from "./Cabecera";
 import { SelectorIdioma, useIdioma } from "./Idioma";
-import { AjustesGlobales } from "./AjustesGlobales";
-import { AjServidor } from "./AjServidor";
-import { AjPerfil } from "./AjPerfil";
 import { TuNombre } from "./TuNombre";
-import { AjContrasena } from "./AjContrasena";
 import { AjClaveRecuperacion } from "./AjClaveRecuperacion";
 import { AjConexiones } from "./AjConexiones";
 import { AjGanchos } from "./AjGanchos";
@@ -209,8 +205,6 @@ export function GAjustes() {
       <div hidden={tema !== "conexiones"} data-tema-ajustes="conexiones">
         <div className="pila">
           <AjConexiones />
-          {/* F1b (A11): Servidor central, solo para el superadmin (la API responde 403 a los demás y no se pinta). */}
-          <AjServidor />
         </div>
       </div>
       <div hidden={tema !== "reglas"} data-tema-ajustes="reglas">
@@ -218,17 +212,11 @@ export function GAjustes() {
           <Preferencias />
           {/* Decisión 3.6: «Ganchos que aprenden» y el aspecto del gancho, ajustes de la marca. */}
           <AjGanchos />
-          {/* F5b (v2): «Ajustes globales», solo el superadmin en modo central; si no, no pinta nada. */}
-          <AjustesGlobales />
         </div>
       </div>
       <div hidden={tema !== "perfil"} data-tema-ajustes="perfil">
         <div className="pila">
-          {/* E4: «Mi perfil», en modo central para quien no tiene Ajustes globales; si no, no pinta nada. */}
-          <AjPerfil />
           <LaApp />
-          {/* «Contraseña», en modo central para todos (también el superadmin); si no, no pinta nada. */}
-          <AjContrasena />
           <AjClaveRecuperacion />
         </div>
       </div>

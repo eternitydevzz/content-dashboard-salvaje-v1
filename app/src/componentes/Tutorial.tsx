@@ -7,7 +7,6 @@ import { llamar } from "@/lib/llamar";
 import { PASOS_TUTORIAL, cajaDelFoco, marcarTutorialVisto, tutorialVisto, type PasoTutorial } from "@/lib/tutorial";
 import { EVENTO_RECORRIDO, EVENTO_SESION } from "./Cabecera";
 import { useIdioma } from "./Idioma";
-import { useALaVista } from "./OnboardingV2";
 import { useVentanaModal } from "./useVentanaModal";
 
 const CADA_MS = 250;
@@ -94,7 +93,6 @@ function Recorrido({ pasos, alTerminar }: { pasos: PasoTutorial[]; alTerminar: (
   const [sitio, setSitio] = useState<{ foco: React.CSSProperties; globo: React.CSSProperties } | null>(null);
   const siguiente = useRef<HTMLButtonElement>(null);
   const capa = useVentanaModal<HTMLDivElement>(alTerminar);
-  useALaVista();
   const paso = pasos[n];
   const ultimo = n === pasos.length - 1;
   const seguir = useCallback(() => (ultimo ? alTerminar() : setN(n + 1)), [n, ultimo, alTerminar]);

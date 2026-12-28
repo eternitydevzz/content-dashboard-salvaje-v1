@@ -16,7 +16,6 @@ import { AvisoFallo } from "./Estados";
 import { Esqueleto } from "./Logs";
 import { useCarga } from "./useCarga";
 import { useIdioma } from "./Idioma";
-import { AjOnboarding } from "./AjOnboarding";
 
 const CHIP: Record<Semaforo, string> = { ok: "ok", aviso: "aviso", mal: "mal", neutro: "gris" };
 const NOMBRE: Record<IdFilaConexion, ClaveTexto> = {
@@ -152,7 +151,6 @@ export function AjConexionesVista({ datos, alRecargar }: { datos: DatosEstado; a
           </div>
         </details>
       )}
-      <AjOnboarding enLinea />
     </div>
   );
 }

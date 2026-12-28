@@ -12,7 +12,6 @@ import { palabraEstado } from "@/lib/estilos-pantalla";
 import { AvisoFallo, Vacio, type Fallo } from "./Estados";
 import { VMarco } from "./VTarjetaVideo";
 import { EAnadirEstilo } from "./EAnadirEstilo";
-import { EEstilosCarpetas } from "./EEstilosCarpetas";
 import { EFichaEstilo } from "./EFichaEstilo";
 import { EEstiloEnlace } from "./EEstiloEnlace";
 import { EDetalleEstilo } from "./EDetalleEstilo";
@@ -160,8 +159,6 @@ export function EEstilos() {
           <summary><Folder aria-hidden="true" /><span>{t("d7.piezas.avanzadas")}</span><ChevronDown aria-hidden="true" /></summary>
           <div className="pila l">
             <EAnadirEstilo alCambiar={() => void cargar()} />
-            {/* F7 (v2): carpetas, publicar y bajar estilos del central. En modo local no pinta nada. */}
-            <EEstilosCarpetas />
           </div>
         </details>
       </div>

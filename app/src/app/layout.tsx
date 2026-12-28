@@ -5,7 +5,6 @@ import "./onboarding-app.css";
 import { ProveedorIdioma } from "@/componentes/Idioma";
 import { AvisoSinRed } from "@/componentes/Conexion";
 import { Cabecera } from "@/componentes/Cabecera";
-import { AvisoMeta } from "@/componentes/AvisoMeta";
 import { FondoMarca } from "@/componentes/Fondo";
 import { Tutorial } from "@/componentes/Tutorial";
 import { SCRIPT_TEMA } from "@/lib/tema";
@@ -39,7 +38,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {children}
             </main>
           </Cabecera>
-          <AvisoMeta />
           <Tutorial />
         </ProveedorIdioma>
       </body>
