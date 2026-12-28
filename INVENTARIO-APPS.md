@@ -1,15 +1,16 @@
 # Inventario de la app: modo local y modo equipo
 
-- Fecha: 27-dic-2026
+- Fecha: 27-dic-2026. **Puesto al día el 28-dic-2026 en `4666d8c`** con las pantallas, rutas y componentes nuevos y la ruta borrada.
 - Commit de partida: 347abae
-- Cuentas reales: **30 pantallas, 188 rutas de la API y 114 archivos de componentes** (332 en total)
+- Cuentas reales: **32 pantallas, 190 rutas de la API y 122 archivos de componentes** (344 en total)
+- Aviso: las líneas citadas en «Prueba» son del 27-dic. Tras el rediseño del 28-dic (bloque D) muchas se han movido; el archivo citado sigue siendo el bueno.
 
 Órdenes con las que se sacaron, desde la raíz del repo:
 
 ```
-find app/src/app -name page.tsx | wc -l          # 30
-find app/src/app -name route.ts | wc -l          # 188
-find app/src/componentes -type f | wc -l         # 114
+find app/src/app -name page.tsx | wc -l          # 32
+find app/src/app -name route.ts | wc -l          # 190
+find app/src/componentes -type f | wc -l         # 122
 ```
 
 ## Cómo leerlo
@@ -26,14 +27,14 @@ find app/src/componentes -type f | wc -l         # 114
 
 | Tipo | solo local | solo equipo | las dos | dudosa | Total |
 |---|---:|---:|---:|---:|---:|
-| Pantallas | 2 | 9 | 19 | 0 | 30 |
-| Rutas de la API | 6 | 37 | 142 | 3 | 188 |
+| Pantallas | 0 | 9 | 23 | 0 | 32 |
+| Rutas de la API | 6 | 37 | 145 | 2 | 190 |
 | Menús | 1 | 1 | 0 | 0 | 2 |
 | Onboardings | 1 | 1 | 1 | 0 | 3 |
-| Componentes | 3 | 21 | 85 | 0 | 109 |
-| **Total** | **13** | **69** | **247** | **3** | **332** |
+| Componentes | 4 | 21 | 92 | 0 | 117 |
+| **Total** | **12** | **69** | **261** | **2** | **344** |
 
-Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
+Los 122 archivos de componentes son 2 menús, 3 onboardings y 117 componentes.
 
 ## Pantallas
 
@@ -42,6 +43,7 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | pantalla | `app/src/app/ajustes/page.tsx` | Ajustes: conexiones, idioma, tope de créditos y, según el modo, perfil, contraseña o servidor | las dos | menú local `componentes/navegacion.ts:79` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/bienvenida/page.tsx` | Entrada y onboarding de la primera vez | las dos | `componentes/OnboardingApp.tsx:24`: en local puede salir el onboarding de preguntas; con central, la entrada de siempre |
 | pantalla | `app/src/app/brutos/page.tsx` | «Mis brutos» del cliente final: comparte enlaces de sus vídeos con el equipo | solo equipo | menú de equipo, rol usuario `componentes/navegacion-v2.ts:91`; en local solo avisa: `componentes/BVideos.tsx:266` |
+| pantalla | `app/src/app/calendario/page.tsx` | Calendario: ver, crear y mover publicaciones por cuenta | las dos | menú local `componentes/navegacion.ts` · menú de equipo `componentes/navegacion-v2.ts` |
 | pantalla | `app/src/app/carruseles/[id]/page.tsx` | Detalle de un carrusel: ficha, imágenes, descripción y cierre | las dos | detalle de /carruseles: menú local `componentes/navegacion.ts:53` · menú de equipo `componentes/navegacion-v2.ts:86`; el detalle cuenta como su pantalla `componentes/navegacion-v2.ts:119` |
 | pantalla | `app/src/app/carruseles/page.tsx` | Lista de carruseles, crear uno nuevo y kit de marca | las dos | menú local `componentes/navegacion.ts:53` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/clientes/page.tsx` | Tarjetas de los clientes de la agencia y alta de cliente | solo equipo | `componentes/navegacion-v2.ts:133`: en local no se monta; menú de equipo `componentes/navegacion-v2.ts:86` |
@@ -54,9 +56,10 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | pantalla | `app/src/app/fijados/page.tsx` | Imágenes estilo YouTube para fijar en el perfil | las dos | menú local `componentes/navegacion.ts:55` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/formacion/page.tsx` | Lecciones para el equipo | solo equipo | `componentes/navegacion-v2.ts:133`: en local no se monta; menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/guiones/page.tsx` | Sacar un guion de un vídeo viral y ver los guardados | las dos | menú local `componentes/navegacion.ts:42` · menú de equipo `componentes/navegacion-v2.ts:86` |
-| pantalla | `app/src/app/jugo/[id]/page.tsx` | Ficha de un paquete de «Sacar todo el jugo» | solo local | en equipo se bloquea para todos los roles: `jugo` está en `componentes/navegacion-v2.ts:60` y en ningún menú (`componentes/navegacion-v2.ts:86` a `componentes/navegacion-v2.ts:91`), así que `componentes/navegacion-v2.ts:128` la corta; en local se abre (`componentes/navegacion-v2.ts:144`) |
-| pantalla | `app/src/app/jugo/page.tsx` | Lista de paquetes de «Sacar todo el jugo» | solo local | en equipo se bloquea para todos los roles: `jugo` está en `componentes/navegacion-v2.ts:60` y en ningún menú (`componentes/navegacion-v2.ts:86` a `componentes/navegacion-v2.ts:91`), así que `componentes/navegacion-v2.ts:128` la corta; en local se abre (`componentes/navegacion-v2.ts:144`) |
+| pantalla | `app/src/app/jugo/[id]/page.tsx` | Ficha de un paquete de «Sacar todo el jugo» | las dos | menú local `componentes/navegacion.ts` (grupo Crear) · menú de equipo `componentes/navegacion-v2.ts` (roles con «Crear»), desde el 28-dic |
+| pantalla | `app/src/app/jugo/page.tsx` | Lista de paquetes de «Sacar todo el jugo» | las dos | menú local `componentes/navegacion.ts` (grupo Crear) · menú de equipo `componentes/navegacion-v2.ts` (roles con «Crear»), desde el 28-dic |
 | pantalla | `app/src/app/logs/page.tsx` | Actividad y errores | las dos | menú local `componentes/navegacion.ts:77` · menú de equipo `componentes/navegacion-v2.ts:86` |
+| pantalla | `app/src/app/maestro/page.tsx` | Maestro: se le pregunta y contesta con el CLI de Claude | las dos | `componentes/Cabecera.tsx` (mascota) · abierta a todos los roles en `componentes/navegacion-v2.ts` (SIN_ENTRADA) |
 | pantalla | `app/src/app/marca/page.tsx` | Mi marca: perfil, logo, colores, música y documentos | las dos | menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/metricas/page.tsx` | Métricas de lo publicado | las dos | menú local `componentes/navegacion.ts:67` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | pantalla | `app/src/app/page.tsx` | Inicio: elige el de local o el de equipo | las dos | `app/page.tsx:12` |
@@ -219,6 +222,8 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | ruta | `app/src/app/api/marca/archivos/route.ts` | Sube y lista documentos de la marca | las dos | `componentes/GMarca.tsx:119`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/marca/branding/desde-logo/route.ts` | Propone colores sacados del logo | las dos | `componentes/GColoresMarca.tsx:117`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/marca/branding/route.ts` | Lee y guarda colores y letra de la marca | las dos | `componentes/GColoresMarca.tsx:95`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
+| ruta | `app/src/app/api/maestro/route.ts` | Pregunta a Maestro (CLI de Claude) | las dos | `componentes/Maestro.tsx` → `app/maestro/page.tsx` |
+| ruta | `app/src/app/api/marca/fondo/route.ts` | Sirve, sube o quita el fondo propio de la marca | las dos | `componentes/GMarca.tsx`, en /marca |
 | ruta | `app/src/app/api/marca/logo/route.ts` | Sirve, sube o quita el logo | las dos | `componentes/GMarca.tsx:315`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/marca/musica/[id]/audio/route.ts` | Sirve el audio de una pista | las dos | `componentes/GMusicaMarca.tsx:97`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/marca/musica/[id]/route.ts` | Borra una pista de música | las dos | `componentes/GMusicaMarca.tsx:62`, en /marca: menú local `componentes/navegacion.ts:80` · menú de equipo `componentes/navegacion-v2.ts:86` |
@@ -230,6 +235,7 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | ruta | `app/src/app/api/metricas/route.ts` | Lecturas de métricas guardadas | las dos | `app/api/metricas/route.ts:14`: hace una cosa u otra según el modo |
 | ruta | `app/src/app/api/metricas/zernio/route.ts` | Mejores horas y seguidores por día, de Zernio | las dos | `componentes/CMetricas.tsx:294`, en /metricas: menú local `componentes/navegacion.ts:67` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/publicaciones/[id]/borrada/route.ts` | Marca una publicación como borrada en Instagram | las dos | `app/api/publicaciones/[id]/borrada/route.ts:22`: hace una cosa u otra según el modo |
+| ruta | `app/src/app/api/publicaciones/[id]/route.ts` | Cambia la hora de una publicación programada | las dos | `app/api/publicaciones/[id]/route.ts`: mira el modo para los permisos; la usa `componentes/CalCalendario.tsx` |
 | ruta | `app/src/app/api/publicaciones/route.ts` | Lista lo publicado y publica lo confirmado | las dos | `app/api/publicaciones/route.ts:16`: hace una cosa u otra según el modo |
 | ruta | `app/src/app/api/publicaciones/vista-previa/route.ts` | Dice qué se publicará y da el token | las dos | `app/api/publicaciones/vista-previa/route.ts:16`: hace una cosa u otra según el modo |
 | ruta | `app/src/app/api/reels/route.ts` | Reels publicados con su última lectura | las dos | `componentes/BTuVsEllos.tsx:120`, en /competencia: menú local `componentes/navegacion.ts:40` · menú de equipo `componentes/navegacion-v2.ts:86` |
@@ -246,7 +252,6 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | ruta | `app/src/app/api/sistema/requisitos/route.ts` | Programas que faltan en este equipo | las dos | `componentes/Onboarding.tsx:482` (ListaRequisitos), que usa Sistema `componentes/GSistema.tsx:641`: menú local `componentes/navegacion.ts:76` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/sistema/route.ts` | Versión y estado de la app | las dos | `componentes/GSistema.tsx:38`, en /sistema: menú local `componentes/navegacion.ts:76` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/trabajos/[id]/cancelar/route.ts` | Cancela un trabajo | las dos | `componentes/SeguirTrabajo.tsx:158`, en /versiones: menú local `componentes/navegacion.ts:50` · menú de equipo `componentes/navegacion-v2.ts:86` |
-| ruta | `app/src/app/api/trabajos/[id]/eventos/route.ts` | Progreso de un trabajo en vivo | dudosa | `app/api/trabajos/[id]/eventos/route.ts:10`: no mira el modo y no encontré quién la llama |
 | ruta | `app/src/app/api/trabajos/[id]/route.ts` | Estado y resultado de un trabajo | las dos | `componentes/SeguirTrabajo.tsx:138`, en /versiones: menú local `componentes/navegacion.ts:50` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | ruta | `app/src/app/api/trabajos/route.ts` | Lista la cola de trabajos | las dos | Inicio local `componentes/Inicio.tsx:127` · Inicio de equipo `componentes/Inicio.tsx:164` |
 | ruta | `app/src/app/api/transcripciones/route.ts` | Pone en cola la transcripción de un bruto | las dos | `componentes/BVideos.tsx:417`, en /videos: menú local `componentes/navegacion.ts:49` · en equipo no está en el menú, pero se llega desde el Inicio: `componentes/Inicio.tsx:231`, pintado por `componentes/Inicio.tsx:598` |
@@ -391,6 +396,14 @@ Los 114 archivos de componentes son 2 menús, 3 onboardings y 109 componentes.
 | componente | `app/src/componentes/VTarjetaVideo.tsx` | Marco de vídeo y tarjeta de un clip | las dos | `componentes/BVersiones.tsx:33` → `app/versiones/page.tsx:1`: menú local `componentes/navegacion.ts:50` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | componente | `app/src/componentes/useCarga.ts` | Lee datos de la API y da el estado de carga | las dos | `app/trials/page.tsx:14`: menú local `componentes/navegacion.ts:65` · menú de equipo `componentes/navegacion-v2.ts:86` |
 | componente | `app/src/componentes/useVentanaModal.ts` | Teclado y foco de las ventanas | las dos | `componentes/BGanchos.tsx:8` → `componentes/BCompetencia.tsx:14` → `app/competencia/page.tsx:1`: menú local `componentes/navegacion.ts:40` · menú de equipo `componentes/navegacion-v2.ts:86` |
+| componente | `app/src/componentes/CalCalendario.tsx` | Pantalla Calendario | las dos | `app/calendario/page.tsx` |
+| componente | `app/src/componentes/Esfera.tsx` | La esfera de Maestro | las dos | `componentes/Maestro.tsx` · `componentes/ResumenDia.tsx` |
+| componente | `app/src/componentes/Fondo.tsx` | Fondo de la app: bandera de Maestria o el fondo propio | las dos | `app/layout.tsx` |
+| componente | `app/src/componentes/Maestro.tsx` | Mascota flotante de Maestro y su pantalla | las dos | `componentes/Cabecera.tsx` · `app/maestro/page.tsx` |
+| componente | `app/src/componentes/MarcoAjustes.tsx` | Índice de temas de Ajustes | las dos | `componentes/GAjustes.tsx` · `componentes/Logs.tsx` |
+| componente | `app/src/componentes/ResumenDia.tsx` | Resumen del día a pantalla completa al abrir Inicio | las dos | `componentes/Inicio.tsx` |
+| componente | `app/src/componentes/TuNombre.tsx` | Campo «Tu nombre» de Ajustes | solo local | `componentes/TuNombre.tsx`: no se pinta si `/api/sesion` dice modo central |
+| componente | `app/src/componentes/Tutorial.tsx` | Recorrido guiado de la primera vez | las dos | `app/layout.tsx` |
 
 ## Al separar
 
@@ -425,4 +438,3 @@ En `app/src/app/` hay además 15 archivos que no son pantalla, ruta ni component
 
 - **/api/central/unirme:** el código solo responde en local (409 si ya hay servidor), pero su única función es pasar la app a equipo. Falta decidir en qué app se queda esa puerta.
 - **/api/central/servidor/primera-cuenta:** la guardia acepta los dos modos, pero solo responde mientras falta la primera cuenta, cuando la app aún está en local. Falta la misma decisión.
-- **/api/trabajos/[id]/eventos:** responde en los dos modos, pero no encontré ninguna llamada en `app/src`, `cli/src`, `central/supabase/functions`, `mac` ni `motores`. Falta saber si alguien la usa desde fuera o si sobra.
