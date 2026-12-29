@@ -1,0 +1,99 @@
+/* Salvaje Contenido · «La forja». Cobre sobre negro, Montserrat y esquinas talladas a bisel, como las letras y el casco del logo.
+   Va la última y en la capa components: cambia la forma de las piezas de globals.css, no lo que hacen. Los colores están en globals.css.
+   corner-shape: donde el navegador no lo conoce, la misma esquina sale redondeada. */
+:root { --radius-md: 6px; --radius-lg: 8px; --radius-xl: 10px; --radius-2xl: 14px; --tallada: var(--r-caja) 3px; --tallada-p: var(--r-campo) 2px; }
+@layer components {
+.btn, .chip, .caja, .tarjeta, .mas, .mas > summary, .ventana, .lateral, .nav a, .yo, .buscar, .redondo, .clip, .campo, .rad, .aviso-fila, .aviso-caja, .aviso-ro, .alerta, .esqueleto, .dia, .pub, .con .log,
+.v2-clip, .v2-ver, .v2-reproductor, .pub3-vid, .est3-tarjeta, .edi3-estilo, .edi3-soltar, .suelta-zona, .opcion, .pub3-opcion, .vigilada, .falta, .msj, .globo, .terminal, .cartel, .camino a, .pto, .logo-maestria, .logo-propio,
+.pasos-fila > *, .cal-cuentas button, .gui3-recorrido button, .pub3-recorrido button, .est3-recorrido li, .pub3-cuenta, .pub3-version, .marca-ux-tonos button, .marca-ux-zona, .marca-ux-guardar, .mascota-panel, .mascota-panel a,
+.maestro-sug button, .maestro-campo, .charla-maestro > p, .cm-card, .cm-opt, .cm-bullets li, .cm-sum div, .en-caja, .en-paso, .en-luz, .en-fino, .aj-nav a, .paleta-lista li, input, select, textarea { corner-shape: bevel; }
+
+/* letra: pesada y apretada en los títulos; las cifras, de la misma familia */
+.tit h1, .h1, .saludo .titulo, .principal:not(:has(> .saludo)) #contenido h1.sr-only { font-size: clamp(32px, 4.2vw, 50px); font-weight: 800; letter-spacing: -.045em; line-height: 1.02; }
+.tit { margin: 14px 0 12px; }
+.saludo { margin: 14px 0 4px; }
+.caja > h2, .caja > .fila > h2, .tarjeta > h2 { font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+.cifra, .kpi b, .en-cifras b { font-weight: 800; letter-spacing: -.055em; }
+.redondo .num, .aro, .pub time, .dia-n, .camino .pto, .v2-dur, .clip .dur, .buscar kbd, .pasos-fila > * > span:first-child { font-family: var(--sans); }
+.etq, .mp-cab small, .en-cifras small, .maestro-sug small { font-family: var(--sans); letter-spacing: 0; text-transform: none; font-size: 13px; }
+.etq::before { display: none; }
+
+/* cajas: dos esquinas talladas y dos rectas */
+.caja, .tarjeta { border-radius: var(--tallada); padding: 26px 28px; }
+.contenido, .principal { gap: 22px; }
+.pila { gap: 20px; }
+.mas, .mas > summary { border-radius: var(--tallada-p); }
+.clip, .v2-clip, .pub3-vid, .est3-tarjeta, .edi3-estilo, .v2-ver { border-radius: var(--r-fila) 2px; }
+.rejilla-clips { grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 26px 20px; }
+.v2-galeria { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 18px; }
+
+/* botones: canto de metal, luz arriba y sombra abajo */
+.btn { border-radius: var(--tallada-p); font-weight: 700; }
+.btn-primario { box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -2px 0 rgb(0 0 0 / .3); }
+.btn-primario:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 -2px 0 rgb(0 0 0 / .3), 0 12px 30px -14px var(--luz, #905b3c); }
+.redondo { border-radius: var(--tallada-p); }
+
+/* pestañas subrayadas, sin caja */
+.tabs, .pestanas { gap: 26px; padding: 0; border: 0; border-bottom: 1px solid var(--borde-fuerte); border-radius: 0; background: none; width: 100%; }
+.tabs > *, .pestanas button { min-height: 46px; padding: 0 2px; border-radius: 0; }
+.tabs > :hover, .pestanas button:hover { background: none; color: var(--texto); }
+.tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current]), .pestanas button.on, .pestanas button[aria-selected="true"] { background: none; color: var(--texto); font-weight: 700; box-shadow: inset 0 -3px 0 var(--enfasis); }
+.tabs > :focus-visible, .pestanas button:focus-visible { border-radius: 0; }
+
+/* menú: hoja negra suelta, centrada en alto, igual en claro y en oscuro */
+.lateral { --texto: #f7ecd8; --texto-2: #d6c8b7; --texto-3: #bfae9c; --enfasis: #d2b292; --borde: rgb(210 178 146 / .2); --borde-fuerte: rgb(210 178 146 / .38); --panel-2: rgb(210 178 146 / .08); --sobre: rgb(210 178 146 / .15); --solido: #0b0b0b; --primario-suave: #2a1e16; color: var(--texto); background: linear-gradient(200deg, #231811, #0b0b0b 42%); border-color: rgb(190 152 114 / .38); border-radius: var(--r-ventana) 4px; }
+.nav a { border-radius: var(--tallada-p); }
+.nav a.on { background: var(--primario); color: var(--sobre-primario, #fff); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -2px 0 rgb(0 0 0 / .3); }
+.logo-maestria { background: radial-gradient(circle at 50% 30%, #3a2418, #0b0b0b 72%); border-radius: var(--tallada-p); box-shadow: inset 0 0 0 1px rgb(190 152 114 / .4); }
+.logo-maestria > img { width: 88%; }
+@media (min-width: 1024px) {
+.lateral { top: 50%; bottom: auto; max-height: calc(100dvh - 24px); transform: translateY(-50%); }
+}
+
+/* barra de arriba: buscador en una línea */
+.buscar { max-width: none; border-width: 0 0 1px; border-color: var(--borde-fuerte); border-radius: 0; background: none; padding: 0 4px; }
+.buscar + .redondo { margin-left: 14px; }
+
+/* fondo: el casco apenas insinuado; con texto encima sigue en 4,5:1 */
+.dark .bandera { mix-blend-mode: normal; filter: none; opacity: .15; }
+.fondo > i { opacity: .55; }
+
+/* inicio: cine. El casco a la derecha y los clips, en tira al pie */
+.cartel { min-height: 460px; align-items: end; grid-template-columns: 1fr 1fr; padding: 40px 42px; border-radius: 34px 4px; border-color: rgb(190 152 114 / .34); background: linear-gradient(90deg, #0b0b0b 25%, transparent 62%), var(--bandera) right 40% / cover, #0b0b0b; }
+.cartel h2 { font-size: clamp(28px, 3vw, 40px); font-weight: 800; letter-spacing: -.045em; line-height: 1.04; }
+.abanico { height: auto; justify-content: flex-end; gap: 10px; }
+.abanico .clip, .abanico .clip:nth-child(n):not(:only-child) { width: 78px; transform: none; }
+.camino .pto { width: 58px; height: 58px; font-weight: 800; font-size: 16px; }
+.camino a::before { top: 34px; height: 1px; }
+.camino .toca .pto { background: var(--primario); color: var(--sobre-primario, #fff); box-shadow: none; }
+.camino a { border-radius: var(--tallada-p); }
+
+/* tablas y filas con aire */
+th, td { padding: 15px 10px; }
+.lista > li { padding: 17px 0; }
+
+/* encima de la foto de la entrada, la letra va siempre clara */
+.app:has(.entrada) .barra-entrada { --texto-2: #f7ecd8; --texto-3: #f7ecd8; }
+/* entrada: el casco llena la ventana y el formulario va a la izquierda */
+.entrada::before { background: linear-gradient(rgb(11 11 11 / .8), transparent 130px), linear-gradient(90deg, rgb(11 11 11 / .8), transparent 70%), var(--login) 60% 30% / cover, #0b0b0b; }
+.entrada > .ventana { border-radius: 34px 4px; }
+.cm-card { border-radius: 34px 4px; }
+
+/* carga: el emblema sobre negro, con el aro de cobre */
+.carga::before { background: var(--logo) center / 56% no-repeat, radial-gradient(closest-side, #0b0b0b 0 88%, transparent 90%), conic-gradient(from var(--giro), transparent 0 50%, #7a4a30 78%, #d2b292 94%, #fff 100%); }
+
+/* movimiento: las cajas se descubren de un tajo en diagonal */
+.entra { animation-name: tajo; animation-duration: .55s; }
+
+@media (max-width: 1023px) { .buscar { border-width: 1px; border-radius: var(--tallada-p); } }
+@media (max-width: 1000px) { .cartel { min-height: 380px; background: linear-gradient(rgb(11 11 11 / .45), #0b0b0b 85%), var(--bandera) 74% 20% / cover, #0b0b0b; } }
+@media (max-width: 860px) {
+.caja, .tarjeta { padding: 18px; }
+.cartel { padding: 24px 20px; border-radius: 26px 4px; }
+.rejilla-clips, .v2-galeria { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; }
+.tabs, .pestanas { gap: 20px; }
+.camino .pto { width: 46px; height: 46px; font-size: 14px; }
+}
+@media (min-width: 1100px) { .entrada { place-items: center start; padding-left: 7vw; } }
+}
+@keyframes tajo { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
