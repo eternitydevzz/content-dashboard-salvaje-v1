@@ -11,8 +11,6 @@ import type { EnlaceNav } from "./navegacion";
 
 export interface ResultadoBusqueda {
   texto: string;
-  /** Segunda línea (email, red…): también cuenta para buscar. */
-  detalle?: string;
   href: string;
   icono?: LucideIcon;
 }
@@ -26,7 +24,7 @@ export function normalizarBusqueda(s: string): string {
 
 /**
  * Los resultados de una consulta. Sin consulta, todos. Con ella, los que tienen todas sus palabras
- * en el texto o el detalle; primero los que empiezan por la consulta; como mucho MAX_RESULTADOS.
+ * en el texto; primero los que empiezan por la consulta; como mucho MAX_RESULTADOS.
  */
 export function filtrarResultados(todos: ResultadoBusqueda[], consulta: string): ResultadoBusqueda[] {
   const q = normalizarBusqueda(consulta);
@@ -34,8 +32,7 @@ export function filtrarResultados(todos: ResultadoBusqueda[], consulta: string):
   const palabras = q.split(" ");
   const puntuados = todos.flatMap((r, i) => {
     const texto = normalizarBusqueda(r.texto);
-    const pajar = `${texto} ${normalizarBusqueda(r.detalle ?? "")}`;
-    if (!palabras.every((p) => pajar.includes(p))) return [];
+    if (!palabras.every((p) => texto.includes(p))) return [];
     const empieza = texto.startsWith(q) || texto.split(" ").some((w) => w.startsWith(palabras[0])) ? 0 : 1;
     return [{ r, orden: [empieza, i] }];
   });
@@ -212,7 +209,6 @@ function Paleta({ enlaces, alCerrar }: { enlaces: EnlaceNav[]; alCerrar: (devolv
                 <Icono aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate">{r.texto}</b>
-                  {r.detalle && <small className="block truncate">{r.detalle}</small>}
                 </span>
                 <span className="chip">{t("v2.e1.tipo.pantalla")}</span>
               </li>

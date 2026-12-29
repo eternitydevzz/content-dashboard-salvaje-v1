@@ -70,7 +70,6 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
 
   const [ocupado, setOcupado] = useState<Accion | null>(null);
   const [fallo, setFallo] = useState<{ texto: string; marca?: boolean; clave?: boolean } | null>(null);
-  const [sinPermiso, setSinPermiso] = useState(false);
   const [gancho, setGancho] = useState<{ gancho: string; tipo: string } | null>(null);
   const [copiado, setCopiado] = useState<boolean | "fallo">(false);
   const [guion, setGuion] = useState<{ trabajo: string; fin?: TrabajoVisto } | null>(null);
@@ -84,9 +83,8 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
   const raiz = `/api/videos-competencia/${encodeURIComponent(video.id)}`;
   const ruta = (accion: Accion) => (accion === "clonar" ? `${raiz}/clonar` : `${raiz}/contenido`);
 
-  function mostrarError(accion: Accion, e: ErrorApi, estado: number) {
+  function mostrarError(e: ErrorApi) {
     setOcupado(null);
-    if (accion === "clonar" && estado === 403) return setSinPermiso(true);
     if (e.codigo === "sin_branding") return setFallo({ texto: t("b.comp2.sin_marca"), marca: true });
     if (e.codigo === "sin_clave") return setFallo({ texto: e.mensaje, clave: true });
     setFallo({ texto: e.codigo === "error_red" ? t("app.error_red") : e.mensaje });
@@ -96,7 +94,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
     setFallo(null);
     setOcupado(accion);
     const vp = await llamar<VistaPrevia>(`${ruta(accion)}/vista-previa`, { metodo: "POST", cuerpo: accion === "clonar" ? {} : { accion } });
-    if (vp.error) return mostrarError(accion, vp.error, vp.estado);
+    if (vp.error) return mostrarError(vp.error);
     if (vp.datos.ya_clonado) {
       setOcupado(null);
       return setClon({ estilo_id: vp.datos.ya_clonado.estilo_id, ya: true });
@@ -112,7 +110,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
     setOcupado(accion);
     const cuerpo = accion === "clonar" ? confirmacion : { accion, ...(conGancho ? { gancho: conGancho } : {}), ...confirmacion };
     const r = await llamar<{ gancho?: string; tipo?: string; trabajo_id?: string; estilo_id?: string }>(ruta(accion), { metodo: "POST", cuerpo });
-    if (r.error) return mostrarError(accion, r.error, r.estado);
+    if (r.error) return mostrarError(r.error);
     setOcupado(null);
     if (accion === "gancho") {
       setCopiado(false);
@@ -246,7 +244,7 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
         <div className="flex flex-col gap-2">
           <h3>{t("com.que_hacer")}</h3>
           {BOTONES.map(({ accion, titulo, sub, icono: Icono }) => {
-            if (accion === "clonar" && (sinPermiso || clon?.ya)) return null;
+            if (accion === "clonar" && clon?.ya) return null;
             return (
               <button
                 key={accion}
@@ -265,7 +263,6 @@ export function CFichaReel({ video, alCerrar, empezarGuion = false }: { video: V
               </button>
             );
           })}
-          {sinPermiso && <p className="sub">{t("b.comp2.pide_admin")}</p>}
         </div>
 
         {pendiente && (

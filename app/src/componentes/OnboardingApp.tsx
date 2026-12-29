@@ -348,14 +348,7 @@ export function OnboardingApp({ haySesion, alClasica }: { haySesion: boolean; al
             </ul>
             {seguir("onbc.empezar", () => void siguiente())}
             <p className="sub mt-3">{t("onbc.empezar_pista")}</p>
-            {haySesion ? (
-              <Link href="/" className="btn btn-borde mt-3 w-full">{t("onb.ir_inicio")}</Link>
-            ) : (
-              <p className="sub mt-3">
-                {t("v2.f2.unirme_pregunta")}{" "}
-                <button type="button" className="font-semibold text-[var(--enfasis)] underline underline-offset-2" onClick={alClasica}>{t("v2.f2.unirme_ir")}</button>
-              </p>
-            )}
+            {haySesion && <Link href="/" className="btn btn-borde mt-3 w-full">{t("onb.ir_inicio")}</Link>}
           </div>
         )}
         {actual && (

@@ -243,8 +243,8 @@ transform: translateX(calc(-100% - 20px)); visibility: hidden; transition: trans
 .lateral .firma { width: 70px; margin-left: -12px; margin-top: auto; padding-top: 8px; white-space: nowrap; }
 .lateral .nav a { min-height: 40px; padding-inline: 14px 12px; white-space: nowrap; transition: width .3s cubic-bezier(.22, 1, .36, 1), background .2s, color .2s; }
 .lateral .yo { padding-inline: 4px 8px; }
-.lateral :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { transition: opacity .2s; }
-.lateral:not(:hover):not(:has(:focus-visible)) :is(.txt, .selector-lateral, .idioma-yo, .yo .ic) { opacity: 0; }
+.lateral :is(.txt, .idioma-yo, .yo .ic) { transition: opacity .2s; }
+.lateral:not(:hover):not(:has(:focus-visible)) :is(.txt, .idioma-yo, .yo .ic) { opacity: 0; }
 .lateral:not(:hover):not(:has(:focus-visible)) .yo { background: none; border-color: transparent; }
 .lateral:not(:hover):not(:has(:focus-visible)) .nav .grupo { color: transparent; background: linear-gradient(var(--borde-fuerte) 0 0) 0 50% / 22px 1px no-repeat; }
 .lateral:not(:hover):not(:has(:focus-visible)) .nav .m-pie { background-size: 22px 1px; }
