@@ -1,5 +1,7 @@
 # Inventario de la app: modo local y modo equipo
 
+> **V1 (29-dic-2026): aquí ya no existe la parte de equipo** (servidor central, roles, clientes, clippers, revisión y pagos). Lo que abajo dice «solo equipo» está borrado; las tablas y las cuentas son de antes de quitarlo.
+
 - Fecha: 27-dic-2026. **Puesto al día el 28-dic-2026 en `4666d8c`** con las pantallas, rutas y componentes nuevos y la ruta borrada.
 - Commit de partida: 347abae
 - Cuentas reales: **32 pantallas, 190 rutas de la API y 122 archivos de componentes** (344 en total)
