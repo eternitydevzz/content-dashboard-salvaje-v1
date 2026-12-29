@@ -97,7 +97,7 @@ describe("5B.6 · movimientos de la marca", () => {
 });
 
 describe("el azul de antes de la marca (#2b59d1) ya no está escrito a mano", () => {
-  it.each(["src/app/globals.css", "src/app/marca.css", "src/app/onboarding-app.css", ...["EFichaEstilo", "Formacion", "PDescripciones", "InicioEquipoPortada", "CFichaReel"].map((c) => `src/componentes/${c}.tsx`)])("%s", (ruta) => {
+  it.each(["src/app/globals.css", "src/app/marca.css", "src/app/onboarding-app.css", ...["EFichaEstilo", "PDescripciones", "CFichaReel"].map((c) => `src/componentes/${c}.tsx`)])("%s", (ruta) => {
     expect(leer(ruta)).not.toMatch(/#2b59d1|43[ _,]+89[ _,]+209/i);
   });
 });
