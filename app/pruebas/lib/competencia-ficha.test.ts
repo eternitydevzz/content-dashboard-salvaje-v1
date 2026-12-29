@@ -279,13 +279,6 @@ describe("CFichaReel", () => {
     expect(boton("Copiar su estilo de edición")).toBeNull();
   });
 
-  it("sin permiso de crear estilos (403) el botón de clonar no sale y se dice a quién pedirlo", async () => {
-    await pintar(falso({ [`${CLON}/vista-previa`]: () => err("sin_permiso", "No", 403) }));
-    await pulsar(boton("Copiar su estilo de edición"));
-    await esperar(() => texto().includes("Pide a quien administra la marca"), "pide admin");
-    expect(boton("Copiar su estilo de edición")).toBeNull();
-  });
-
   it("clonar: confirma 1 crédito, sigue el trabajo y, validado, enseña la prueba y «Usarlo en mis vídeos»", async () => {
     await pintar(falso({
       [`${CLON}/vista-previa`]: () => json({ ...VP1, nombre: "Edición de @rival", carpeta: "Viral" }),

@@ -27,7 +27,7 @@ async function esperar(condicion: () => unknown, que: string) {
 async function pintar(url: string) {
   history.replaceState(null, "", url);
   vi.stubGlobal("fetch", vi.fn(async (ruta: string) => {
-    if (ruta.endsWith("/api/estilos/carpetas")) return json({ central: false, carpetas: [], rotos: [], puede: { publicar_cliente: false, publicar_global: false } });
+    if (ruta.endsWith("/api/estilos/carpetas")) return json({ carpetas: [], rotos: [] });
     if (ruta.endsWith("/api/estilos")) return json({ estilos: [ESTILO("E1"), ESTILO("E2")] });
     return json({});
   }));

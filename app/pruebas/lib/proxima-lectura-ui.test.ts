@@ -23,7 +23,7 @@ describe("textoProximaLectura", () => {
     expect(textoProximaLectura(en(-30), AHORA, ing)).toBe("Next reading: on the next pass (within 1 h)");
   });
 
-  it("con null o sin el campo (modo central) no sale nada", () => {
+  it("con null o sin el campo no sale nada", () => {
     expect(textoProximaLectura(null, AHORA, es)).toBeNull();
     expect(textoProximaLectura(undefined, AHORA, es)).toBeNull();
   });

@@ -25,7 +25,7 @@ function fetchCon(carpetas: "menu" | "404") {
     if (url === "/api/clips") return json({ clips: [CLIP] });
     if (url === "/api/estilos") return json({ estilos: [estilo("S1", "Bueno"), estilo("S2", "Roto por dentro")] });
     if (url === "/api/estilos/carpetas" && carpetas === "menu") {
-      return json({ central: false, carpetas: [nodo("Viral", [{ id: "S1", nombre: "Bueno", motor: "reelkit", carpeta_menu: "Viral", origen: "local", publicado_id: null, publicado_version: null }]), nodo("Motion"), nodo("Talking head")], rotos: [{ id: "S2", nombre: "Roto por dentro", motivo: "x" }], puede: { publicar_cliente: false, publicar_global: false } });
+      return json({ carpetas: [nodo("Viral", [{ id: "S1", nombre: "Bueno", motor: "reelkit", carpeta_menu: "Viral", origen: "local", publicado_id: null, publicado_version: null }]), nodo("Motion"), nodo("Talking head")], rotos: [{ id: "S2", nombre: "Roto por dentro", motivo: "x" }] });
     }
     if (url.endsWith("/versiones")) return json({ versiones: [] });
     if (url.endsWith("/paginas")) return json({ paginas: [], buscado_en: null });

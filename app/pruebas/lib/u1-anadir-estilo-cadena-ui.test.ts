@@ -50,7 +50,7 @@ async function crear(respuestaCrear: unknown, validar: () => Response, conTransc
       const url = String(u);
       const metodo = init?.method ?? "GET";
       pedidos.push({ url, metodo });
-      if (url === "/api/estilos/carpetas") return json({ central: false, carpetas: [], rotos: [], puede: { publicar_cliente: false, publicar_global: false } });
+      if (url === "/api/estilos/carpetas") return json({ carpetas: [], rotos: [] });
       if (url === "/api/estilos" && metodo === "POST") return json(respuestaCrear, 201);
       if (url === "/api/estilos/N1/validar" && metodo === "POST") return validar();
       const t = url.match(/^\/api\/trabajos\/(\w+)$/)?.[1];

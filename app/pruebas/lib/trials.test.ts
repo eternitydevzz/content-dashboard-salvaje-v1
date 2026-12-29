@@ -1,6 +1,6 @@
 // F4b (V2-FR-028): pantalla Trial Reels. «Trials activos» y «Ganadores», «Al feed» (lo marca una persona; Zernio no lo
 // hace por API, así que se explica cómo hacerlo en Instagram) y «Resubir» un ganador en otra cuenta.
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type Database from "better-sqlite3";
@@ -58,11 +58,6 @@ beforeEach(async () => {
   const ahora = new Date().toISOString();
   cuenta = nuevoId();
   db.prepare("INSERT INTO cuenta_social (id, marca_id, persona_id, red, usuario, zernio_cuenta_id, creado_en, actualizado_en) VALUES (?, ?, ?, 'instagram', 'john.ai.clips1', 'zc1', ?, ?)").run(cuenta, ids.marca_id, ids.persona_id, ahora, ahora);
-});
-
-afterEach(() => {
-  delete process.env.MCLIPS_CENTRAL_URL;
-  delete process.env.MCLIPS_CENTRAL_ANON;
 });
 
 describe("listarTrials", () => {

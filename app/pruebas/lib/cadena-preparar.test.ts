@@ -98,7 +98,7 @@ describe("F7-37 · la cadena «preparar» en el servidor", () => {
     expect(cola.encolados).toEqual([]);
   });
 
-  it("sin «preparar», la descarga sigue transcribiéndose sola como antes; con transcribir «no» (encargos del central), no", async () => {
+  it("sin «preparar», la descarga sigue transcribiéndose sola como antes; con transcribir «no», no", async () => {
     const cola = colaDePega();
     const b = bruto(false);
     await encolarSiguientePaso(db, cola, ids, "descargar", { url: "https://x/v.mp4" }, { bruto_id: b });

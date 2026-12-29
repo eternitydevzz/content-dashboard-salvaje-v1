@@ -21,7 +21,7 @@ function falso() {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const metodo = init?.method ?? "GET";
     pedidos.push({ url, metodo, cuerpo: init?.body ? JSON.parse(String(init.body)) : null });
-    if (url === "/api/estilos/carpetas") return json({ central: false, carpetas: [], rotos: [], puede: {} });
+    if (url === "/api/estilos/carpetas") return json({ carpetas: [], rotos: [] });
     if (url === "/api/estilos") return json({ estilos: [] });
     if (url === "/api/brutos") {
       return json({ brutos: [

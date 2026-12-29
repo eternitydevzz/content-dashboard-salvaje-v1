@@ -21,12 +21,6 @@ export default defineConfig({
     // y ffmpeg tardan varias veces más y los archivos fallaban por tiempo aunque a solas pasan. Solo cuenta cuando algo se cuelga.
     testTimeout: 30_000,
     hookTimeout: 60_000,
-    projects: [
-      // `include` va en cada proyecto: con `extends: true` las listas se suman a las de la raíz.
-      { extends: true, test: { name: "app", include: ["pruebas/**/*.test.ts", "src/**/*.test.ts"], exclude: ["pruebas/central/**", "**/node_modules/**"] } },
-      // Las pruebas contra el central local (MCLIPS_CENTRAL_URL) comparten su base y tocan las mismas filas de la semilla:
-      // un archivo detrás de otro, cada uno en su proceso (B5). Sin las variables se saltan igual que antes.
-      { extends: true, test: { name: "central", include: ["pruebas/central/**/*.test.ts"], fileParallelism: false, isolate: true } },
-    ],
+    include: ["pruebas/**/*.test.ts", "src/**/*.test.ts"],
   },
 });

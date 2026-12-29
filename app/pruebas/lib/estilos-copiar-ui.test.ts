@@ -34,7 +34,7 @@ function falso({ conVideos = true, primeraFalla = false } = {}) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const metodo = init?.method ?? "GET";
     pedidos.push({ url, metodo, cuerpo: init?.body ? JSON.parse(String(init.body)) : null });
-    if (url === "/api/estilos/carpetas") return json({ central: false, carpetas: [], rotos: [], puede: {} });
+    if (url === "/api/estilos/carpetas") return json({ carpetas: [], rotos: [] });
     if (url === "/api/estilos") {
       const copiado = pedidos.some((p) => p.url === "/api/estilos/enlace" && p.metodo === "POST");
       return json({ estilos: copiado ? [{ id: "NUEVO", nombre: "Hormozi", motor: "reelkit", estado: estadoEstilo, validado_en: null, creado_en: "x", origen: ORIGEN, tiene_muestra: primeraFalla || estadoEstilo === "validado" }] : [] });

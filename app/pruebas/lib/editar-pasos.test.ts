@@ -106,19 +106,6 @@ describe("Paso 1 · Tu vídeo", () => {
     expect(cabecera.querySelector(".gui3-sin-foto")?.textContent).toBe("oficina.mp4");
   });
 
-  it("en modo local no pide GET /api/central/revision (daba 404 en la consola); en central, sí", async () => {
-    const sesion = (modo: string) => (url: string) => (url === "/api/sesion" ? json({ hay_cuenta: true, sesion_abierta: true, modo }) : null);
-    await pintar("/versiones", api(sesion("local")));
-    await esperar(() => caja.querySelector("button.v2-clip") && llamadas.some((l) => l.url === "/api/sesion"), "la galería y la sesión");
-    await act(async () => new Promise((r) => setTimeout(r, 30)));
-    expect(llamadas.some((l) => l.url === "/api/central/revision")).toBe(false);
-    await act(async () => raiz.unmount());
-    caja.remove();
-    llamadas = [];
-    await pintar("/versiones", api(sesion("central")));
-    await esperar(() => llamadas.some((l) => l.url === "/api/central/revision"), "la petición de revisión en central");
-  });
-
   it("un archivo de más de 5 GB pide confirmar antes de subirlo; «Subirlo igualmente» lo manda con aceptar_grande", async () => {
     const f = api((url, metodo) => (url.startsWith("/api/brutos?") && metodo === "POST" ? json({ error: { codigo: "x", mensaje: "parado" } }, 500) : null));
     await pintar("/versiones", f);

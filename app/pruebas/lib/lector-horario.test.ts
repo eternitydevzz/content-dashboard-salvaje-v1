@@ -129,14 +129,14 @@ describe("lector horario de métricas (con la app abierta)", () => {
     await vi.advanceTimersByTimeAsync(HORA);
     expect(leer).toHaveBeenCalledTimes(2);
   });
-  it("D3-4: lee todas las marcas, cada una con su persona (en central, la de la sesión con ese cliente activo); si una falla, sigue con la otra", async () => {
+  it("D3-4: lee todas las marcas, cada una con su persona (la de su última publicación); si una falla, sigue con la otra", async () => {
     const c = conCuenta();
     const T = "2026-12-17T00:00:00.000Z";
     db.prepare("INSERT INTO persona (id, email, hash_contrasena, hash_recuperacion, creado_en, actualizado_en) VALUES ('PB', 'b@ejemplo.com', 'x', 'x', ?, ?)").run(T, T);
     db.prepare("INSERT INTO marca (id, nombre, creado_en, actualizado_en) VALUES ('ZZMARCA2', 'Cliente B', ?, ?)").run(T, T);
-    db.prepare(
-      "INSERT INTO sesion_central (token_local_hash, persona_id, email, access_cifrado, refresh_cifrado, caduca_en, creado_en, actualizado_en, cliente_activo) VALUES ('h', 'PB', 'b@ejemplo.com', 'x', 'x', ?, ?, ?, 'ZZMARCA2')",
-    ).run(T, T, T);
+    db.prepare("INSERT INTO cuenta_social (id, marca_id, persona_id, red, usuario, creado_en, actualizado_en) VALUES ('CB', 'ZZMARCA2', 'PB', 'instagram', 'b', ?, ?)").run(T, T);
+    db.prepare("INSERT INTO carrusel (id, marca_id, persona_id, origen, fase, creado_en, actualizado_en) VALUES ('KB', 'ZZMARCA2', 'PB', 'guion', 'cerrado', ?, ?)").run(T, T);
+    db.prepare("INSERT INTO publicacion (id, marca_id, persona_id, carrusel_id, cuenta_social_id, tipo, estado, creado_en, actualizado_en) VALUES ('PUB2', 'ZZMARCA2', 'PB', 'KB', 'CB', 'normal', 'fallida', ?, ?)").run(T, T);
     const leer = vi.fn(async (_db: Database.Database, ids: { marca_id: string }) => {
       if (ids.marca_id === c.marca.id) throw new Error("Zernio no responde");
       return resultado;
