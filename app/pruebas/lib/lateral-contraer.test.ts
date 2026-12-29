@@ -30,10 +30,10 @@ describe("menú flotante · enlaces", () => {
   };
   it("todos los del menú de navegacion.ts, cada uno con su nombre para lectores de pantalla", () => conNombre(pintar(), ENLACES_MENU));
 
-  it("el logo lleva el nombre de la marca y, en el pie, «by Maestria» (D.7: el contador de Errores pasa a la campana)", () => {
+  it("el logo lleva el nombre de la marca y, en el pie, «by Salvaje» (D.7: el contador de Errores pasa a la campana)", () => {
     const html = pintar();
     expect(html.slice(html.indexOf('class="marca"'), html.indexOf("<nav"))).toMatch(/<a [^>]*aria-label="Marca"/);
-    expect(html.slice(html.indexOf("</nav>"), html.indexOf("</aside>"))).toContain('<p class="firma">by Maestria</p>');
+    expect(html.slice(html.indexOf("</nav>"), html.indexOf("</aside>"))).toContain('<p class="firma">by Salvaje</p>');
   });
 });
 

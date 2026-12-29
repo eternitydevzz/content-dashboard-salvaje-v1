@@ -138,12 +138,12 @@ describe("confeti", () => {
     expect(document.querySelectorAll(".cm-confetti")).toHaveLength(0);
   });
 
-  it("sin él, con los azules de la marca", async () => {
+  it("sin él, con los colores de la marca", async () => {
     conMovimiento(false);
     (await import("@/lib/confeti")).confeti(5);
     const colores = [...document.querySelectorAll<HTMLElement>(".cm-confetti")].map((e) => e.style.background);
     expect(colores).toHaveLength(5);
-    for (const c of ["rgb(0, 112, 248)", "rgb(0, 106, 233)", "rgb(77, 163, 255)"]) expect(colores).toContain(c);
+    for (const c of ["rgb(157, 108, 75)", "rgb(191, 153, 115)", "rgb(151, 100, 68)"]) expect(colores).toContain(c);
   });
 });
 
