@@ -3,8 +3,8 @@
    corner-shape: donde el navegador no lo conoce, la misma esquina sale redondeada. */
 :root { --radius-md: 6px; --radius-lg: 8px; --radius-xl: 10px; --radius-2xl: 14px; --tallada: var(--r-caja) 3px; --tallada-p: var(--r-campo) 2px; }
 @layer components {
-.btn, .chip, .caja, .tarjeta, .mas, .mas > summary, .ventana, .lateral, .nav a, .yo, .buscar, .redondo, .clip, .campo, .rad, .aviso-fila, .aviso-caja, .aviso-ro, .alerta, .esqueleto, .dia, .pub, .con .log,
-.v2-clip, .v2-ver, .v2-reproductor, .pub3-vid, .est3-tarjeta, .edi3-estilo, .edi3-soltar, .suelta-zona, .opcion, .pub3-opcion, .vigilada, .falta, .msj, .globo, .terminal, .cartel, .camino a, .pto, .logo-maestria, .logo-propio,
+.btn, .chip, .caja, .tarjeta, .mas, .mas > summary, .ventana, .buscar, .redondo, .clip, .campo, .rad, .aviso-fila, .aviso-caja, .aviso-ro, .alerta, .esqueleto, .dia, .pub, .con .log,
+.v2-clip, .v2-ver, .v2-reproductor, .pub3-vid, .est3-tarjeta, .edi3-estilo, .edi3-soltar, .suelta-zona, .opcion, .pub3-opcion, .vigilada, .falta, .msj, .globo, .terminal, .cartel, .camino a, .pto, 
 .pasos-fila > *, .cal-cuentas button, .gui3-recorrido button, .pub3-recorrido button, .est3-recorrido li, .pub3-cuenta, .pub3-version, .marca-ux-tonos button, .marca-ux-zona, .marca-ux-guardar, .mascota-panel, .mascota-panel a,
 .maestro-sug button, .maestro-campo, .charla-maestro > p, .cm-card, .cm-opt, .cm-bullets li, .cm-sum div, .en-caja, .en-paso, .en-luz, .en-fino, .aj-nav a, .paleta-lista li, input, select, textarea { corner-shape: bevel; }
 
@@ -40,15 +40,13 @@
 .tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current]), .pestanas button.on, .pestanas button[aria-selected="true"] { background: none; color: var(--texto); font-weight: 700; box-shadow: inset 0 -3px 0 var(--enfasis); }
 .tabs > :focus-visible, .pestanas button:focus-visible { border-radius: 0; }
 
-/* menú: hoja negra suelta, centrada en alto, igual en claro y en oscuro */
-.lateral { --texto: #f7ecd8; --texto-2: #d6c8b7; --texto-3: #bfae9c; --enfasis: #d2b292; --borde: rgb(210 178 146 / .2); --borde-fuerte: rgb(210 178 146 / .38); --panel-2: rgb(210 178 146 / .08); --sobre: rgb(210 178 146 / .15); --solido: #0b0b0b; --primario-suave: #2a1e16; color: var(--texto); background: linear-gradient(200deg, #231811, #0b0b0b 42%); border-color: rgb(190 152 114 / .38); border-radius: var(--r-ventana) 4px; }
-.nav a { border-radius: var(--tallada-p); }
-.nav a.on { background: var(--primario); color: var(--sobre-primario, #fff); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -2px 0 rgb(0 0 0 / .3); }
-.logo-maestria { background: radial-gradient(circle at 50% 30%, #3a2418, #0b0b0b 72%); border-radius: var(--tallada-p); box-shadow: inset 0 0 0 1px rgb(190 152 114 / .4); }
+/* menú: el flotante de siempre, intocable (decisión de Cristian, 29-dic): aquí solo sus colores; negro y cobre, igual en claro y en oscuro.
+   Conserva su letra y sus esquinas aunque el resto de la app lleve otras. */
+.lateral { --texto: #f7ecd8; --texto-2: #d6c8b7; --texto-3: #bfae9c; --enfasis: #d2b292; --borde: rgb(210 178 146 / .2); --borde-fuerte: rgb(210 178 146 / .38); --panel-2: rgb(210 178 146 / .08); --sobre: rgb(210 178 146 / .15); --solido: #0b0b0b; --primario-suave: #2a1e16; --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --r-campo: 12px; --radius-lg: 8px; font-family: var(--sans); font-size: 15px; color: var(--texto); background: linear-gradient(200deg, #231811, #0b0b0b 42%); border-color: rgb(190 152 114 / .38); }
+.lateral select { corner-shape: round; }
+.nav a.on { background: var(--primario); color: var(--sobre-primario, #fff); }
+.logo-maestria { background: radial-gradient(circle at 50% 30%, #3a2418, #0b0b0b 72%); box-shadow: inset 0 0 0 1px rgb(190 152 114 / .4); }
 .logo-maestria > img { width: 88%; }
-@media (min-width: 1024px) {
-.lateral { top: 50%; bottom: auto; max-height: calc(100dvh - 24px); transform: translateY(-50%); }
-}
 
 /* barra de arriba: buscador en una línea */
 .buscar { max-width: none; border-width: 0 0 1px; border-color: var(--borde-fuerte); border-radius: 0; background: none; padding: 0 4px; }
