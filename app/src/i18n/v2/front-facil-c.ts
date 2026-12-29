@@ -36,7 +36,6 @@ export const es = {
   "cue.quitar_si": "Sí, quitar",
   "cue.quitada": "@{usuario} quitada.",
   "cue.ajustes": "Ajustes de la cuenta",
-  "cue.clipper": "Clipper",
   "cue.vacio": "Aún no hay ninguna cuenta. Conecta la primera con «Conectar cuenta».",
   // tanda I
   "com.ir_buscar": "Buscar sus virales",
@@ -79,7 +78,6 @@ export const en: Record<keyof typeof es, string> = {
   "cue.quitar_si": "Yes, remove",
   "cue.quitada": "@{usuario} removed.",
   "cue.ajustes": "Account settings",
-  "cue.clipper": "Clipper",
   "cue.vacio": "No accounts yet. Connect the first one with “Connect account”.",
   // tanda I
   "com.ir_buscar": "Find their viral videos",

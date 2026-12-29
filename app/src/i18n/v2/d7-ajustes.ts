@@ -42,9 +42,6 @@ export const es = {
   "d7.ajustes.para_zernio": "Publica tus vídeos en tus redes.",
   "d7.ajustes.para_sistema": "Los programas que cortan y montan el vídeo.",
   "d7.ajustes.para_codex": "Dibuja las imágenes de los carruseles.",
-  "d7.ajustes.para_drive": "Para enviar vídeos a revisión.",
-  "d7.ajustes.equipo": "Trabajar en equipo",
-  "d7.ajustes.opcional": "opcional",
   "d7.ajustes.copia_anterior": "Volver a una copia anterior",
   "d7.ajustes.programadores": "Para programadores",
   "d7.ajustes.programadores_sub": "claves, CLI y MCP",
@@ -66,9 +63,6 @@ export const es = {
   "d7.ajustes.fin_pregunta": "¿Te enseño la app? Es un minuto y puedes salir cuando quieras.",
   "d7.ajustes.fin_ensename": "Enséñame la app",
   "d7.ajustes.fin_sin": "Empezar sin recorrido",
-  "d7.ajustes.clientes_sub": "Abre uno para trabajar en él.",
-  "d7.ajustes.personas_sub": "Quién trabaja contigo y qué puede hacer.",
-  "d7.ajustes.solo_admin": "Solo para quien administra",
 };
 
 export const en: typeof es = {
@@ -112,9 +106,6 @@ export const en: typeof es = {
   "d7.ajustes.para_zernio": "Publishes your videos on your social accounts.",
   "d7.ajustes.para_sistema": "The programs that cut and put the video together.",
   "d7.ajustes.para_codex": "Draws the carousel images.",
-  "d7.ajustes.para_drive": "To send videos for review.",
-  "d7.ajustes.equipo": "Work as a team",
-  "d7.ajustes.opcional": "optional",
   "d7.ajustes.copia_anterior": "Go back to an earlier copy",
   "d7.ajustes.programadores": "For developers",
   "d7.ajustes.programadores_sub": "keys, CLI and MCP",
@@ -134,7 +125,4 @@ export const en: typeof es = {
   "d7.ajustes.fin_pregunta": "Shall I show you the app? It takes a minute and you can leave whenever you want.",
   "d7.ajustes.fin_ensename": "Show me the app",
   "d7.ajustes.fin_sin": "Start without the tour",
-  "d7.ajustes.clientes_sub": "Open one to work on it.",
-  "d7.ajustes.personas_sub": "Who works with you and what they can do.",
-  "d7.ajustes.solo_admin": "Only for whoever manages",
 };

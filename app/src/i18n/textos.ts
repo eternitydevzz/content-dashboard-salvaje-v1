@@ -4,23 +4,14 @@ import { MARCA_MAESTRIA } from "../lib/marca-app";
 import { es as es_comun, en as en_comun } from "./v2/comun";
 import { es as es_f2, en as en_f2 } from "./v2/f2";
 import { es as es_f3a, en as en_f3a } from "./v2/f3a";
-import { es as es_f3b, en as en_f3b } from "./v2/f3b";
 import { es as es_f4a, en as en_f4a } from "./v2/f4a";
 import { es as es_f4b, en as en_f4b } from "./v2/f4b";
-import { es as es_f5a, en as en_f5a } from "./v2/f5a";
 import { es as es_f5b, en as en_f5b } from "./v2/f5b";
-import { es as es_f6, en as en_f6 } from "./v2/f6";
 import { es as es_f7, en as en_f7 } from "./v2/f7";
 import { es as es_f8, en as en_f8 } from "./v2/f8";
-import { es as es_f1b, en as en_f1b } from "./v2/f1b";
 import { es as es_f9, en as en_f9 } from "./v2/f9";
 import { es as es_c5, en as en_c5 } from "./v2/c5";
-import { es as es_c4, en as en_c4 } from "./v2/c4";
-import { es as es_c2, en as en_c2 } from "./v2/c2";
-import { es as es_c1, en as en_c1 } from "./v2/c1";
-import { es as es_d1, en as en_d1 } from "./v2/d1";
 import { es as es_e1, en as en_e1 } from "./v2/e1";
-import { es as es_e4, en as en_e4 } from "./v2/e4";
 import { es as es_e2, en as en_e2 } from "./v2/e2";
 import { es as es_e3, en as en_e3 } from "./v2/e3";
 import { es as es_gan, en as en_gan } from "./v2/ganchos";
@@ -67,11 +58,7 @@ const es = {
   "nav.bienvenida": "Inicio",
   "nav.grupo_crear": "Crear",
   "nav.grupo_publicar": "Publicar",
-  "nav.grupo_equipo": "Equipo",
-  "nav.personas": "Personas",
   "nav.fijados": "Fijados",
-  "nav.mis_videos": "Mis vídeos",
-  "nav.lo_publicado": "Lo publicado",
   "nav.competencia": "Competencia",
   "nav.versiones": "Editar",
   "nav.publicar": "Publicar",
@@ -184,8 +171,6 @@ const es = {
   "ini.hoy_obj_nada_falta": "No falta nada.",
   "ini.hoy_obj_vacio": "Pon metas diarias en tus cuentas para ver aquí lo que toca publicar cada día.",
   "ini.hoy_obj_poner": "Poner metas",
-  "ini.hoy_obj_sin_permiso": "Tu admin aún no ha puesto metas en tus cuentas.",
-  "ini.hoy_obj_sin_red": "Sin conexión con el servidor central: lo publicado hoy es lo último que se pudo leer.",
   "ini.hoy_mas_datos": "Más datos",
   "tve.titulo": "Cara a cara",
   "tve.sub": "Tus reels de los últimos 90 días frente a los reels de la competencia ya leídos. Solo cuentan los que tienen vistas.",
@@ -775,8 +760,6 @@ const es = {
   "onb.email": "Email",
   "onb.contrasena": "Contraseña",
   "onb.contrasena_ayuda": "Mínimo 8 caracteres. Se guarda solo en este equipo.",
-  "onb.contrasena_ayuda_central": "La contraseña de tu cuenta de Maestria (mínimo 8 caracteres).",
-  "onb.sub_central": "Entra con el email y la contraseña de tu cuenta de Maestria.",
   "onb.primera_vez": "Si es la primera vez, se crea tu cuenta local con estos datos.",
   "onb.entrar": "Entrar",
   "onb.entrando": "Entrando…",
@@ -897,21 +880,6 @@ const es = {
   "logs.reporte_copiado": "Reporte copiado. Pégalo en un mensaje al administrador.",
   "logs.reporte_fallo": "No se pudo copiar el reporte. Prueba otra vez.",
   // T2 (V2-FR-080): Logs y Errores desde el central (columnas Rol y Cliente, búsqueda y filtro por acción de la maqueta).
-  "logs.rol": "Rol",
-  "logs.cliente": "Cliente",
-  "logs.buscar": "Buscar por persona, acción o cuenta…",
-  "logs.buscar_etiqueta": "Buscar en logs",
-  "logs.accion": "Acción",
-  "logs.accion_todas": "Todas las acciones",
-  "logs.accion.publicar": "Publicar",
-  "logs.accion.editar": "Editar",
-  "logs.accion.aprobar": "Aprobar",
-  "logs.accion.cuentas": "Conectar cuenta",
-  "logs.accion.claves": "Clave CLI / MCP",
-  "logs.accion.login": "Login",
-  "logs.clave": "clave «{nombre}»",
-  "logs.sin_permiso": "Tu rol en este cliente no puede ver los logs.",
-  "logs.sin_resultados": "Nada coincide con la búsqueda.",
   "quien.persona": "Tú",
   "quien.claude_mcp": "Claude · MCP",
   "quien.claude_cli": "Claude · CLI",
@@ -2156,23 +2124,14 @@ const es = {
   ...es_comun,
   ...es_f2,
   ...es_f3a,
-  ...es_f3b,
   ...es_f4a,
   ...es_f4b,
-  ...es_f5a,
   ...es_f5b,
-  ...es_f6,
   ...es_f7,
   ...es_f8,
-  ...es_f1b,
   ...es_f9,
   ...es_c5,
-  ...es_c4,
-  ...es_c2,
-  ...es_c1,
-  ...es_d1,
   ...es_e1,
-  ...es_e4,
   ...es_e2,
   ...es_e3,
   ...es_gan,
@@ -2216,11 +2175,7 @@ const en: Record<Claves, string> = {
   "nav.bienvenida": "Home",
   "nav.grupo_crear": "Create",
   "nav.grupo_publicar": "Publish",
-  "nav.grupo_equipo": "Team",
-  "nav.personas": "People",
   "nav.fijados": "Pinned posts",
-  "nav.mis_videos": "My videos",
-  "nav.lo_publicado": "Published",
   "nav.competencia": "Competitors",
   "nav.versiones": "Edit",
   "nav.publicar": "Publish",
@@ -2333,8 +2288,6 @@ const en: Record<Claves, string> = {
   "ini.hoy_obj_nada_falta": "Nothing left.",
   "ini.hoy_obj_vacio": "Set daily goals on your accounts to see here what to publish each day.",
   "ini.hoy_obj_poner": "Set goals",
-  "ini.hoy_obj_sin_permiso": "Your admin hasn't set goals on your accounts yet.",
-  "ini.hoy_obj_sin_red": "No connection to the central server: what was published today is the last we could read.",
   "ini.hoy_mas_datos": "More data",
   "tve.titulo": "Head to head",
   "tve.sub": "Your reels from the last 90 days against the competitor reels already read. Only reels with views count.",
@@ -2922,8 +2875,6 @@ const en: Record<Claves, string> = {
   "onb.email": "Email",
   "onb.contrasena": "Password",
   "onb.contrasena_ayuda": "At least 8 characters. Stored only on this computer.",
-  "onb.contrasena_ayuda_central": "The password of your Maestria account (at least 8 characters).",
-  "onb.sub_central": "Sign in with the email and password of your Maestria account.",
   "onb.primera_vez": "If this is your first time, your local account is created with these details.",
   "onb.entrar": "Sign in",
   "onb.entrando": "Signing in…",
@@ -3043,21 +2994,6 @@ const en: Record<Claves, string> = {
   "logs.copiar_reporte": "Copy report for the administrator",
   "logs.reporte_copiado": "Report copied. Paste it in a message to the administrator.",
   "logs.reporte_fallo": "Couldn't copy the report. Try again.",
-  "logs.rol": "Role",
-  "logs.cliente": "Client",
-  "logs.buscar": "Search by person, action or account…",
-  "logs.buscar_etiqueta": "Search logs",
-  "logs.accion": "Action",
-  "logs.accion_todas": "All actions",
-  "logs.accion.publicar": "Publish",
-  "logs.accion.editar": "Edit",
-  "logs.accion.aprobar": "Approve",
-  "logs.accion.cuentas": "Connect account",
-  "logs.accion.claves": "CLI / MCP key",
-  "logs.accion.login": "Sign-in",
-  "logs.clave": "key “{nombre}”",
-  "logs.sin_permiso": "Your role in this client cannot see the logs.",
-  "logs.sin_resultados": "Nothing matches the search.",
   "quien.persona": "You",
   "quien.claude_mcp": "Claude · MCP",
   "quien.claude_cli": "Claude · CLI",
@@ -4300,23 +4236,14 @@ const en: Record<Claves, string> = {
   ...en_comun,
   ...en_f2,
   ...en_f3a,
-  ...en_f3b,
   ...en_f4a,
   ...en_f4b,
-  ...en_f5a,
   ...en_f5b,
-  ...en_f6,
   ...en_f7,
   ...en_f8,
-  ...en_f1b,
   ...en_f9,
   ...en_c5,
-  ...en_c4,
-  ...en_c2,
-  ...en_c1,
-  ...en_d1,
   ...en_e1,
-  ...en_e4,
   ...en_e2,
   ...en_e3,
   ...en_gan,

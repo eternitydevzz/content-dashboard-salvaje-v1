@@ -12,7 +12,6 @@ export const es = {
   "v2.b2.coste_nota": "Gratis: se mide en tu equipo (cortes, transiciones y color), sin créditos ni Claude. La letra y las animaciones no se copian: para eso, usa un enlace.",
   "v2.b2.sacar": "Sacar el estilo",
   "v2.b2.enviando": "Enviando…",
-  "v2.f7.motor_estilo_local": "Saca el estilo de un vídeo tuyo: cortes, transiciones y color, sin créditos.",
   "a5.act.estilo_local": "Sacar un estilo de un vídeo propio",
 };
 export const en: typeof es = {
@@ -27,6 +26,5 @@ export const en: typeof es = {
   "v2.b2.coste_nota": "Free: it's measured on your computer (cuts, transitions and colour), with no credits and no Claude. The font and the animations are not copied: for that, use a link.",
   "v2.b2.sacar": "Take the style",
   "v2.b2.enviando": "Sending…",
-  "v2.f7.motor_estilo_local": "Takes the style from one of your videos: cuts, transitions and colour, with no credits.",
   "a5.act.estilo_local": "Take a style from your own video",
 };
