@@ -59,12 +59,10 @@ export function crearUbicacion(db: Database.Database, ids: { marca_id: string; p
   return db.prepare(`SELECT ${COLUMNAS} FROM ubicacion WHERE id = ?`).get(id) as Ubicacion;
 }
 
-/** ¿Existe y es de ese cliente? Sin `marca_id`, de cualquiera: solo para la ubicación global del superadmin (pagos.ts). */
-export function existeUbicacion(db: Database.Database, id: unknown, marca_id?: string): id is string {
+/** ¿Existe y es de esa marca? */
+export function existeUbicacion(db: Database.Database, id: unknown, marca_id: string): id is string {
   if (typeof id !== "string") return false;
-  return marca_id === undefined
-    ? !!db.prepare("SELECT 1 FROM ubicacion WHERE id = ? AND eliminado_en IS NULL").get(id)
-    : !!db.prepare("SELECT 1 FROM ubicacion WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, marca_id);
+  return !!db.prepare("SELECT 1 FROM ubicacion WHERE id = ? AND marca_id = ? AND eliminado_en IS NULL").get(id, marca_id);
 }
 
 /**

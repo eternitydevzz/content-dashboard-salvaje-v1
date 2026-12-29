@@ -986,8 +986,6 @@ export interface FiltrosLista {
   /** D.2 (Calendario): de `desde` (incluido) a `hasta` (sin incluir), por la hora programada o publicada; sin ella, la de creación. */
   desde?: string;
   hasta?: string;
-  /** D.2: solo lo de las cuentas que hay en este equipo y, de las que ya no están, lo de esta persona. */
-  persona?: string;
 }
 
 function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: number; id?: string } & FiltrosLista): PublicacionLista[] {
@@ -998,7 +996,6 @@ function filasPublicacion(db: Database.Database, marca_id: string, o: { limite: 
     ["AND p.id = ?", o.id],
     [`AND ${cuando} >= datetime(?)`, o.desde],
     [`AND ${cuando} < datetime(?)`, o.hasta],
-    ["AND (p.persona_id = ? OR p.cuenta_social_id IN (SELECT id FROM cuenta_social WHERE eliminado_en IS NULL))", o.persona],
   ] as const).filter(([, v]) => v !== undefined);
   const filtros = puestos.map(([sql]) => sql).join(" ");
   const valores = [marca_id, ...puestos.map(([, v]) => v), o.limite];

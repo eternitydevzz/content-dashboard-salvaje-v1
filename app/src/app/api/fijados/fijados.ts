@@ -307,7 +307,7 @@ export async function publicarFijados(ctx: Contexto, cuerpo: Record<string, unkn
   }
   ids.forEach((id) => enVuelo.add(id));
   try {
-    // Se vuelven a leer ya apartados: durante el await de arriba otro «Publicar» pudo terminar y cambiarlos.
+    // Se leen ya apartados.
     const frescas = ids.map((id) => db.prepare(`SELECT ${COLUMNAS} FROM fijado WHERE id = ?`).get(id) as FilaFijado);
     for (const f of frescas) {
       // Ya publicado, o ya en Zernio (con id): no se reenvía nunca.
